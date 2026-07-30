@@ -27,6 +27,8 @@ COPY --from=build /workspace/target/*.jar app.jar
 
 # Render injects PORT; Spring Boot reads SERVER_PORT
 ENV SERVER_PORT=8080
+# Activate the prod profile by default (reads application-prod.yml → Neon DB)
+ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Dspring.profiles.active=${SPRING_PROFILES_ACTIVE}", "-jar", "app.jar"]
