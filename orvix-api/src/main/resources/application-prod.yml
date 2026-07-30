@@ -21,6 +21,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    repair-on-migrate: true   # Auto-removes failed migration entries from schema history
 
 jwt:
   secret: ${JWT_SECRET}
