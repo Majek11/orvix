@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: orvix-api
+  datasource:
+    url: jdbc:postgresql://${PGHOST}/${PGDATABASE}?sslmode=require&channel_binding=require
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5          # Neon free tier: keep pool small
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 86400000  # 24 hours
+
+server:
+  port: ${PORT:8080}
