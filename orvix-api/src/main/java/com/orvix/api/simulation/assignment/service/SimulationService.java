@@ -1,0 +1,65 @@
+package com.orvix.api.simulation.assignment.service;
+
+import com.orvix.api.simulation.assignment.dto.SimulationResponse;
+import com.orvix.api.simulation.assignment.entity.EngineerAssignment;
+import com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository;
+import com.orvix.api.simulation.company.entity.Company;
+import com.orvix.api.simulation.company.repository.CompanyRepository;
+import com.orvix.api.simulation.sprint.entity.Sprint;
+import com.orvix.api.simulation.sprint.repository.SprintRepository;
+import com.orvix.api.simulation.task.entity.Task;
+import com.orvix.api.simulation.task.repository.TaskRepository;
+import com.orvix.api.simulation.team.entity.Team;
+import com.orvix.api.simulation.team.repository.TeamRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Service
+public class SimulationService {
+
+    private final EngineerAssignmentRepository assignmentRepository;
+    private final TaskRepository taskRepository;
+    private final SprintRepository sprintRepository;
+    private final TeamRepository teamRepository;
+    private final CompanyRepository companyRepository;
+
+    public SimulationService(EngineerAssignmentRepository assignmentRepository,
+                             TaskRepository taskRepository,
+                             SprintRepository sprintRepository,
+                             TeamRepository teamRepository,
+                             CompanyRepository companyRepository) {
+        this.assignmentRepository = assignmentRepository;
+        this.taskRepository = taskRepository;
+        this.sprintRepository = sprintRepository;
+        this.teamRepository = teamRepository;
+        this.companyRepository = companyRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public SimulationResponse getOrCreateSimulation(UUID userId) {
+        EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("No active simulation assignment found. Please enter a simulation first."));
+
+        Task task = taskRepository.findById(assignment.getTaskId())
+                .orElseThrow(() -> new RuntimeException("Task not found"));
+                
+        Sprint sprint = sprintRepository.findById(task.getSprintId())
+                .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                
+        Team team = teamRepository.findById(sprint.getTeamId())
+                .orElseThrow(() -> new RuntimeException("Team not found"));
+                
+        Company company = companyRepository.findById(team.getCompanyId())
+                .orElseThrow(() -> new RuntimeException("Company not found"));
+
+        return new SimulationResponse(
+                new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),
+                new SimulationResponse.TeamDTO(team.getName()),
+                new SimulationResponse.SprintDTO(sprint.getTitle(), sprint.getGoal()),
+                new SimulationResponse.AssignmentDTO(task.getTitle(), task.getDifficulty())
+        );
+    }
+}

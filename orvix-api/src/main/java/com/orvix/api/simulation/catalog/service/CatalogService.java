@@ -1,0 +1,89 @@
+package com.orvix.api.simulation.catalog.service;
+
+import com.orvix.api.simulation.assignment.entity.EngineerAssignment;
+import com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository;
+import com.orvix.api.simulation.catalog.dto.CatalogResponse;
+import com.orvix.api.simulation.catalog.entity.CompanyEnrollment;
+import com.orvix.api.simulation.catalog.repository.CompanyEnrollmentRepository;
+import com.orvix.api.simulation.company.repository.CompanyRepository;
+import com.orvix.api.simulation.task.entity.Task;
+import com.orvix.api.simulation.task.repository.TaskRepository;
+import com.orvix.api.timeline.service.TimelineService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class CatalogService {
+
+    private final CompanyRepository companyRepository;
+    private final CompanyEnrollmentRepository enrollmentRepository;
+    private final EngineerAssignmentRepository assignmentRepository;
+    private final TaskRepository taskRepository;
+    private final TimelineService timelineService;
+
+    public CatalogService(CompanyRepository companyRepository,
+                          CompanyEnrollmentRepository enrollmentRepository,
+                          EngineerAssignmentRepository assignmentRepository,
+                          TaskRepository taskRepository,
+                          TimelineService timelineService) {
+        this.companyRepository = companyRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.assignmentRepository = assignmentRepository;
+        this.taskRepository = taskRepository;
+        this.timelineService = timelineService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CatalogResponse> getCatalog() {
+        return companyRepository.findAll().stream()
+                .map(c -> new CatalogResponse(c.getId(), c.getName(), c.getIndustry(), c.getDescription()))
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CatalogResponse> getEnrolledCompany(UUID userId) {
+        return enrollmentRepository.findByUserId(userId)
+                .flatMap(e -> companyRepository.findById(e.getCompanyId()))
+                .map(c -> new CatalogResponse(c.getId(), c.getName(), c.getIndustry(), c.getDescription()));
+    }
+
+    @Transactional
+    public void enroll(UUID userId, UUID companyId) {
+        if (enrollmentRepository.findByUserId(userId).isPresent()) {
+            throw new RuntimeException("User is already enrolled in a company.");
+        }
+
+        CompanyEnrollment enrollment = new CompanyEnrollment(
+                UUID.randomUUID(),
+                userId,
+                companyId,
+                "Backend Engineer",
+                LocalDateTime.now()
+        );
+        enrollmentRepository.save(enrollment);
+
+        // Assign task
+        Task availableTask = taskRepository.findFirstAvailableTaskByCompanyId(companyId, "AVAILABLE")
+                .orElseThrow(() -> new RuntimeException("No available tasks for this company"));
+
+        availableTask.setStatus("ASSIGNED");
+        taskRepository.save(availableTask);
+
+        EngineerAssignment assignment = new EngineerAssignment(
+                UUID.randomUUID(),
+                userId,
+                availableTask.getId(),
+                "ACTIVE",
+                LocalDateTime.now()
+        );
+        assignmentRepository.save(assignment);
+
+        timelineService.recordEvent(userId, "JOINED_COMPANY", companyId);
+    }
+}
