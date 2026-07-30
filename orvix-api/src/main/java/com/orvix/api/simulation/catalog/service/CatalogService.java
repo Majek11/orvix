@@ -8,6 +8,8 @@ import com.orvix.api.simulation.catalog.repository.CompanyEnrollmentRepository;
 import com.orvix.api.simulation.company.repository.CompanyRepository;
 import com.orvix.api.simulation.task.entity.Task;
 import com.orvix.api.simulation.task.repository.TaskRepository;
+import com.orvix.api.simulation.work.entity.WorkAssignment;
+import com.orvix.api.simulation.work.repository.WorkAssignmentRepository;
 import com.orvix.api.timeline.service.TimelineService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,17 +27,20 @@ public class CatalogService {
     private final CompanyEnrollmentRepository enrollmentRepository;
     private final EngineerAssignmentRepository assignmentRepository;
     private final TaskRepository taskRepository;
+    private final WorkAssignmentRepository workAssignmentRepository;
     private final TimelineService timelineService;
 
     public CatalogService(CompanyRepository companyRepository,
                           CompanyEnrollmentRepository enrollmentRepository,
                           EngineerAssignmentRepository assignmentRepository,
                           TaskRepository taskRepository,
+                          WorkAssignmentRepository workAssignmentRepository,
                           TimelineService timelineService) {
         this.companyRepository = companyRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.assignmentRepository = assignmentRepository;
         this.taskRepository = taskRepository;
+        this.workAssignmentRepository = workAssignmentRepository;
         this.timelineService = timelineService;
     }
 
@@ -69,15 +74,19 @@ public class CatalogService {
         enrollmentRepository.save(enrollment);
 
         // Assign task
-        Task availableTask = taskRepository.findFirstAvailableTaskByCompanyId(companyId, "AVAILABLE")
-                .orElseThrow(() -> new RuntimeException("No available tasks for this company"));
+        WorkAssignment availableTask = workAssignmentRepository.findFirstUnassignedWorkAssignmentForUser(companyId, userId)
+                .orElseGet(() -> workAssignmentRepository.findFirstAvailableWorkAssignmentByCompanyId(companyId, "AVAILABLE")
+                .orElseThrow(() -> new RuntimeException("No available tasks for this company")));
 
-        availableTask.setStatus("ASSIGNED");
-        taskRepository.save(availableTask);
+        if (!"ASSIGNED".equals(availableTask.getStatus())) {
+            availableTask.setStatus("ASSIGNED");
+            workAssignmentRepository.save(availableTask);
+        }
 
         EngineerAssignment assignment = new EngineerAssignment(
                 UUID.randomUUID(),
                 userId,
+                null,
                 availableTask.getId(),
                 "ACTIVE",
                 LocalDateTime.now()

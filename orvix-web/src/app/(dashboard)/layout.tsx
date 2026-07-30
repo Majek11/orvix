@@ -26,30 +26,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-black font-sans flex flex-col">
       {/* Top Navigation */}
-      <header className="flex items-center justify-between px-8 py-5 border-b border-gray-200 bg-white sticky top-0 z-50">
-        <div className="font-bold text-xl tracking-tight flex items-center space-x-4">
-          <Link href="/">// Orvix</Link>
-          <span className="text-gray-200 font-light leading-none">|</span>
-          <span className="text-xs font-semibold tracking-widest uppercase text-gray-500">Dashboard</span>
+      <header className="flex flex-col md:flex-row md:items-center justify-between px-4 md:px-8 py-4 md:py-5 border-b border-gray-200 bg-white sticky top-0 z-50 gap-4 md:gap-0">
+        <div className="flex items-center justify-between w-full md:w-auto">
+          <div className="font-bold text-xl tracking-tight flex items-center space-x-4">
+            <Link href="/">// Orvix</Link>
+            <span className="text-gray-200 font-light leading-none">|</span>
+            <span className="text-xs font-semibold tracking-widest uppercase text-gray-500">Dashboard</span>
+          </div>
+          <div className="md:hidden">
+            <button onClick={handleLogout} className="text-[10px] font-bold tracking-widest uppercase text-gray-400 hover:text-red-500 transition-colors">
+              LOG OUT
+            </button>
+          </div>
         </div>
-        <nav className="hidden md:flex items-center space-x-10 text-[11px] font-bold tracking-widest uppercase text-gray-400">
+        <nav className="flex items-center space-x-6 md:space-x-10 text-[10px] md:text-[11px] font-bold tracking-widest uppercase text-gray-400">
           <Link 
             href="/journey/simulation" 
             className={`transition-colors ${pathname === '/journey/simulation' ? 'text-black' : 'hover:text-black'}`}
           >
             Journey
-          </Link>
-          <Link 
-            href="/experiences" 
-            className={`transition-colors ${pathname === '/experiences' ? 'text-black' : 'hover:text-black'}`}
-          >
-            Experiences
-          </Link>
-          <Link 
-            href="/reviews" 
-            className={`transition-colors ${pathname === '/reviews' ? 'text-black' : 'hover:text-black'}`}
-          >
-            Reviews
           </Link>
           <Link 
             href="/timeline" 
@@ -58,7 +53,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             Timeline
           </Link>
         </nav>
-        <div>
+        <div className="hidden md:block">
           <button onClick={handleLogout} className="text-xs font-bold tracking-widest uppercase text-gray-400 hover:text-red-500 transition-colors">
             LOG OUT
           </button>

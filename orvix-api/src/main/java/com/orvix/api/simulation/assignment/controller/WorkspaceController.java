@@ -1,7 +1,7 @@
 package com.orvix.api.simulation.assignment.controller;
 
 import com.orvix.api.simulation.assignment.dto.WorkspaceResponse;
-import com.orvix.api.simulation.assignment.service.WorkspaceService;
+import com.orvix.api.simulation.work.service.WorkSimulationEngine;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +13,10 @@ import java.util.UUID;
 @RequestMapping("/api/v1/journey/workspace")
 public class WorkspaceController {
 
-    private final WorkspaceService workspaceService;
+    private final WorkSimulationEngine workSimulationEngine;
 
-    public WorkspaceController(WorkspaceService workspaceService) {
-        this.workspaceService = workspaceService;
+    public WorkspaceController(WorkSimulationEngine workSimulationEngine) {
+        this.workSimulationEngine = workSimulationEngine;
     }
 
     private UUID getUserId() {
@@ -26,6 +26,6 @@ public class WorkspaceController {
 
     @GetMapping
     public WorkspaceResponse getWorkspace() {
-        return workspaceService.getWorkspace(getUserId());
+        return workSimulationEngine.loadWorkSimulation(getUserId());
     }
 }

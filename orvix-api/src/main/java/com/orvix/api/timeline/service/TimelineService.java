@@ -25,15 +25,24 @@ public class TimelineService {
     private final ExperienceRepository experienceRepository;
     private final ReviewRepository reviewRepository;
     private final SubmissionRepository submissionRepository;
+    private final com.orvix.api.simulation.company.repository.CompanyRepository companyRepository;
+    private final com.orvix.api.simulation.contribution.repository.PullRequestRepository pullRequestRepository;
+    private final com.orvix.api.simulation.review.repository.PullRequestReviewRepository prReviewRepository;
 
     public TimelineService(TimelineEventRepository timelineEventRepository,
                            ExperienceRepository experienceRepository,
                            ReviewRepository reviewRepository,
-                           SubmissionRepository submissionRepository) {
+                           SubmissionRepository submissionRepository,
+                           com.orvix.api.simulation.company.repository.CompanyRepository companyRepository,
+                           com.orvix.api.simulation.contribution.repository.PullRequestRepository pullRequestRepository,
+                           com.orvix.api.simulation.review.repository.PullRequestReviewRepository prReviewRepository) {
         this.timelineEventRepository = timelineEventRepository;
         this.experienceRepository = experienceRepository;
         this.reviewRepository = reviewRepository;
         this.submissionRepository = submissionRepository;
+        this.companyRepository = companyRepository;
+        this.pullRequestRepository = pullRequestRepository;
+        this.prReviewRepository = prReviewRepository;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -74,6 +83,33 @@ public class TimelineService {
                             description = "Another engineer provided feedback on your architecture for '" + exp.getTitle() + "'.";
                         }
                     }
+                }
+            } else if ("COMPLETED_ONBOARDING".equals(event.getEventType())) {
+                title = "Engineering Profile Created";
+                description = "You defined your technical interests and experience level.";
+            } else if ("JOINED_COMPANY".equals(event.getEventType())) {
+                com.orvix.api.simulation.company.entity.Company company = companyRepository.findById(event.getReferenceId()).orElse(null);
+                if (company != null) {
+                    title = "Joined " + company.getName();
+                    description = "You were matched with the engineering organization at " + company.getName() + " based on your profile.";
+                }
+            } else if ("SUBMITTED_PULL_REQUEST".equals(event.getEventType())) {
+                com.orvix.api.simulation.contribution.entity.PullRequest pr = pullRequestRepository.findById(event.getReferenceId()).orElse(null);
+                if (pr != null) {
+                    title = "Pull Request Submitted";
+                    description = "You opened PR: " + pr.getTitle();
+                }
+            } else if ("RECEIVED_PR_REVIEW".equals(event.getEventType())) {
+                com.orvix.api.simulation.review.entity.PullRequestReview rev = prReviewRepository.findById(event.getReferenceId()).orElse(null);
+                if (rev != null) {
+                    title = "Senior Engineer Review";
+                    description = "Your Pull Request received a formal code review with status: " + rev.getDecision();
+                }
+            } else if ("SUBMITTED_REVISION".equals(event.getEventType())) {
+                com.orvix.api.simulation.contribution.entity.PullRequest pr = pullRequestRepository.findById(event.getReferenceId()).orElse(null);
+                if (pr != null) {
+                    title = "Code Revision Submitted";
+                    description = "You updated PR: " + pr.getTitle() + " based on review feedback.";
                 }
             }
 

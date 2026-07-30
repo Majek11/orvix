@@ -13,8 +13,79 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Orvix",
-  description: "Become a more thoughtful engineer.",
+  metadataBase: new URL("https://orvix.dev"),
+
+  title: {
+    default: "Orvix — Engineering Simulation Platform",
+    template: "%s | Orvix",
+  },
+  description:
+    "Orvix is an engineering simulation platform that teaches you how great engineers think, decide, and work — through realistic production incidents, architecture reviews, and system design challenges.",
+  keywords: [
+    "engineering simulation",
+    "system design practice",
+    "backend engineer training",
+    "software architecture",
+    "production incidents",
+    "engineering career",
+    "trade-off analysis",
+    "staff engineer mindset",
+  ],
+  authors: [{ name: "Orvix" }],
+  creator: "Orvix",
+  publisher: "Orvix",
+
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/icon.png",
+    apple: "/icon.png",
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: "https://orvix.dev",
+    siteName: "Orvix",
+    title: "Orvix — Engineering Simulation Platform",
+    description:
+      "Stop solving coding questions. Start thinking like a senior engineer. Realistic production scenarios, architecture decisions, and team dynamics.",
+    images: [
+      {
+        url: "/icon.png",
+        width: 512,
+        height: 512,
+        alt: "Orvix // logo",
+      },
+    ],
+  },
+
+  twitter: {
+    card: "summary",
+    title: "Orvix — Engineering Simulation Platform",
+    description:
+      "Stop solving coding questions. Start thinking like a senior engineer.",
+    images: ["/icon.png"],
+    creator: "@orvix",
+  },
+
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+
+  alternates: {
+    canonical: "https://orvix.dev",
+  },
 };
 
 export default function RootLayout({

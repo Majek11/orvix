@@ -4,18 +4,22 @@ public record WorkspaceResponse(
     CompanyWorkspaceDTO company,
     ProductWorkspaceDTO product,
     RepositoryWorkspaceDTO repository,
-    TaskWorkspaceDTO task
+    WorkAssignmentDTO assignment
 ) {
     public record CompanyWorkspaceDTO(String name, String teamName) {}
     public record ProductWorkspaceDTO(String name, String description) {}
     public record RepositoryWorkspaceDTO(String name, String language, String framework) {}
-    public record TaskWorkspaceDTO(
+    public record WorkAssignmentDTO(
+        String category,
         String title,
-        String priority,
+        String description,
+        String businessContext,
+        String engineeringContext,
+        String requirements,
+        Integer estimatedMinutes,
         String difficulty,
-        String problemStatement,
-        String technicalContext,
-        String acceptanceCriteria,
-        String engineeringNotes
+        java.util.List<String> acceptanceCriteria,
+        java.util.List<String> engineeringNotes,
+        java.util.List<String> completionRequirements
     ) {}
 }

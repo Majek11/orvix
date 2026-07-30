@@ -16,23 +16,32 @@ public class EngineerAssignment {
     private UUID userId;
     @Column(name = "task_id")
     private UUID taskId;
+    @Column(name = "work_assignment_id")
+    private UUID workAssignmentId;
     private String status;
     @Column(name = "assigned_at")
     private LocalDateTime assignedAt;
 
     public EngineerAssignment() {}
 
-    public EngineerAssignment(UUID id, UUID userId, UUID taskId, String status, LocalDateTime assignedAt) {
+    public EngineerAssignment(UUID id, UUID userId, UUID taskId, UUID workAssignmentId, String status, LocalDateTime assignedAt) {
         this.id = id;
         this.userId = userId;
         this.taskId = taskId;
+        this.workAssignmentId = workAssignmentId;
         this.status = status;
         this.assignedAt = assignedAt;
+    }
+
+    // Legacy constructor
+    public EngineerAssignment(UUID id, UUID userId, UUID taskId, String status, LocalDateTime assignedAt) {
+        this(id, userId, taskId, null, status, assignedAt);
     }
 
     public UUID getId() { return id; }
     public UUID getUserId() { return userId; }
     public UUID getTaskId() { return taskId; }
+    public UUID getWorkAssignmentId() { return workAssignmentId; }
     public String getStatus() { return status; }
     public LocalDateTime getAssignedAt() { return assignedAt; }
 }

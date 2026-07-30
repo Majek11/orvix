@@ -92,7 +92,10 @@ export default function OnboardingPage() {
   if (step === 5) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-12 bg-white">
-        <div className="w-16 h-16 border-4 border-gray-200 border-t-black rounded-full animate-spin mb-8"></div>
+        <div className="relative w-16 h-16 mb-8">
+          <div className="absolute inset-0 border-4 border-gray-100 rounded-full"></div>
+          <div className="absolute inset-0 border-4 border-transparent border-t-[#266DF0] border-r-red-500 rounded-full animate-spin"></div>
+        </div>
         <h2 className="text-xl font-medium tracking-tight mb-2 animate-pulse">Finding your Engineering World...</h2>
         <p className="text-gray-500 text-sm">Matching your profile with Orvix organizations.</p>
       </div>
@@ -102,8 +105,9 @@ export default function OnboardingPage() {
   if (step === 6) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 bg-white">
-        <div className="max-w-md w-full bg-[#FAFAFA] border border-gray-200 rounded-2xl p-10 text-center shadow-lg">
-          <div className="w-16 h-16 bg-black text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl">✨</div>
+        <div className="max-w-md w-full bg-[#FAFAFA] border border-gray-200 rounded-2xl p-10 text-center shadow-lg relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#266DF0] via-purple-500 to-red-500"></div>
+          <div className="w-16 h-16 bg-gradient-to-tr from-[#266DF0] to-red-500 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl shadow-md">✨</div>
           <h2 className="text-2xl font-medium mb-2">Congratulations Engineer.</h2>
           <p className="text-gray-600 mb-8">You've joined <span className="font-bold text-black">{result?.companyName}</span>.</p>
           
@@ -152,7 +156,7 @@ export default function OnboardingPage() {
             <button
               key={t}
               onClick={() => toggleSelection(setSelectedTechs, selectedTechs, t)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all ${selectedTechs.includes(t) ? 'bg-black text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedTechs.includes(t) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
             >
               {t}
             </button>
@@ -161,7 +165,7 @@ export default function OnboardingPage() {
             <button
               key={i}
               onClick={() => toggleSelection(setSelectedInterests, selectedInterests, i)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all ${selectedInterests.includes(i) ? 'bg-black text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedInterests.includes(i) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
             >
               {i}
             </button>
@@ -170,7 +174,7 @@ export default function OnboardingPage() {
             <button
               key={i}
               onClick={() => toggleSelection(setSelectedIndustries, selectedIndustries, i)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all ${selectedIndustries.includes(i) ? 'bg-black text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedIndustries.includes(i) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
             >
               {i}
             </button>
@@ -179,7 +183,7 @@ export default function OnboardingPage() {
             <button
               key={e}
               onClick={() => setExperienceLevel(e)}
-              className={`px-8 py-4 rounded-xl text-lg font-medium transition-all w-full text-center border-2 ${experienceLevel === e ? 'border-black bg-gray-50' : 'border-gray-100 hover:border-gray-300'}`}
+              className={`px-8 py-4 rounded-xl text-lg font-medium transition-all w-full text-center border-2 ${experienceLevel === e ? 'border-[#266DF0] bg-blue-50 text-[#266DF0]' : 'border-gray-100 hover:border-gray-300 text-gray-700'}`}
             >
               {e}
             </button>

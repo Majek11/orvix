@@ -41,7 +41,7 @@ export default function TimelinePage() {
   }
 
   return (
-    <div className="flex-1 w-full max-w-3xl mx-auto px-8 pt-16 pb-24">
+    <div className="flex-1 w-full max-w-4xl mx-auto px-4 md:px-8 pt-6 md:pt-10 pb-24">
       <div className="mb-16 border-b border-gray-200 pb-8">
         <h1 className="text-4xl font-medium tracking-tight mb-4">Engineering Journey</h1>
         <p className="text-gray-500">A narrative of your architectural decisions and peer feedback.</p>

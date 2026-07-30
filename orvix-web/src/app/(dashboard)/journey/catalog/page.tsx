@@ -68,7 +68,7 @@ export default function CatalogPage() {
   }
 
   return (
-    <div className="flex-1 w-full max-w-5xl mx-auto px-8 pt-10 pb-24">
+    <div className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-8 pt-6 md:pt-10 pb-24">
       <div className="mb-10 border-b border-gray-200 pb-6">
         <h1 className="text-3xl font-medium tracking-tight mb-2">The Orvix Universe</h1>
         <p className="text-gray-500 text-sm">Choose where your engineering journey begins.</p>

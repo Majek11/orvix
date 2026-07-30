@@ -10,10 +10,12 @@ import com.orvix.api.simulation.onboarding.dto.OnboardingRequest;
 import com.orvix.api.simulation.onboarding.dto.OnboardingResultResponse;
 import com.orvix.api.simulation.onboarding.entity.EngineerProfile;
 import com.orvix.api.simulation.onboarding.repository.EngineerProfileRepository;
+import com.orvix.api.simulation.repository.entity.Repository;
+import com.orvix.api.simulation.repository.repository.RepositoryRepository;
 import com.orvix.api.simulation.sprint.entity.Sprint;
 import com.orvix.api.simulation.sprint.repository.SprintRepository;
-import com.orvix.api.simulation.task.entity.Task;
-import com.orvix.api.simulation.task.repository.TaskRepository;
+import com.orvix.api.simulation.work.entity.WorkAssignment;
+import com.orvix.api.simulation.work.repository.WorkAssignmentRepository;
 import com.orvix.api.simulation.team.entity.Team;
 import com.orvix.api.simulation.team.repository.TeamRepository;
 import com.orvix.api.timeline.service.TimelineService;
@@ -32,27 +34,30 @@ public class OnboardingService {
     private final CompanyRepository companyRepository;
     private final CompanyEnrollmentRepository enrollmentRepository;
     private final EngineerAssignmentRepository assignmentRepository;
-    private final TaskRepository taskRepository;
+    private final WorkAssignmentRepository workAssignmentRepository;
     private final SprintRepository sprintRepository;
     private final TeamRepository teamRepository;
     private final TimelineService timelineService;
+    private final RepositoryRepository repositoryRepository;
 
     public OnboardingService(EngineerProfileRepository profileRepository,
                              CompanyRepository companyRepository,
                              CompanyEnrollmentRepository enrollmentRepository,
                              EngineerAssignmentRepository assignmentRepository,
-                             TaskRepository taskRepository,
+                             WorkAssignmentRepository workAssignmentRepository,
                              SprintRepository sprintRepository,
                              TeamRepository teamRepository,
-                             TimelineService timelineService) {
+                             TimelineService timelineService,
+                             RepositoryRepository repositoryRepository) {
         this.profileRepository = profileRepository;
         this.companyRepository = companyRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.assignmentRepository = assignmentRepository;
-        this.taskRepository = taskRepository;
+        this.workAssignmentRepository = workAssignmentRepository;
         this.sprintRepository = sprintRepository;
         this.teamRepository = teamRepository;
         this.timelineService = timelineService;
+        this.repositoryRepository = repositoryRepository;
     }
 
     @Transactional
@@ -80,7 +85,14 @@ public class OnboardingService {
                 .max(Comparator.comparingInt(c -> {
                     int score = 0;
                     if (request.industries() != null && request.industries().contains(c.getIndustry())) {
-                        score += 10;
+                        score += 5;
+                    }
+                    
+                    List<Repository> repos = repositoryRepository.findByCompanyId(c.getId());
+                    for (Repository repo : repos) {
+                        if (matchesTech(request.technologies(), repo)) {
+                            score += 15; // Tech stack match is highly prioritized
+                        }
                     }
                     return score;
                 }))
@@ -104,16 +116,20 @@ public class OnboardingService {
         enrollmentRepository.save(enrollment);
         timelineService.recordEvent(userId, "JOINED_COMPANY", recommendedCompany.getId());
 
-        // 5. Assign Sprint & Task
-        Task availableTask = taskRepository.findFirstAvailableTaskByCompanyId(recommendedCompany.getId(), "AVAILABLE")
-                .orElseThrow(() -> new RuntimeException("No available tasks for this company"));
+        // 5. Assign Sprint & Work Assignment
+        WorkAssignment availableTask = workAssignmentRepository.findFirstUnassignedWorkAssignmentForUser(recommendedCompany.getId(), userId)
+                .orElseGet(() -> workAssignmentRepository.findFirstAvailableWorkAssignmentByCompanyId(recommendedCompany.getId(), "AVAILABLE")
+                .orElseThrow(() -> new RuntimeException("No available work assignments for this company")));
 
-        availableTask.setStatus("ASSIGNED");
-        taskRepository.save(availableTask);
+        if (!"ASSIGNED".equals(availableTask.getStatus())) {
+            availableTask.setStatus("ASSIGNED");
+            workAssignmentRepository.save(availableTask);
+        }
 
         EngineerAssignment assignment = new EngineerAssignment(
                 UUID.randomUUID(),
                 userId,
+                null,
                 availableTask.getId(),
                 "ACTIVE",
                 LocalDateTime.now()
@@ -137,5 +153,21 @@ public class OnboardingService {
     @Transactional(readOnly = true)
     public boolean hasCompletedOnboarding(UUID userId) {
         return profileRepository.findByUserId(userId).isPresent();
+    }
+
+    private boolean matchesTech(List<String> requestedTechs, Repository repo) {
+        if (requestedTechs == null || requestedTechs.isEmpty()) return false;
+        String lang = repo.getLanguage() != null ? repo.getLanguage().toLowerCase() : "";
+        String fw = repo.getFramework() != null ? repo.getFramework().toLowerCase() : "";
+        
+        for (String tech : requestedTechs) {
+            String t = tech.toLowerCase();
+            if (lang.contains(t) || fw.contains(t) || t.contains(lang) || t.contains(fw)) return true;
+            if ((t.contains("node") || t.contains("typescript") || t.contains("javascript") || t.contains("js")) && 
+                (lang.contains("node") || lang.contains("typescript") || lang.contains("javascript") || lang.contains("js"))) {
+                return true;
+            }
+        }
+        return false;
     }
 }
