@@ -25,17 +25,20 @@ public class SimulationService {
     private final SprintRepository sprintRepository;
     private final TeamRepository teamRepository;
     private final CompanyRepository companyRepository;
+    private final com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository;
 
     public SimulationService(EngineerAssignmentRepository assignmentRepository,
                              TaskRepository taskRepository,
                              SprintRepository sprintRepository,
                              TeamRepository teamRepository,
-                             CompanyRepository companyRepository) {
+                             CompanyRepository companyRepository,
+                             com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository) {
         this.assignmentRepository = assignmentRepository;
         this.taskRepository = taskRepository;
         this.sprintRepository = sprintRepository;
         this.teamRepository = teamRepository;
         this.companyRepository = companyRepository;
+        this.workAssignmentRepository = workAssignmentRepository;
     }
 
     @Transactional(readOnly = true)
@@ -43,23 +46,44 @@ public class SimulationService {
         EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("No active simulation assignment found. Please enter a simulation first."));
 
-        Task task = taskRepository.findById(assignment.getTaskId())
-                .orElseThrow(() -> new RuntimeException("Task not found"));
-                
-        Sprint sprint = sprintRepository.findById(task.getSprintId())
-                .orElseThrow(() -> new RuntimeException("Sprint not found"));
-                
-        Team team = teamRepository.findById(sprint.getTeamId())
-                .orElseThrow(() -> new RuntimeException("Team not found"));
-                
-        Company company = companyRepository.findById(team.getCompanyId())
-                .orElseThrow(() -> new RuntimeException("Company not found"));
+        if (assignment.getWorkAssignmentId() != null) {
+            com.orvix.api.simulation.work.entity.WorkAssignment wa = workAssignmentRepository.findById(assignment.getWorkAssignmentId())
+                    .orElseThrow(() -> new RuntimeException("Work assignment not found"));
+            
+            Sprint sprint = sprintRepository.findById(wa.getSprintId())
+                    .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                    
+            Team team = teamRepository.findById(sprint.getTeamId())
+                    .orElseThrow(() -> new RuntimeException("Team not found"));
+                    
+            Company company = companyRepository.findById(team.getCompanyId())
+                    .orElseThrow(() -> new RuntimeException("Company not found"));
 
-        return new SimulationResponse(
-                new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),
-                new SimulationResponse.TeamDTO(team.getName()),
-                new SimulationResponse.SprintDTO(sprint.getTitle(), sprint.getGoal()),
-                new SimulationResponse.AssignmentDTO(task.getTitle(), task.getDifficulty())
-        );
+            return new SimulationResponse(
+                    new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),
+                    new SimulationResponse.TeamDTO(team.getName()),
+                    new SimulationResponse.SprintDTO(sprint.getTitle(), sprint.getGoal()),
+                    new SimulationResponse.AssignmentDTO(wa.getTitle(), wa.getDifficulty())
+            );
+        } else {
+            Task task = taskRepository.findById(assignment.getTaskId())
+                    .orElseThrow(() -> new RuntimeException("Task not found"));
+                    
+            Sprint sprint = sprintRepository.findById(task.getSprintId())
+                    .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                    
+            Team team = teamRepository.findById(sprint.getTeamId())
+                    .orElseThrow(() -> new RuntimeException("Team not found"));
+                    
+            Company company = companyRepository.findById(team.getCompanyId())
+                    .orElseThrow(() -> new RuntimeException("Company not found"));
+
+            return new SimulationResponse(
+                    new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),
+                    new SimulationResponse.TeamDTO(team.getName()),
+                    new SimulationResponse.SprintDTO(sprint.getTitle(), sprint.getGoal()),
+                    new SimulationResponse.AssignmentDTO(task.getTitle(), task.getDifficulty())
+            );
+        }
     }
 }

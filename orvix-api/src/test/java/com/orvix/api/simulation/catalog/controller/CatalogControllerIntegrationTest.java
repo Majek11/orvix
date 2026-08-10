@@ -64,10 +64,10 @@ class CatalogControllerIntegrationTest {
         enrollmentRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_catalog_a@example.com", "hash", LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_catalog_a@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
     }
 
     @Test

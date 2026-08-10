@@ -1,0 +1,45 @@
+package com.orvix.api.github.service;
+
+import java.util.List;
+
+public interface GitHubApiClient {
+
+    String exchangeCodeForToken(String code);
+
+    GitHubUserProfile fetchUserProfile(String accessToken);
+
+    List<GitHubUserRepo> fetchUserRepositories(String accessToken);
+
+    GitHubPRDetails fetchPullRequest(String accessToken, String owner, String repo, int pullNumber);
+
+    record GitHubUserProfile(
+        Long id,
+        String login,
+        String avatarUrl,
+        String htmlUrl
+    ) {}
+
+    record GitHubUserRepo(
+        Long id,
+        String name,
+        String fullName,
+        String owner,
+        String defaultBranch,
+        boolean isPrivate,
+        String htmlUrl,
+        String updatedAt
+    ) {}
+
+    record GitHubPRDetails(
+        Long id,
+        Integer number,
+        String title,
+        String body,
+        String htmlUrl,
+        String sourceBranch,
+        String targetBranch,
+        String authorLogin,
+        String state,
+        boolean merged
+    ) {}
+}

@@ -19,6 +19,7 @@ import com.orvix.api.simulation.work.repository.WorkAssignmentRepository;
 import com.orvix.api.simulation.team.entity.Team;
 import com.orvix.api.simulation.team.repository.TeamRepository;
 import com.orvix.api.timeline.service.TimelineService;
+import com.orvix.api.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,7 @@ public class OnboardingService {
     private final TeamRepository teamRepository;
     private final TimelineService timelineService;
     private final RepositoryRepository repositoryRepository;
+    private final AuditService auditService;
 
     public OnboardingService(EngineerProfileRepository profileRepository,
                              CompanyRepository companyRepository,
@@ -48,7 +50,8 @@ public class OnboardingService {
                              SprintRepository sprintRepository,
                              TeamRepository teamRepository,
                              TimelineService timelineService,
-                             RepositoryRepository repositoryRepository) {
+                             RepositoryRepository repositoryRepository,
+                             AuditService auditService) {
         this.profileRepository = profileRepository;
         this.companyRepository = companyRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -58,6 +61,7 @@ public class OnboardingService {
         this.teamRepository = teamRepository;
         this.timelineService = timelineService;
         this.repositoryRepository = repositoryRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -115,6 +119,7 @@ public class OnboardingService {
         );
         enrollmentRepository.save(enrollment);
         timelineService.recordEvent(userId, "JOINED_COMPANY", recommendedCompany.getId());
+        auditService.logEvent(userId, "Company Assigned", null, null);
 
         // 5. Assign Sprint & Work Assignment
         WorkAssignment availableTask = workAssignmentRepository.findFirstUnassignedWorkAssignmentForUser(recommendedCompany.getId(), userId)
@@ -135,6 +140,7 @@ public class OnboardingService {
                 LocalDateTime.now()
         );
         assignmentRepository.save(assignment);
+        auditService.logEvent(userId, "Work Started", null, null);
 
         // Fetch display context
         Sprint sprint = sprintRepository.findById(availableTask.getSprintId())

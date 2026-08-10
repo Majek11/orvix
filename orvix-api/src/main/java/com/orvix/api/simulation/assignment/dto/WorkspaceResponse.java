@@ -1,6 +1,7 @@
 package com.orvix.api.simulation.assignment.dto;
 
 public record WorkspaceResponse(
+    java.util.UUID id,
     CompanyWorkspaceDTO company,
     ProductWorkspaceDTO product,
     RepositoryWorkspaceDTO repository,

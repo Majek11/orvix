@@ -6,6 +6,7 @@ import com.orvix.api.experience.entity.Experience;
 import com.orvix.api.experience.entity.Submission;
 import com.orvix.api.experience.repository.ExperienceRepository;
 import com.orvix.api.experience.repository.SubmissionRepository;
+import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
 import com.orvix.api.review.dto.SubmitFeedbackRequest;
@@ -86,13 +87,13 @@ class TimelineControllerIntegrationTest {
         experienceRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineera_timeline@example.com", "hash", LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineerb_timeline@example.com", "hash", LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineera_timeline@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineerb_timeline@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
-        tokenB = "Bearer " + jwtService.generateToken(engineerB.getId());
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
+        tokenB = "Bearer " + jwtService.generateToken(engineerB);
 
         exp = new Experience(UUID.randomUUID(), "System Architecture", "Design a cache.", LocalDateTime.now());
         experienceRepository.save(exp);

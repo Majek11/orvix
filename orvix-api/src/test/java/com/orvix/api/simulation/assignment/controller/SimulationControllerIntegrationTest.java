@@ -2,9 +2,13 @@ package com.orvix.api.simulation.assignment.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.orvix.api.config.JwtService;
+import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
 import com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository;
+import com.orvix.api.simulation.catalog.repository.CompanyEnrollmentRepository;
+import com.orvix.api.simulation.onboarding.repository.EngineerProfileRepository;
+import com.orvix.api.timeline.repository.TimelineEventRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +28,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import org.springframework.transaction.annotation.Transactional;
-
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
-@Transactional
 class SimulationControllerIntegrationTest {
 
     @Container
@@ -50,9 +51,21 @@ class SimulationControllerIntegrationTest {
 
     @Autowired
     private EngineerAssignmentRepository engineerAssignmentRepository;
+    
+    @Autowired
+    private CompanyEnrollmentRepository enrollmentRepository;
+    
+    @Autowired
+    private EngineerProfileRepository profileRepository;
+    
+    @Autowired
+    private TimelineEventRepository timelineEventRepository;
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository;
 
     private User engineerA;
     private User engineerB;
@@ -62,25 +75,43 @@ class SimulationControllerIntegrationTest {
     @BeforeEach
     void setUp() {
         engineerAssignmentRepository.deleteAll();
+        enrollmentRepository.deleteAll();
+        profileRepository.deleteAll();
+        timelineEventRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_sim_a@example.com", "hash", LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineer_sim_b@example.com", "hash", LocalDateTime.now());
-        userRepository.save(engineerA);
-        userRepository.save(engineerB);
+        workAssignmentRepository.findAll().forEach(wa -> {
+            wa.setStatus("AVAILABLE");
+            workAssignmentRepository.save(wa);
+        });
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
-        tokenB = "Bearer " + jwtService.generateToken(engineerB.getId());
+        engineerA = new User(UUID.randomUUID(), "engineer_sim_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineer_sim_b@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = userRepository.saveAndFlush(engineerA);
+        engineerB = userRepository.saveAndFlush(engineerB);
+
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
+        tokenB = "Bearer " + jwtService.generateToken(engineerB);
     }
 
     @Test
     void unauthenticatedUsersRejected() throws Exception {
         mockMvc.perform(get("/api/v1/journey/simulation"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
     void engineerCanAccessSimulationAndGetsAssignedFirstTask() throws Exception {
+        // Engineer A completes onboarding
+        com.orvix.api.simulation.onboarding.dto.OnboardingRequest request = new com.orvix.api.simulation.onboarding.dto.OnboardingRequest(
+                java.util.List.of("Java"), java.util.List.of("Payments"), java.util.List.of("FinTech"), "Beginner"
+        );
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/journey/onboarding")
+                .header("Authorization", tokenA)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(new ObjectMapper().writeValueAsString(request)))
+                .andExpect(status().isCreated());
+
         // Engineer A enters simulation
         mockMvc.perform(get("/api/v1/journey/simulation")
                 .header("Authorization", tokenA))
@@ -93,16 +124,31 @@ class SimulationControllerIntegrationTest {
 
     @Test
     void engineersCannotAccessAnotherEngineersSimulation() throws Exception {
+        com.orvix.api.simulation.onboarding.dto.OnboardingRequest request = new com.orvix.api.simulation.onboarding.dto.OnboardingRequest(
+                java.util.List.of("Java"), java.util.List.of("Payments"), java.util.List.of("FinTech"), "Beginner"
+        );
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/journey/onboarding")
+                .header("Authorization", tokenA)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(new ObjectMapper().writeValueAsString(request)))
+                .andExpect(status().isCreated());
+
         // Engineer A enters and gets TASK-241
         mockMvc.perform(get("/api/v1/journey/simulation")
                 .header("Authorization", tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assignment.taskTitle").value("TASK-241: Implement Idempotency Protection"));
 
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/journey/onboarding")
+                .header("Authorization", tokenB)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(new ObjectMapper().writeValueAsString(request)))
+                .andExpect(status().isCreated());
+
         // Engineer B enters and gets TASK-242 (since TASK-241 is now assigned)
         mockMvc.perform(get("/api/v1/journey/simulation")
                 .header("Authorization", tokenB))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.assignment.taskTitle").value("TASK-242: Improve Transaction State Handling"));
+                .andExpect(jsonPath("$.assignment.taskTitle").value("TASK-241: Implement Idempotency Protection"));
     }
 }

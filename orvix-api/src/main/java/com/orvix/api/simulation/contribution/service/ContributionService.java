@@ -11,6 +11,7 @@ import com.orvix.api.simulation.contribution.repository.PullRequestRepository;
 import com.orvix.api.simulation.task.entity.Task;
 import com.orvix.api.simulation.task.repository.TaskRepository;
 import com.orvix.api.timeline.service.TimelineService;
+import com.orvix.api.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,17 +27,23 @@ public class ContributionService {
     private final EngineerAssignmentRepository assignmentRepository;
     private final TaskRepository taskRepository;
     private final TimelineService timelineService;
+    private final com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository;
+    private final AuditService auditService;
 
     public ContributionService(ContributionRepository contributionRepository,
                                PullRequestRepository pullRequestRepository,
                                EngineerAssignmentRepository assignmentRepository,
                                TaskRepository taskRepository,
-                               TimelineService timelineService) {
+                               TimelineService timelineService,
+                               com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository,
+                               AuditService auditService) {
         this.contributionRepository = contributionRepository;
         this.pullRequestRepository = pullRequestRepository;
         this.assignmentRepository = assignmentRepository;
         this.taskRepository = taskRepository;
         this.timelineService = timelineService;
+        this.workAssignmentRepository = workAssignmentRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -44,10 +51,22 @@ public class ContributionService {
         EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("No active assignment found"));
                 
-        Task task = taskRepository.findById(assignment.getTaskId())
-                .orElseThrow(() -> new RuntimeException("Assigned task not found"));
+        UUID repositoryId = null;
+        if (assignment.getWorkAssignmentId() != null) {
+            com.orvix.api.simulation.work.entity.WorkAssignment wa = workAssignmentRepository.findById(assignment.getWorkAssignmentId())
+                    .orElseThrow(() -> new RuntimeException("Work assignment not found"));
+            repositoryId = wa.getRepositoryId();
+            wa.setStatus("IN_REVIEW");
+            workAssignmentRepository.save(wa);
+        } else {
+            Task task = taskRepository.findById(assignment.getTaskId())
+                    .orElseThrow(() -> new RuntimeException("Assigned task not found"));
+            repositoryId = task.getRepositoryId();
+            task.setStatus("IN_REVIEW");
+            taskRepository.save(task);
+        }
                 
-        if (task.getRepositoryId() == null) {
+        if (repositoryId == null) {
             throw new RuntimeException("Task has no associated repository to contribute to");
         }
 
@@ -55,7 +74,7 @@ public class ContributionService {
                 UUID.randomUUID(),
                 assignment.getId(),
                 userId,
-                task.getRepositoryId(),
+                repositoryId,
                 request.branch(),
                 request.commitReference(),
                 "Code contribution",
@@ -72,11 +91,8 @@ public class ContributionService {
                 LocalDateTime.now()
         );
         pullRequestRepository.save(pr);
-
-        // Update task status
-        task.setStatus("IN_REVIEW");
-        taskRepository.save(task);
         
+        auditService.logEvent(userId, "Submission Created", null, null);
         // Log to timeline
         timelineService.recordEvent(userId, "SUBMITTED_PULL_REQUEST", pr.getId());
 

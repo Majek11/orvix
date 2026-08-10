@@ -82,6 +82,7 @@ public class WorkSimulationEngine {
         List<EngineeringNote> notes = engineeringNoteRepository.findByWorkAssignmentIdOrderBySortOrderAsc(work.getId());
 
         return new WorkspaceResponse(
+                assignment.getId(),
                 new WorkspaceResponse.CompanyWorkspaceDTO(company.getName(), team.getName()),
                 new WorkspaceResponse.ProductWorkspaceDTO(product.getName(), product.getDescription()),
                 new WorkspaceResponse.RepositoryWorkspaceDTO(repo.getName(), repo.getLanguage(), repo.getFramework()),

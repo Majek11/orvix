@@ -80,13 +80,13 @@ class ReviewControllerIntegrationTest {
         experienceRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineera@example.com", "hash", LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineerb@example.com", "hash", LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineera@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineerb@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
-        tokenB = "Bearer " + jwtService.generateToken(engineerB.getId());
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
+        tokenB = "Bearer " + jwtService.generateToken(engineerB);
 
         Experience exp = new Experience(UUID.randomUUID(), "System Architecture", "Design a cache.", LocalDateTime.now());
         experienceRepository.save(exp);

@@ -11,6 +11,7 @@ import com.orvix.api.simulation.review.entity.PullRequestReviewComment;
 import com.orvix.api.simulation.review.repository.PullRequestReviewCommentRepository;
 import com.orvix.api.simulation.review.repository.PullRequestReviewRepository;
 import com.orvix.api.timeline.service.TimelineService;
+import com.orvix.api.audit.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,17 +28,20 @@ public class PullRequestReviewService {
     private final PullRequestReviewRepository reviewRepository;
     private final PullRequestReviewCommentRepository commentRepository;
     private final TimelineService timelineService;
+    private final AuditService auditService;
 
     public PullRequestReviewService(PullRequestRepository pullRequestRepository,
                                     ContributionRepository contributionRepository,
                                     PullRequestReviewRepository reviewRepository,
                                     PullRequestReviewCommentRepository commentRepository,
-                                    TimelineService timelineService) {
+                                    TimelineService timelineService,
+                                    AuditService auditService) {
         this.pullRequestRepository = pullRequestRepository;
         this.contributionRepository = contributionRepository;
         this.reviewRepository = reviewRepository;
         this.commentRepository = commentRepository;
         this.timelineService = timelineService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -96,6 +100,7 @@ public class PullRequestReviewService {
         }
         
         pullRequestRepository.save(pr);
+        auditService.logEvent(contribution.getUserId(), "Review Submitted", null, null);
         timelineService.recordEvent(userId, "RECEIVED_PR_REVIEW", review.getId());
 
         return mapToDto(review);

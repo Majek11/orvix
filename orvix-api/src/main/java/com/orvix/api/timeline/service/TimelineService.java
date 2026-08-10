@@ -111,6 +111,21 @@ public class TimelineService {
                     title = "Code Revision Submitted";
                     description = "You updated PR: " + pr.getTitle() + " based on review feedback.";
                 }
+            } else if ("CONNECTED_REPOSITORY".equals(event.getEventType())) {
+                title = "Connected Software Repository";
+                description = "You linked a real GitHub repository to your Orvix engineering assignment.";
+            } else if ("OPENED_GITHUB_PULL_REQUEST".equals(event.getEventType())) {
+                title = "GitHub Pull Request Opened";
+                description = "You submitted a real GitHub Pull Request for engineering review.";
+            } else if ("UPDATED_GITHUB_PULL_REQUEST".equals(event.getEventType())) {
+                title = "GitHub Pull Request Updated";
+                description = "Pushed new commits to your connected GitHub Pull Request.";
+            } else if ("GITHUB_PR_APPROVED".equals(event.getEventType())) {
+                title = "GitHub Pull Request Approved";
+                description = "Your GitHub Pull Request was approved and merged.";
+            } else if ("COMPLETED_GITHUB_WORK".equals(event.getEventType())) {
+                title = "Engineering Assignment Completed";
+                description = "Successfully finished real-world engineering work via GitHub workflow.";
             }
 
             responses.add(new TimelineResponse(

@@ -4,6 +4,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Column;
+import jakarta.persistence.Version;
 import java.util.UUID;
 import java.time.LocalDateTime;
 
@@ -22,6 +23,10 @@ public class Review {
 
     @Column(nullable = false)
     private String feedback;
+
+    @Version
+    @Column(nullable = false)
+    private Integer version;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -48,6 +53,9 @@ public class Review {
 
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }
+
+    public Integer getVersion() { return version; }
+    public void setVersion(Integer version) { this.version = version; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

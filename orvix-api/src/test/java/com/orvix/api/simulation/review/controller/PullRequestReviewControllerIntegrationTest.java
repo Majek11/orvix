@@ -74,24 +74,53 @@ class PullRequestReviewControllerIntegrationTest {
     private PullRequestReviewCommentRepository commentRepository;
 
     @Autowired
+    private com.orvix.api.simulation.catalog.repository.CompanyEnrollmentRepository enrollmentRepository;
+
+    @Autowired
+    private com.orvix.api.simulation.onboarding.repository.EngineerProfileRepository profileRepository;
+
+    @Autowired
+    private com.orvix.api.timeline.repository.TimelineEventRepository timelineEventRepository;
+
+    @Autowired
+    private com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository;
+
+    @Autowired
     private JwtService jwtService;
 
     private User engineerA;
     private String tokenA;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         commentRepository.deleteAll();
         reviewRepository.deleteAll();
         pullRequestRepository.deleteAll();
         contributionRepository.deleteAll();
         engineerAssignmentRepository.deleteAll();
+        enrollmentRepository.deleteAll();
+        profileRepository.deleteAll();
+        timelineEventRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_review_a@example.com", "hash", LocalDateTime.now());
-        userRepository.save(engineerA);
+        workAssignmentRepository.findAll().forEach(wa -> {
+            wa.setStatus("AVAILABLE");
+            workAssignmentRepository.save(wa);
+        });
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
+        engineerA = new User(UUID.randomUUID(), "engineer_review_a@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineerA = userRepository.saveAndFlush(engineerA);
+
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
+
+        com.orvix.api.simulation.onboarding.dto.OnboardingRequest request = new com.orvix.api.simulation.onboarding.dto.OnboardingRequest(
+                java.util.List.of("Java"), java.util.List.of("Payments"), java.util.List.of("FinTech"), "Beginner"
+        );
+        mockMvc.perform(post("/api/v1/journey/onboarding")
+                .header("Authorization", tokenA)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
     }
 
     @Test

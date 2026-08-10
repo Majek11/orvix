@@ -66,9 +66,9 @@ class ExperienceControllerIntegrationTest {
         experienceRepository.deleteAll();
         userRepository.deleteAll();
 
-        User user = new User(UUID.randomUUID(), "test@example.com", "hash", LocalDateTime.now());
+        User user = new User(UUID.randomUUID(), "test@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(user);
-        token = "Bearer " + jwtService.generateToken(user.getId());
+        token = "Bearer " + jwtService.generateToken(user);
 
         Experience exp = new Experience(UUID.randomUUID(), "Test Scenario", "Test Prompt", LocalDateTime.now());
         experienceRepository.save(exp);

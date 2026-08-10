@@ -2,6 +2,7 @@ package com.orvix.api.simulation.onboarding.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.orvix.api.config.JwtService;
+import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
 import com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository;
@@ -70,6 +71,9 @@ class OnboardingControllerIntegrationTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private com.orvix.api.simulation.work.repository.WorkAssignmentRepository workAssignmentRepository;
+
     private User engineerA;
     private String tokenA;
 
@@ -81,10 +85,16 @@ class OnboardingControllerIntegrationTest {
         timelineEventRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_onboard_a@example.com", "hash", LocalDateTime.now());
+        // Reset all work assignments to AVAILABLE to avoid running out of tasks across tests
+        workAssignmentRepository.findAll().forEach(wa -> {
+            wa.setStatus("AVAILABLE");
+            workAssignmentRepository.save(wa);
+        });
+
+        engineerA = new User(UUID.randomUUID(), "engineer_onboard_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
 
-        tokenA = "Bearer " + jwtService.generateToken(engineerA.getId());
+        tokenA = "Bearer " + jwtService.generateToken(engineerA);
     }
 
     @Test
