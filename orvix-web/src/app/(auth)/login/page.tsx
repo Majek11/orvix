@@ -57,10 +57,27 @@ export default function AuthPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || `${isLogin ? 'Login' : 'Signup'} failed`);
+        throw new Error(data.message || data.error || `${isLogin ? 'Login' : 'Signup'} failed`);
       }
 
       document.cookie = `orvix_token=${data.token}; path=/; max-age=86400`;
+      document.cookie = `orvix_refresh_token=${data.refreshToken}; path=/; max-age=604800`;
+      
+      if (!isLogin) {
+        try {
+          await fetch(`${API_BASE_URL}/journey/milestone`, {
+            method: "POST",
+            headers: { 
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${data.token}`
+            },
+            body: JSON.stringify({ milestone: "signup_completed" }),
+          });
+        } catch (e) {
+          console.error("Failed to record milestone", e);
+        }
+      }
+      
       router.push("/onboarding");
     } catch (err: any) {
       setError(err.message);

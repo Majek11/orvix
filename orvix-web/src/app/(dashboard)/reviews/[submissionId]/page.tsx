@@ -70,7 +70,7 @@ export default function ReviewSubmissionPage() {
   if (!submission) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Submission...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Fetching engineering notes...</div>
       </div>
     );
   }

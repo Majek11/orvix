@@ -34,7 +34,7 @@ export default function ExperiencesPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Scenarios...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading your sprint...</div>
       </div>
     );
   }

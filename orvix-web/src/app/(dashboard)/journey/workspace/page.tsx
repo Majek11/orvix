@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { GitHubWorkflowManager } from "@/components/github/GitHubWorkflowManager";
 
 interface WorkspaceData {
+  id?: string;
   company: {
     name: string;
     teamName: string;
@@ -59,7 +61,7 @@ export default function WorkspacePage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Workspace...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Preparing your workspace...</div>
       </div>
     );
   }
@@ -210,10 +212,16 @@ export default function WorkspacePage() {
           )}
           
           <div className="pt-8 border-t border-gray-200">
-            <Link href="/journey/workspace/pull-request" className="inline-block bg-black text-white px-8 py-4 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors w-full md:w-auto shadow-md text-center">
-              Submit Contribution
-            </Link>
-            <p className="text-xs text-gray-400 mt-4 text-center md:text-left">Click to simulate submitting a Pull Request for this assignment.</p>
+            {data.id ? (
+              <GitHubWorkflowManager assignmentId={data.id} />
+            ) : (
+              <div>
+                <Link href="/journey/workspace/pull-request" className="inline-block bg-black text-white px-8 py-4 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors w-full md:w-auto shadow-md text-center">
+                  Submit Contribution
+                </Link>
+                <p className="text-xs text-gray-400 mt-4 text-center md:text-left">Click to simulate submitting a Pull Request for this assignment.</p>
+              </div>
+            )}
           </div>
         </div>
       </div>

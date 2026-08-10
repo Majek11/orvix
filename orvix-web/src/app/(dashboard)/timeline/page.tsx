@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
-
+import { ResumeJourney } from "@/components/ResumeJourney";
 interface TimelineEvent {
   id: string;
   eventType: string;
@@ -35,7 +35,7 @@ export default function TimelinePage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Journey...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Fetching engineering notes...</div>
       </div>
     );
   }
@@ -47,10 +47,12 @@ export default function TimelinePage() {
         <p className="text-gray-500">A narrative of your architectural decisions and peer feedback.</p>
       </div>
 
+      <ResumeJourney />
+
       <div className="relative border-l border-gray-200 ml-4 space-y-12 pb-8">
         {events.length === 0 ? (
-          <div className="pl-8 text-gray-400">
-            Your journey hasn't started yet. Complete a scenario to leave your mark.
+          <div className="pl-8 text-gray-500 font-medium max-w-sm">
+            Finish your first sprint to begin building your engineering portfolio.
           </div>
         ) : (
           events.map((event, index) => {

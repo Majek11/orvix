@@ -22,10 +22,21 @@ export default function ExperienceDetailsPage() {
   const [reflection, setReflection] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [feedback, setFeedback] = useState({ difficulty: 3, realism: 3, clarity: 3, notes: "" });
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
 
   useEffect(() => {
     fetchWithAuth(`/experiences/${experienceId}`)
-      .then(data => setExperience(data))
+      .then(data => {
+        setExperience(data);
+        if (!data.completed) {
+          fetchWithAuth("/journey/milestone", { 
+            method: "POST", 
+            body: JSON.stringify({ milestone: "work_opened", resourceId: experienceId }) 
+          }).catch(() => {});
+        }
+      })
       .catch(err => setError(err.message));
   }, [experienceId]);
 
@@ -42,18 +53,45 @@ export default function ExperienceDetailsPage() {
         body: JSON.stringify({ content: reflection }),
       });
       
-      // Navigate back to welcome page on success
-      router.push('/welcome');
+      // Record milestone
+      await fetchWithAuth("/journey/milestone", { 
+        method: "POST", 
+        body: JSON.stringify({ milestone: "work_submitted", resourceId: experienceId }) 
+      }).catch(() => {});
+      
+      // Work submitted. Next, show the feedback modal.
+      setShowFeedback(true);
     } catch (err: any) {
-      setError(err.message);
+      setError("We couldn't submit your work right now. Please try again.");
       setIsSubmitting(false);
+    }
+  };
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmittingFeedback(true);
+    try {
+      await fetchWithAuth("/journey/feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          workId: experienceId,
+          difficulty: feedback.difficulty,
+          realism: feedback.realism,
+          clarity: feedback.clarity,
+          notes: feedback.notes
+        })
+      });
+      router.push('/welcome');
+    } catch (err) {
+      // even if feedback fails, proceed
+      router.push('/welcome');
     }
   };
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-red-500 font-medium">Error: {error}</div>
+      <div className="flex-1 flex items-center justify-center p-12">
+        <div className="text-red-500 font-medium bg-red-50 p-6 rounded-lg border border-red-100">{error}</div>
       </div>
     );
   }
@@ -61,7 +99,7 @@ export default function ExperienceDetailsPage() {
   if (!experience) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Scenario...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading your sprint...</div>
       </div>
     );
   }
@@ -153,6 +191,62 @@ export default function ExperienceDetailsPage() {
         )}
 
       </div>
+      
+      {/* Feedback Modal */}
+      {showFeedback && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-lg p-8 shadow-2xl">
+            <h2 className="text-2xl font-medium tracking-tight mb-2">How did this engineering experience feel?</h2>
+            <p className="text-sm text-gray-500 mb-8">Your feedback helps us calibrate the realism of our scenarios.</p>
+            
+            <form onSubmit={handleFeedbackSubmit} className="space-y-6">
+              {[
+                { label: "Difficulty", key: "difficulty" as const },
+                { label: "Realism", key: "realism" as const },
+                { label: "Clarity", key: "clarity" as const }
+              ].map((metric) => (
+                <div key={metric.key} className="flex items-center justify-between">
+                  <span className="text-sm font-bold uppercase tracking-widest text-gray-700">{metric.label}</span>
+                  <div className="flex space-x-2">
+                    {[1, 2, 3, 4, 5].map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => setFeedback(prev => ({ ...prev, [metric.key]: val }))}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium transition-colors
+                          ${feedback[metric.key] === val ? "bg-[#266DF0] text-white" : "bg-gray-100 text-gray-500 hover:bg-gray-200"}`}
+                      >
+                        {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              
+              <div className="pt-4">
+                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-2">Optional Notes</label>
+                <textarea 
+                  value={feedback.notes}
+                  onChange={(e) => setFeedback(prev => ({ ...prev, notes: e.target.value }))}
+                  placeholder="Any specific thoughts?"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#266DF0]"
+                  rows={3}
+                />
+              </div>
+
+              <div className="pt-6">
+                <button 
+                  type="submit" 
+                  disabled={isSubmittingFeedback}
+                  className="w-full bg-black text-white py-4 rounded-full text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors disabled:opacity-50"
+                >
+                  {isSubmittingFeedback ? "Saving..." : "Submit Feedback"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

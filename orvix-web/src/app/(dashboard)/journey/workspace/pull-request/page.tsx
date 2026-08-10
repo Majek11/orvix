@@ -106,7 +106,7 @@ export default function PullRequestPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading PR Data...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Preparing your workspace...</div>
       </div>
     );
   }

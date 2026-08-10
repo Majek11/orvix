@@ -68,6 +68,14 @@ export default function OnboardingPage() {
         })
       });
       setResult(res);
+      
+      // Record milestones
+      await Promise.all([
+        fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "onboarding_completed" }) }).catch(() => {}),
+        fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "company_joined" }) }).catch(() => {}),
+        fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "sprint_started" }) }).catch(() => {})
+      ]);
+      
       // Simulate "Finding your Engineering World..." immersion delay
       setTimeout(() => setStep(6), 2500);
     } catch (e: any) {

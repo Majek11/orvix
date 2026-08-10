@@ -1,26 +1,131 @@
 export const API_BASE_URL = 'http://localhost:8080/api/v1';
 
-export async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
-  // simple client-side cookie extraction
-  const tokenMatch = document.cookie.match(/(^|;)\s*orvix_token\s*=\s*([^;]+)/);
-  const token = tokenMatch ? tokenMatch.pop() : '';
+function getCookie(name: string) {
+  const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
+  return match ? match.pop() : '';
+}
 
-  const headers = {
+function setCookie(name: string, value: string, days: number = 7) {
+  const d = new Date();
+  d.setTime(d.getTime() + (days*24*60*60*1000));
+  document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/;SameSite=Strict`;
+}
+
+let isRefreshing = false;
+let refreshSubscribers: ((token: string) => void)[] = [];
+
+function onRefreshed(token: string) {
+  refreshSubscribers.map(cb => cb(token));
+  refreshSubscribers = [];
+}
+
+export async function fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<any> {
+  const token = getCookie('orvix_token');
+
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...options.headers,
+    ...(options.headers as Record<string, string>),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  let response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers,
   });
 
+  // Handle 401 Unauthorized with Automatic Refresh
+  if (response.status === 401 && endpoint !== '/auth/login' && endpoint !== '/auth/refresh') {
+    const refreshToken = getCookie('orvix_refresh_token');
+    
+    if (refreshToken) {
+      if (!isRefreshing) {
+        isRefreshing = true;
+        try {
+          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken })
+          });
+          
+          if (refreshRes.ok) {
+            const data = await refreshRes.json();
+            setCookie('orvix_token', data.token);
+            setCookie('orvix_refresh_token', data.refreshToken);
+            isRefreshing = false;
+            onRefreshed(data.token);
+          } else {
+            // Refresh failed, clear session
+            document.cookie = 'orvix_token=; Max-Age=-99999999;';
+            document.cookie = 'orvix_refresh_token=; Max-Age=-99999999;';
+            window.location.href = '/login?expired=true';
+            throw new Error('Session expired');
+          }
+        } catch (e) {
+          isRefreshing = false;
+          throw e;
+        }
+      }
+      
+      // Wait for refresh to complete, then retry
+      const newToken = await new Promise<string>(resolve => {
+        refreshSubscribers.push(resolve);
+      });
+      
+      headers['Authorization'] = `Bearer ${newToken}`;
+      response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+      });
+    } else {
+      window.location.href = '/login';
+    }
+  }
+
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || 'API request failed');
+    // Never expose raw backend exceptions to user, map standard error fields
+    const message = errorData.message || errorData.error || 'An unexpected error occurred. Please try again.';
+    throw new Error(message);
   }
 
   const text = await response.text();
   return text ? JSON.parse(text) : null;
 }
+
+// ── GitHub Workflow API Helpers ──────────────────────────────────────────────
+
+export async function getGitHubConnectUrl() {
+  return fetchWithAuth('/github/connect-url');
+}
+
+export async function getGitHubStatus() {
+  return fetchWithAuth('/github/status');
+}
+
+export async function disconnectGitHub() {
+  return fetchWithAuth('/github/disconnect', { method: 'POST' });
+}
+
+export async function getGitHubRepositories() {
+  return fetchWithAuth('/github/repositories');
+}
+
+export async function connectGitHubRepository(assignmentId: string, repoFullName: string) {
+  return fetchWithAuth(`/github/assignments/${assignmentId}/repository`, {
+    method: 'POST',
+    body: JSON.stringify({ repoFullName })
+  });
+}
+
+export async function submitGitHubPullRequest(assignmentId: string, prUrl: string) {
+  return fetchWithAuth(`/github/assignments/${assignmentId}/pull-request`, {
+    method: 'POST',
+    body: JSON.stringify({ prUrl })
+  });
+}
+
+export async function getWorkState(assignmentId: string) {
+  return fetchWithAuth(`/github/assignments/${assignmentId}/work-state`);
+}
+
+

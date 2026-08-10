@@ -52,6 +52,13 @@ export default function CatalogPage() {
         method: "POST",
         body: JSON.stringify({})
       });
+      
+      // Record milestones
+      await Promise.all([
+        fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "company_joined" }) }).catch(() => {}),
+        fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "sprint_started" }) }).catch(() => {})
+      ]);
+      
       router.push("/journey/workspace");
     } catch (e: any) {
       setError(e.message || "Failed to enroll");
@@ -62,7 +69,7 @@ export default function CatalogPage() {
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Universe...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Assigning your engineering team...</div>
       </div>
     );
   }

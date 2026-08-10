@@ -2,12 +2,130 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+// Register GSAP plugins
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger, useGSAP);
+}
 
 export default function LandingPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    // Hero Section Animations
+    const tl = gsap.timeline();
+    
+    tl.from(".hero-text > *", {
+      y: 60,
+      opacity: 0,
+      duration: 1.2,
+      stagger: 0.15,
+      ease: "power4.out",
+    })
+    .from(".hero-image", {
+      scale: 0.8,
+      rotation: 2,
+      opacity: 0,
+      duration: 1.5,
+      ease: "elastic.out(1, 0.75)",
+    }, "-=1");
+
+    // Continuous subtle floating animation for hero image
+    gsap.to(".hero-image img", {
+      y: -15,
+      duration: 2.5,
+      repeat: -1,
+      yoyo: true,
+      ease: "sine.inOut"
+    });
+
+    // "How it Works" Cards
+    gsap.from(".how-it-works-card", {
+      scrollTrigger: {
+        trigger: ".how-it-works-section",
+        start: "top 75%",
+      },
+      y: 100,
+      opacity: 0,
+      duration: 1,
+      stagger: 0.2,
+      ease: "back.out(1.5)"
+    });
+
+    // Feature Highlight Text & Items
+    gsap.from(".feature-highlight-text", {
+      scrollTrigger: {
+        trigger: ".feature-section",
+        start: "top 75%",
+      },
+      x: -50,
+      opacity: 0,
+      duration: 1,
+      ease: "power3.out"
+    });
+
+    gsap.from(".feature-item", {
+      scrollTrigger: {
+        trigger: ".feature-section",
+        start: "top 60%",
+      },
+      y: 30,
+      opacity: 0,
+      duration: 0.8,
+      stagger: 0.15,
+      ease: "power3.out"
+    });
+
+    // Testimonial Cards
+    gsap.from(".testimonial-card", {
+      scrollTrigger: {
+        trigger: ".testimonials-section",
+        start: "top 80%",
+      },
+      scale: 0.8,
+      y: 50,
+      rotation: (index) => (index % 2 === 0 ? 3 : -3), // Slight alternating rotation
+      opacity: 0,
+      duration: 1,
+      stagger: 0.2,
+      ease: "power4.out"
+    });
+
+    // Reset rotation on hover using GSAP
+    const testimonialCards = gsap.utils.toArray('.testimonial-card');
+    testimonialCards.forEach((card: any) => {
+      card.addEventListener('mouseenter', () => {
+        gsap.to(card, { rotation: 0, scale: 1.05, duration: 0.3, ease: "power2.out" });
+      });
+      card.addEventListener('mouseleave', () => {
+        // Find its original rotation based on index
+        const index = testimonialCards.indexOf(card);
+        gsap.to(card, { rotation: index % 2 === 0 ? 3 : -3, scale: 1, duration: 0.3, ease: "power2.out" });
+      });
+    });
+
+    // Stats Section
+    gsap.from(".stat-item", {
+      scrollTrigger: {
+        trigger: ".stats-section",
+        start: "top 85%",
+      },
+      y: 50,
+      opacity: 0,
+      duration: 0.8,
+      stagger: 0.15,
+      ease: "power2.out"
+    });
+
+  }, { scope: container });
+
   return (
-    <div className="min-h-screen bg-white text-black font-sans selection:bg-[#266DF0] selection:text-white flex flex-col">
+    <div ref={container} className="min-h-screen bg-white text-black font-sans selection:bg-[#266DF0] selection:text-white flex flex-col overflow-hidden">
       {/* Navbar */}
       <header className="flex flex-col md:flex-row md:items-center justify-between px-6 md:px-16 py-4 md:py-6 sticky top-0 bg-white/90 backdrop-blur-sm z-50">
         <div className="flex items-center justify-between w-full md:w-auto">
@@ -46,7 +164,7 @@ export default function LandingPage() {
 
       </header>
 
-      {/* Mobile Nav Overlay — OUTSIDE header so backdrop-blur doesn't trap it */}
+      {/* Mobile Nav Overlay */}
       <div className={`fixed inset-0 z-[100] transform transition-transform duration-300 ease-in-out ${isMenuOpen ? "translate-x-0" : "translate-x-full"} md:hidden flex flex-col`} style={{backgroundColor: '#e5eeff'}}>
         <div className="flex items-center justify-between px-6 py-5 border-b border-[#266DF0]/15">
           <span className="font-bold text-xl tracking-tight text-gray-900">// Orvix</span>
@@ -69,54 +187,50 @@ export default function LandingPage() {
       </div>
 
       {/* Main Hero Area */}
-      <main className="flex flex-col md:flex-row pb-12 animate-fade-in-up">
-        <div className="flex-1 flex flex-col justify-center px-8 md:px-16 py-20 bg-white">
-          <div className="max-w-2xl">
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-medium tracking-tight leading-[1.05]">
-              Become a more thoughtful engineer.
-            </h1>
-            
-            <p className="mt-8 text-xl text-gray-600 max-w-lg leading-relaxed">
-              Explore the world of creative software engineering with realistic scenarios and take your decision-making skills to the next level.
-            </p>
+      <main className="flex flex-col md:flex-row pb-12 overflow-hidden">
+        <div className="flex-1 flex flex-col justify-center px-8 md:px-16 py-20 bg-white hero-text">
+          <h1 className="text-5xl md:text-6xl lg:text-7xl font-medium tracking-tight leading-[1.05]">
+            Become a more thoughtful engineer.
+          </h1>
+          
+          <p className="mt-8 text-xl text-gray-600 max-w-lg leading-relaxed">
+            Explore the world of creative software engineering with realistic scenarios and take your decision-making skills to the next level.
+          </p>
 
-            <div className="mt-12 flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-8">
-              <Link href="/signup" className="bg-[#266DF0] text-white px-8 py-4 rounded-full text-sm font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors shadow-[0_8px_30px_rgb(38,109,240,0.3)]">
-                BEGIN JOURNEY
-              </Link>
-              <button className="flex items-center space-x-3 group hover:opacity-70 transition-opacity">
-                <div className="w-12 h-12 rounded-full flex items-center justify-center border border-gray-200">
-                  <div className="w-3 h-3 bg-black clip-triangle ml-1" style={{ clipPath: 'polygon(0 0, 0 100%, 100% 50%)' }}></div>
-                </div>
-                <span className="text-sm font-bold tracking-widest uppercase text-gray-700">
-                  WATCH VIDEO
-                </span>
-              </button>
-            </div>
-            
-            <div className="mt-16 flex items-center space-x-3 text-sm text-gray-500 font-medium">
-              <span className="text-[#266DF0] text-lg leading-none font-bold">*</span>
-              <span>Realistic scenarios for backend engineers</span>
-            </div>
+          <div className="mt-12 flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-8">
+            <Link href="/signup" className="bg-[#266DF0] text-white px-8 py-4 rounded-full text-sm font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors shadow-[0_8px_30px_rgb(38,109,240,0.3)]">
+              BEGIN JOURNEY
+            </Link>
+            <button className="flex items-center space-x-3 group hover:opacity-70 transition-opacity">
+              <div className="w-12 h-12 rounded-full flex items-center justify-center border border-gray-200">
+                <div className="w-3 h-3 bg-black clip-triangle ml-1" style={{ clipPath: 'polygon(0 0, 0 100%, 100% 50%)' }}></div>
+              </div>
+              <span className="text-sm font-bold tracking-widest uppercase text-gray-700">
+                WATCH VIDEO
+              </span>
+            </button>
+          </div>
+          
+          <div className="mt-16 flex items-center space-x-3 text-sm text-gray-500 font-medium">
+            <span className="text-[#266DF0] text-lg leading-none font-bold">*</span>
+            <span>Realistic scenarios for backend engineers</span>
           </div>
         </div>
 
-        <div className="flex-1 relative min-h-[400px] md:min-h-[600px] flex items-center justify-center p-8">
+        <div className="flex-1 relative min-h-[400px] md:min-h-[600px] flex items-center justify-center p-8 hero-image">
           <Image 
             src="/hero-graphic.png" 
             alt="Abstract graphic with toggle switch and cursor" 
             width={800} 
             height={800}
-            className="w-full h-auto max-w-[85%] object-contain opacity-90"
+            className="w-full h-auto max-w-[85%] object-contain opacity-90 drop-shadow-2xl"
             priority
           />
         </div>
       </main>
 
-
-
       {/* Section: How it Works */}
-      <section className="py-24 bg-white animate-fade-in-up delay-100">
+      <section className="py-24 bg-white how-it-works-section">
         <div className="px-8 md:px-16 flex flex-col md:flex-row items-start md:items-end justify-between mb-20 max-w-7xl mx-auto w-full">
           <h2 className="text-4xl md:text-5xl font-medium tracking-tight max-w-2xl leading-[1.1]">
             Stop coding. <br/>Start deciding.
@@ -127,17 +241,17 @@ export default function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-8 md:px-16 max-w-7xl mx-auto w-full">
-          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 hover:bg-[#266DF0]/10 transition-colors rounded-3xl p-8 md:p-10">
+          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 rounded-3xl p-8 md:p-10 how-it-works-card">
             <div className="text-[#266DF0]/60 text-sm font-bold tracking-widest mb-6">01</div>
             <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Read The Brief</h3>
             <p className="text-gray-600 leading-relaxed font-medium">You are given a realistic business problem, a failing system, or a scaling challenge. No code, just raw context.</p>
           </div>
-          <div className="bg-indigo-50/50 border border-indigo-100 hover:bg-indigo-50/80 transition-colors rounded-3xl p-8 md:p-10">
+          <div className="bg-indigo-50/50 border border-indigo-100 rounded-3xl p-8 md:p-10 how-it-works-card">
             <div className="text-indigo-400 text-sm font-bold tracking-widest mb-6">02</div>
             <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Design the Solution</h3>
             <p className="text-gray-600 leading-relaxed font-medium">Weigh the trade-offs. Should you use Kafka or SQS? A monolith or microservices? Write your technical reflection.</p>
           </div>
-          <div className="bg-sky-50/50 border border-sky-100 hover:bg-sky-50/80 transition-colors rounded-3xl p-8 md:p-10">
+          <div className="bg-sky-50/50 border border-sky-100 rounded-3xl p-8 md:p-10 how-it-works-card">
             <div className="text-sky-400 text-sm font-bold tracking-widest mb-6">03</div>
             <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Compare & Grow</h3>
             <p className="text-gray-600 leading-relaxed font-medium">See how Staff and Principal engineers solved the exact same problem. Learn the actual mental models they used.</p>
@@ -146,9 +260,9 @@ export default function LandingPage() {
       </section>
 
       {/* Feature Highlight Section */}
-      <section className="py-24 bg-[#FAFAFA] animate-fade-in-up delay-200">
+      <section className="py-24 bg-[#FAFAFA] feature-section overflow-hidden">
         <div className="px-8 md:px-16 max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between">
-          <div className="flex-1 md:pr-24 mb-16 md:mb-0">
+          <div className="flex-1 md:pr-24 mb-16 md:mb-0 feature-highlight-text">
             <h2 className="text-4xl md:text-5xl font-medium tracking-tight leading-[1.1] mb-8">
               Master the unwritten rules of software design.
             </h2>
@@ -157,19 +271,19 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="flex-1 grid grid-cols-2 gap-x-12 gap-y-16 w-full">
-            <div>
+            <div className="feature-item">
               <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">01</span>
               <span className="font-semibold text-lg tracking-tight">System Design</span>
             </div>
-            <div>
+            <div className="feature-item">
               <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">02</span>
               <span className="font-semibold text-lg tracking-tight">Trade-off Analysis</span>
             </div>
-            <div>
+            <div className="feature-item">
               <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">03</span>
               <span className="font-semibold text-lg tracking-tight">Incident Response</span>
             </div>
-            <div>
+            <div className="feature-item">
               <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">04</span>
               <span className="font-semibold text-lg tracking-tight">Architecture</span>
             </div>
@@ -178,7 +292,7 @@ export default function LandingPage() {
       </section>
 
       {/* Testimonials Section */}
-      <section className="py-24 bg-white animate-fade-in-up delay-300">
+      <section className="py-24 bg-white testimonials-section overflow-hidden">
         <div className="px-8 md:px-16 mb-20 max-w-7xl mx-auto w-full">
           <h2 className="text-4xl md:text-5xl font-medium tracking-tight max-w-2xl leading-[1.1]">
             Trusted by engineers worldwide.
@@ -186,7 +300,7 @@ export default function LandingPage() {
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-8 md:px-16 max-w-7xl mx-auto w-full">
-          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 hover:bg-[#266DF0]/10 transition-colors rounded-3xl p-8">
+          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 rounded-3xl p-8 testimonial-card will-change-transform">
             <div className="text-[#266DF0] text-3xl font-serif mb-6 leading-none">&ldquo;</div>
             <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
               Orvix completely changed how I approach system design. Before, I was just writing code. Now, I am actively thinking about the architecture and trade-offs before touching my keyboard.
@@ -200,7 +314,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="bg-indigo-50/50 border border-indigo-100 hover:bg-indigo-50/80 transition-colors rounded-3xl p-8">
+          <div className="bg-indigo-50/50 border border-indigo-100 rounded-3xl p-8 testimonial-card will-change-transform">
             <div className="text-indigo-400 text-3xl font-serif mb-6 leading-none">&ldquo;</div>
             <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
               The scenarios are shockingly realistic. It feels exactly like the post-mortems and architecture planning meetings we have internally. An absolute must for any growing developer.
@@ -214,7 +328,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="bg-sky-50/50 border border-sky-100 hover:bg-sky-50/80 transition-colors rounded-3xl p-8">
+          <div className="bg-sky-50/50 border border-sky-100 rounded-3xl p-8 testimonial-card will-change-transform">
             <div className="text-sky-400 text-3xl font-serif mb-6 leading-none">&ldquo;</div>
             <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
               I used to freeze during system design interviews. Practicing with Orvix gave me the mental models to confidently discuss trade-offs and elegantly defend my technical decisions.
@@ -231,20 +345,20 @@ export default function LandingPage() {
       </section>
 
       {/* Clean Stats Grid Above Footer */}
-      <section className="py-24 bg-[#FAFAFA] border-y border-gray-100">
+      <section className="py-24 bg-[#FAFAFA] border-y border-gray-100 stats-section">
         <div className="max-w-7xl mx-auto px-8 md:px-16">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-center md:text-left divide-y md:divide-y-0 md:divide-x divide-gray-200">
-            <div className="md:pr-12 pt-8 md:pt-0">
+            <div className="md:pr-12 pt-8 md:pt-0 stat-item">
               <div className="text-5xl font-medium tracking-tight mb-4">10k+</div>
               <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Engineers Upskilled</div>
               <p className="mt-4 text-sm text-gray-400">Practicing architectural trade-offs daily.</p>
             </div>
-            <div className="md:px-12 pt-8 md:pt-0">
+            <div className="md:px-12 pt-8 md:pt-0 stat-item">
               <div className="text-5xl font-medium tracking-tight mb-4">50+</div>
               <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Realistic Scenarios</div>
               <p className="mt-4 text-sm text-gray-400">From flash sales to database deadlocks.</p>
             </div>
-            <div className="md:pl-12 pt-8 md:pt-0">
+            <div className="md:pl-12 pt-8 md:pt-0 stat-item">
               <div className="text-5xl font-medium tracking-tight mb-4">500+</div>
               <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Simulated Companies</div>
               <p className="mt-4 text-sm text-gray-400">Explore engineering teams of all sizes.</p>
@@ -278,25 +392,6 @@ export default function LandingPage() {
           <span>© 2026 Orvix Inc.</span>
         </div>
       </footer>
-
-      {/* Inline styles for custom animations */}
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes marquee {
-          0% { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(30px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in-up {
-          animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-          opacity: 0;
-        }
-        .delay-100 { animation-delay: 100ms; }
-        .delay-200 { animation-delay: 200ms; }
-        .delay-300 { animation-delay: 300ms; }
-      `}} />
     </div>
   );
 }

@@ -26,6 +26,7 @@ export default function ReviewsPage() {
   const [pending, setPending] = useState<PendingReview[]>([]);
   const [received, setReceived] = useState<ReceivedReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasTrackedReview, setHasTrackedReview] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -47,10 +48,20 @@ export default function ReviewsPage() {
     });
   }, [router]);
 
+  useEffect(() => {
+    if (activeTab === 'received' && received.length > 0 && !hasTrackedReview) {
+      fetchWithAuth("/journey/milestone", {
+        method: "POST",
+        body: JSON.stringify({ milestone: "review_received", resourceId: received[0].reviewId })
+      }).catch(() => {});
+      setHasTrackedReview(true);
+    }
+  }, [activeTab, received, hasTrackedReview]);
+
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading Reviews...</div>
+        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Fetching engineering feedback...</div>
       </div>
     );
   }
@@ -105,8 +116,8 @@ export default function ReviewsPage() {
       {activeTab === 'received' && (
         <div className="space-y-12">
           {received.length === 0 ? (
-            <div className="p-12 text-center border border-gray-200 text-gray-500 bg-gray-50 rounded-lg">
-              You haven't received any feedback on your architectures yet.
+            <div className="p-12 text-center border border-gray-200 text-gray-500 font-medium bg-gray-50 rounded-lg max-w-2xl mx-auto">
+              Complete engineering work to receive your first review.
             </div>
           ) : (
             received.map(r => (
