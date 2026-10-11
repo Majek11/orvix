@@ -94,3 +94,34 @@
     transform: translateY(-100px) scale(0.8);
   }
 }
+/* ── Bento feature section (dark, on-call graphite + Orvix blue) ─────────────
+   Scoped to .orvix-bento so it cannot leak into the app's light/dark tokens. */
+.orvix-bento {
+  --bento-graphite: #121418;
+  --bento-panel: #181b21;
+  --bento-raised: #1d2027;
+  --bento-rule: #262a33;
+  --bento-mist: #8b93a1;
+  --bento-paper: #e8ebf0;
+  --bento-signal: #266df0;
+  --bento-alert: #f5a524;
+  --bento-ok: #34c77b;
+  background: var(--bento-graphite);
+  color: var(--bento-paper);
+}
+
+.orvix-bento .bento-card {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(38, 109, 240, 0.07), transparent 60%),
+    var(--bento-panel);
+  border-color: var(--bento-rule);
+  /* Faint top-edge highlight gives the surface a lit, physical edge. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  transition: border-color 200ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orvix-bento .bento-card:hover {
+    border-color: #323845;
+  }
+}

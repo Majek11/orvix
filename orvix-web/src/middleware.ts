@@ -19,6 +19,8 @@ const PUBLIC_PATHS = [
   '/verify-email-sent',
   '/github/callback',
   '/reset-password',
+  // Design prototypes (noindex) for review without an account.
+  '/preview',
 ];
 
 const AUTH_PATHS = ['/login'];
