@@ -8,5 +8,6 @@ import java.util.UUID;
 public interface GitHubConnectionRepository extends JpaRepository<GitHubConnection, UUID> {
     Optional<GitHubConnection> findByUserId(UUID userId);
     Optional<GitHubConnection> findByGithubUsername(String githubUsername);
+    Optional<GitHubConnection> findByGithubUserId(Long githubUserId);
     void deleteByUserId(UUID userId);
 }

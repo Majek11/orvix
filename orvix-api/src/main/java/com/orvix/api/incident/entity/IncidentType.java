@@ -1,0 +1,12 @@
+package com.orvix.api.incident.entity;
+
+public enum IncidentType {
+    API_FAILURE,
+    DATABASE_FAILURE,
+    PERFORMANCE_DEGRADATION,
+    THIRD_PARTY_FAILURE,
+    DEPLOYMENT_REGRESSION,
+    QUEUE_BACKLOG,
+    DATA_INCONSISTENCY,
+    RESOURCE_EXHAUSTION
+}

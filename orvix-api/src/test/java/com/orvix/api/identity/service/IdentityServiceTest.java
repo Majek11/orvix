@@ -15,6 +15,8 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +42,16 @@ class IdentityServiceTest {
 
     private IdentityService identityService;
 
+    private EmailVerificationService emailVerificationService;
+
+    static class StubEmailVerificationService extends EmailVerificationService {
+        StubEmailVerificationService() { super(null, null, null); }
+        @Override
+        public String createAndSendVerificationToken(UUID userId, String email) {
+            return "mock-token";
+        }
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         MockitoAnnotations.openMocks(this);
@@ -57,12 +69,13 @@ class IdentityServiceTest {
         refExpField.setAccessible(true);
         refExpField.set(jwtService, 604800000L);
         
-        identityService = new IdentityService(userRepository, refreshTokenRepository, passwordEncoder, jwtService, auditService);
+        emailVerificationService = new StubEmailVerificationService();
+        identityService = new IdentityService(userRepository, refreshTokenRepository, passwordEncoder, jwtService, auditService, emailVerificationService);
     }
 
     @Test
     void shouldSignupSuccessfully() {
-        SignupRequest request = new SignupRequest("test@example.com", "StrongPassword1!");
+        SignupRequest request = new SignupRequest("test@example.com", "StrongPassword1!", "John", "Doe");
         when(userRepository.existsByEmail(request.email())).thenReturn(false);
         when(passwordEncoder.encode(request.password())).thenReturn("hashed_password");
         
@@ -73,11 +86,13 @@ class IdentityServiceTest {
 
         assertThat(response.token()).isNotNull();
         assertThat(response.refreshToken()).isNotNull();
+        assertThat(response.firstName()).isEqualTo("John");
+        assertThat(response.lastName()).isEqualTo("Doe");
     }
 
     @Test
     void shouldRejectInvalidEmail() {
-        SignupRequest request = new SignupRequest("invalid_email", "StrongPassword1!");
+        SignupRequest request = new SignupRequest("invalid_email", "StrongPassword1!", "John", "Doe");
         
         assertThatThrownBy(() -> identityService.signup(request))
                 .isInstanceOf(IdentityException.class)
@@ -86,7 +101,7 @@ class IdentityServiceTest {
 
     @Test
     void shouldRejectWeakPassword() {
-        SignupRequest request = new SignupRequest("test@example.com", "weak"); // missing upper, number
+        SignupRequest request = new SignupRequest("test@example.com", "weak", "John", "Doe"); // missing upper, number
 
         assertThatThrownBy(() -> identityService.signup(request))
                 .isInstanceOf(IdentityException.class)
@@ -95,7 +110,7 @@ class IdentityServiceTest {
 
     @Test
     void shouldRejectDuplicateEmail() {
-        SignupRequest request = new SignupRequest("duplicate@example.com", "StrongPassword1!");
+        SignupRequest request = new SignupRequest("duplicate@example.com", "StrongPassword1!", "John", "Doe");
         when(userRepository.existsByEmail(request.email())).thenReturn(true);
 
         assertThatThrownBy(() -> identityService.signup(request))
@@ -103,3 +118,4 @@ class IdentityServiceTest {
                 .hasMessage("Email is already in use.");
     }
 }
+

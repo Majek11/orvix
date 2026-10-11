@@ -16,7 +16,9 @@ public interface GitHubApiClient {
         Long id,
         String login,
         String avatarUrl,
-        String htmlUrl
+        String htmlUrl,
+        String name,
+        String email
     ) {}
 
     record GitHubUserRepo(

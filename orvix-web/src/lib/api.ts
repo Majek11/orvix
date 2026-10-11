@@ -1,4 +1,4 @@
-export const API_BASE_URL = 'http://localhost:8080/api/v1';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
 
 function getCookie(name: string) {
   const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
@@ -8,7 +8,8 @@ function getCookie(name: string) {
 function setCookie(name: string, value: string, days: number = 7) {
   const d = new Date();
   d.setTime(d.getTime() + (days*24*60*60*1000));
-  document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/;SameSite=Strict`;
+  const secure = typeof location !== "undefined" && location.protocol === "https:" ? ";Secure" : "";
+  document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/;SameSite=Strict${secure}`;
 }
 
 let isRefreshing = false;

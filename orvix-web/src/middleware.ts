@@ -10,9 +10,15 @@ import { NextRequest, NextResponse } from 'next/server';
 const PUBLIC_PATHS = [
   '/',
   '/login',
+  '/signup',
   '/about',
   '/pricing',
   '/program',
+  // Unauthenticated onboarding/OAuth flows must be reachable without a session cookie.
+  '/verify-email',
+  '/verify-email-sent',
+  '/github/callback',
+  '/reset-password',
 ];
 
 const AUTH_PATHS = ['/login'];
@@ -57,5 +63,8 @@ export const config = {
    * - favicon.ico
    * - api routes (handled server-side, no redirect needed)
    */
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/).*)'],
+  // The `.*\\..*` clause excludes any path containing a file extension (e.g. /avatars/mentor.jpg,
+  // /icon.png). Without it the middleware redirects static asset requests to /login for logged-out
+  // visitors, which breaks every image on public pages.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\..*|api/).*)'],
 };

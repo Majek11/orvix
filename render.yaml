@@ -1,0 +1,66 @@
+# Render Blueprint for the Orvix API (free plan).
+# Secrets use `sync: false`: Render prompts for their values when the Blueprint is applied —
+# they are never stored in this file. See ProductionConfigValidator for what prod requires.
+services:
+  - type: web
+    name: orvix-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Free instances have 512 MB RAM: keep the heap well inside it.
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1
+
+      # Database (Neon)
+      - key: PGHOST
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+
+      # Auth (>= 32 bytes each; generate with: openssl rand -base64 48)
+      - key: JWT_SECRET
+        sync: false
+      - key: GITHUB_ENCRYPTION_KEY
+        sync: false
+
+      # GitHub OAuth app + webhook
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_REDIRECT_URI
+        sync: false # https://<api-host>/api/v1/github/oauth/callback
+
+      # Public URLs (https, no trailing slash)
+      - key: APP_FRONTEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # comma-separated, e.g. https://yourdomain.com,https://www.yourdomain.com
+
+      # Email (SMTP, e.g. Resend: host smtp.resend.com, user "resend", password = API key)
+      - key: SPRING_MAIL_HOST
+        sync: false
+      - key: SPRING_MAIL_PORT
+        value: "587"
+      - key: SPRING_MAIL_USERNAME
+        sync: false
+      - key: SPRING_MAIL_PASSWORD
+        sync: false
+      - key: APP_MAIL_FROM
+        sync: false # e.g. Orvix <no-reply@yourdomain.com>
+
+      # Orvix Meet stays off until a real LiveKit provider is integrated and verified.
+      - key: ORVIX_MEET_ENABLED
+        value: "false"

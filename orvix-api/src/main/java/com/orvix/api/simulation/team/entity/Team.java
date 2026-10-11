@@ -1,9 +1,6 @@
 package com.orvix.api.simulation.team.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.Column;
+import jakarta.persistence.*;
 import java.util.UUID;
 
 @Entity
@@ -11,10 +8,16 @@ import java.util.UUID;
 public class Team {
     @Id
     private UUID id;
+
     @Column(name = "company_id")
     private UUID companyId;
+
     private String name;
     private String description;
+    private String responsibilities;
+
+    @Column(name = "current_initiative")
+    private String currentInitiative;
 
     public Team() {}
 
@@ -22,4 +25,6 @@ public class Team {
     public UUID getCompanyId() { return companyId; }
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public String getResponsibilities() { return responsibilities; }
+    public String getCurrentInitiative() { return currentInitiative; }
 }

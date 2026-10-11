@@ -126,6 +126,27 @@ public class TimelineService {
             } else if ("COMPLETED_GITHUB_WORK".equals(event.getEventType())) {
                 title = "Engineering Assignment Completed";
                 description = "Successfully finished real-world engineering work via GitHub workflow.";
+            } else if ("WORK_APPROVED".equals(event.getEventType())) {
+                title = "Engineering Review Approved";
+                description = "Your implementation received an approval from an engineering reviewer.";
+            } else if ("CHANGES_REQUESTED".equals(event.getEventType())) {
+                title = "Changes Requested on PR";
+                description = "An engineering reviewer requested specific changes and trade-off adjustments on your work.";
+            } else if ("ENGINEERING_REVIEW_RECEIVED".equals(event.getEventType())) {
+                title = "Engineering Review Feedback";
+                description = "You received detailed engineering review comments and observations.";
+            } else if ("UPDATED_PULL_REQUEST".equals(event.getEventType())) {
+                title = "Resubmitted PR After Review";
+                description = "You updated your implementation and resubmitted your PR for re-review.";
+            } else if ("OUTCOME_GENERATED".equals(event.getEventType())) {
+                title = "System Outcome Observed";
+                description = "Simulated system performance and reliability metrics materialized following decision implementation.";
+            } else if ("OUTCOME_REFLECTION_SUBMITTED".equals(event.getEventType())) {
+                title = "Outcome Reflection Completed";
+                description = "You completed structured reflection on system consequences, trade-offs, and unexpected outcomes.";
+            } else if ("OUTCOME_FOLLOWUP_PROPOSED".equals(event.getEventType())) {
+                title = "Decision Follow-Up Proposed";
+                description = "You proposed an architectural revision or follow-up decision based on observed system outcomes.";
             }
 
             responses.add(new TimelineResponse(

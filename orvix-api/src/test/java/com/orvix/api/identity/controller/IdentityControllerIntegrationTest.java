@@ -59,7 +59,7 @@ class IdentityControllerIntegrationTest {
         // Done here so we don't consume auth bucket tokens mid-suite
         MvcResult result = mvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(new SignupRequest("engineer_base@orvix-test.dev", "StrongPassword1!"))))
+                .content(mapper.writeValueAsString(new SignupRequest("engineer_base@orvix-test.dev", "StrongPassword1!", "Test", "User"))))
                 .andReturn();
         if (result.getResponse().getStatus() == 201) {
             engineerToken = mapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
@@ -77,7 +77,7 @@ class IdentityControllerIntegrationTest {
     void shouldSignupSuccessfully() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("signup"), "StrongPassword1!"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("signup"), "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.token").exists())
                 .andExpect(jsonPath("$.refreshToken").exists());
@@ -88,7 +88,7 @@ class IdentityControllerIntegrationTest {
     void shouldRejectWeakPassword() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("weakpw"), "abc"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("weakpw"), "abc", "Test", "User"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").exists());
     }
@@ -98,7 +98,7 @@ class IdentityControllerIntegrationTest {
     void shouldRejectInvalidEmail() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest("not-an-email", "StrongPassword1!"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest("not-an-email", "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isBadRequest());
     }
 
@@ -106,7 +106,7 @@ class IdentityControllerIntegrationTest {
     @Order(4)
     void shouldReturnBadRequestForDuplicateSignup() throws Exception {
         String email = uniqueEmail("duplicate");
-        SignupRequest request = new SignupRequest(email, "StrongPassword1!");
+        SignupRequest request = new SignupRequest(email, "StrongPassword1!", "Test", "User");
 
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -130,7 +130,7 @@ class IdentityControllerIntegrationTest {
 
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(email, password))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(email, password, "Test", "User"))))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/auth/login")
@@ -140,6 +140,7 @@ class IdentityControllerIntegrationTest {
                 .andExpect(jsonPath("$.token").exists())
                 .andExpect(jsonPath("$.refreshToken").exists());
     }
+
 
     @Test
     @Order(6)
@@ -159,7 +160,7 @@ class IdentityControllerIntegrationTest {
         // Sign up
         MvcResult signupResult = mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("refresh"), "StrongPassword1!"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("refresh"), "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isCreated())
                 .andReturn();
 
@@ -230,13 +231,13 @@ class IdentityControllerIntegrationTest {
             mockMvc.perform(post("/api/v1/auth/signup")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(
-                            new SignupRequest(uniqueEmail("rl"), "StrongPassword1!"))));
+                            new SignupRequest(uniqueEmail("rl"), "StrongPassword1!", "Test", "User"))));
         }
 
         // Next request must be rate limited
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("rl_over"), "StrongPassword1!"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("rl_over"), "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.message").value("Rate limit exceeded. Please slow down and try again."));
     }

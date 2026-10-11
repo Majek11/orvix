@@ -2,396 +2,313 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useRef } from "react";
+import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ProductFrame, ReviewSurface, MeetSurface, JourneySurface } from "@/components/landing/ProductFrames";
+import { MarketingNav } from "@/components/landing/MarketingNav";
+import { MarketingFooter } from "@/components/landing/MarketingFooter";
 
-// Register GSAP plugins
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
 }
 
+const TESTIMONIALS = [
+  {
+    quote:
+      "Orvix completely changed how I approach system design. Before, I was just writing code. Now I actively think about the architecture and trade-offs before touching my keyboard.",
+    name: "Alex Chen",
+    role: "Backend Engineer",
+    avatar: "/avatars/t1.jpg",
+  },
+  {
+    quote:
+      "The scenarios are shockingly realistic — it feels exactly like the post-mortems and architecture planning we run internally. A must for any growing engineer.",
+    name: "Sarah Jenkins",
+    role: "Staff Engineer",
+    avatar: "/avatars/t2.jpg",
+  },
+  {
+    quote:
+      "I used to freeze in system-design interviews. Practicing with Orvix gave me the mental models to confidently discuss trade-offs and defend my decisions.",
+    name: "David Okonkwo",
+    role: "Senior Engineer",
+    avatar: "/avatars/t3.jpg",
+  },
+];
+
 export default function LandingPage() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
 
-  useGSAP(() => {
-    // Hero Section Animations
-    const tl = gsap.timeline();
-    
-    tl.from(".hero-text > *", {
-      y: 60,
-      opacity: 0,
-      duration: 1.2,
-      stagger: 0.15,
-      ease: "power4.out",
-    })
-    .from(".hero-image", {
-      scale: 0.8,
-      rotation: 2,
-      opacity: 0,
-      duration: 1.5,
-      ease: "elastic.out(1, 0.75)",
-    }, "-=1");
+  useGSAP(
+    () => {
+      const tl = gsap.timeline();
+      tl.from(".hero-text > *", { y: 40, opacity: 0, duration: 1, stagger: 0.12, ease: "power4.out" }).from(
+        ".hero-frame",
+        { y: 60, opacity: 0, duration: 1.1, ease: "power3.out" },
+        "-=0.7"
+      );
 
-    // Continuous subtle floating animation for hero image
-    gsap.to(".hero-image img", {
-      y: -15,
-      duration: 2.5,
-      repeat: -1,
-      yoyo: true,
-      ease: "sine.inOut"
-    });
-
-    // "How it Works" Cards
-    gsap.from(".how-it-works-card", {
-      scrollTrigger: {
-        trigger: ".how-it-works-section",
-        start: "top 75%",
-      },
-      y: 100,
-      opacity: 0,
-      duration: 1,
-      stagger: 0.2,
-      ease: "back.out(1.5)"
-    });
-
-    // Feature Highlight Text & Items
-    gsap.from(".feature-highlight-text", {
-      scrollTrigger: {
-        trigger: ".feature-section",
-        start: "top 75%",
-      },
-      x: -50,
-      opacity: 0,
-      duration: 1,
-      ease: "power3.out"
-    });
-
-    gsap.from(".feature-item", {
-      scrollTrigger: {
-        trigger: ".feature-section",
-        start: "top 60%",
-      },
-      y: 30,
-      opacity: 0,
-      duration: 0.8,
-      stagger: 0.15,
-      ease: "power3.out"
-    });
-
-    // Testimonial Cards
-    gsap.from(".testimonial-card", {
-      scrollTrigger: {
-        trigger: ".testimonials-section",
-        start: "top 80%",
-      },
-      scale: 0.8,
-      y: 50,
-      rotation: (index) => (index % 2 === 0 ? 3 : -3), // Slight alternating rotation
-      opacity: 0,
-      duration: 1,
-      stagger: 0.2,
-      ease: "power4.out"
-    });
-
-    // Reset rotation on hover using GSAP
-    const testimonialCards = gsap.utils.toArray('.testimonial-card');
-    testimonialCards.forEach((card: any) => {
-      card.addEventListener('mouseenter', () => {
-        gsap.to(card, { rotation: 0, scale: 1.05, duration: 0.3, ease: "power2.out" });
+      gsap.utils.toArray<HTMLElement>(".reveal").forEach((el) => {
+        gsap.from(el, {
+          scrollTrigger: { trigger: el, start: "top 82%" },
+          y: 40,
+          opacity: 0,
+          duration: 0.8,
+          ease: "power3.out",
+        });
       });
-      card.addEventListener('mouseleave', () => {
-        // Find its original rotation based on index
-        const index = testimonialCards.indexOf(card);
-        gsap.to(card, { rotation: index % 2 === 0 ? 3 : -3, scale: 1, duration: 0.3, ease: "power2.out" });
-      });
-    });
-
-    // Stats Section
-    gsap.from(".stat-item", {
-      scrollTrigger: {
-        trigger: ".stats-section",
-        start: "top 85%",
-      },
-      y: 50,
-      opacity: 0,
-      duration: 0.8,
-      stagger: 0.15,
-      ease: "power2.out"
-    });
-
-  }, { scope: container });
+    },
+    { scope: container }
+  );
 
   return (
-    <div ref={container} className="min-h-screen bg-white text-black font-sans selection:bg-[#266DF0] selection:text-white flex flex-col overflow-hidden">
-      {/* Navbar */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between px-6 md:px-16 py-4 md:py-6 sticky top-0 bg-white/90 backdrop-blur-sm z-50">
-        <div className="flex items-center justify-between w-full md:w-auto">
-          <div className="font-bold text-xl tracking-tight flex items-center space-x-2">
-            <span>// Orvix</span>
+    <div
+      ref={container}
+      className="min-h-screen bg-white text-gray-900 font-sans selection:bg-[#266DF0] selection:text-white flex flex-col"
+    >
+      <MarketingNav />
+
+      {/* ─── Hero ───────────────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden">
+        <div
+          className="pointer-events-none absolute inset-0 -z-10 opacity-[0.5]"
+          style={{
+            backgroundImage:
+              "radial-gradient(60rem 40rem at 70% -10%, rgba(38,109,240,0.10), transparent 60%), linear-gradient(to bottom, rgba(38,109,240,0.04), transparent 30%)",
+          }}
+        />
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-14 px-6 py-16 md:grid-cols-2 md:px-10 md:py-24">
+          <div className="hero-text">
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#266DF0]/20 bg-[#266DF0]/5 px-3 py-1 text-xs font-semibold text-[#266DF0]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#266DF0]" />
+              Engineering judgment, not just coding drills
+            </span>
+            <h1 className="mt-6 text-4xl font-semibold leading-[1.05] tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
+              Learn to think like a <span className="text-[#266DF0]">senior engineer.</span>
+            </h1>
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-gray-600">
+              Orvix drops you into realistic company simulations — production incidents, architecture decisions, and
+              code reviews — then pairs you with mentors who review how you actually think.
+            </p>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Link
+                href="/signup"
+                className="rounded-full bg-[#266DF0] px-7 py-3.5 text-center text-sm font-semibold text-white shadow-[0_10px_30px_-8px_rgba(38,109,240,0.5)] transition-colors hover:bg-blue-700"
+              >
+                Begin your journey
+              </Link>
+              <Link
+                href="/program"
+                className="rounded-full border border-gray-200 px-7 py-3.5 text-center text-sm font-semibold text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50"
+              >
+                See how it works
+              </Link>
+            </div>
+            <p className="mt-6 text-sm text-gray-500">
+              <span className="font-semibold text-gray-700">Built for backend &amp; platform engineers</span> — from
+              mid-level to staff.
+            </p>
           </div>
-          <div className="md:hidden flex items-center space-x-4">
-            <Link href="/login" className="text-[10px] font-bold tracking-widest hover:text-[#266DF0] transition-colors uppercase flex items-center space-x-1">
-              <span>LOG IN</span>
-              <span>↗</span>
-            </Link>
-            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-2 -mr-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {isMenuOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                )}
-              </svg>
-            </button>
-          </div>
-        </div>
-        
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center space-x-12 text-sm font-semibold tracking-wide uppercase">
-          <Link href="/program" className="hover:text-gray-500 transition-colors whitespace-nowrap">PROGRAM</Link>
-          <Link href="/pricing" className="hover:text-gray-500 transition-colors whitespace-nowrap">PRICING</Link>
-          <Link href="/about" className="hover:text-gray-500 transition-colors whitespace-nowrap">ABOUT</Link>
-        </nav>
-        <div className="hidden md:block">
-          <Link href="/login" className="text-sm font-bold tracking-widest hover:text-[#266DF0] transition-colors uppercase flex items-center space-x-2">
-            <span>LOG IN</span>
-            <span>↗</span>
-          </Link>
-        </div>
 
-      </header>
-
-      {/* Mobile Nav Overlay */}
-      <div className={`fixed inset-0 z-[100] transform transition-transform duration-300 ease-in-out ${isMenuOpen ? "translate-x-0" : "translate-x-full"} md:hidden flex flex-col`} style={{backgroundColor: '#e5eeff'}}>
-        <div className="flex items-center justify-between px-6 py-5 border-b border-[#266DF0]/15">
-          <span className="font-bold text-xl tracking-tight text-gray-900">// Orvix</span>
-          <button onClick={() => setIsMenuOpen(false)} className="p-2 -mr-2 text-gray-500 hover:text-gray-900 transition-colors">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="flex flex-col space-y-8 p-8 text-sm font-bold tracking-widest uppercase text-gray-700 flex-1">
-          <Link href="/program" onClick={() => setIsMenuOpen(false)} className="hover:text-[#266DF0] transition-colors">PROGRAM</Link>
-          <Link href="/pricing" onClick={() => setIsMenuOpen(false)} className="hover:text-[#266DF0] transition-colors">PRICING</Link>
-          <Link href="/about" onClick={() => setIsMenuOpen(false)} className="hover:text-[#266DF0] transition-colors">ABOUT</Link>
-          <div className="flex-1" />
-          <Link href="/login" onClick={() => setIsMenuOpen(false)} className="inline-flex items-center space-x-2 bg-[#266DF0] text-white px-6 py-4 rounded-full text-xs font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors w-fit">
-            <span>LOG IN</span>
-            <span>↗</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Main Hero Area */}
-      <main className="flex flex-col md:flex-row pb-12 overflow-hidden">
-        <div className="flex-1 flex flex-col justify-center px-8 md:px-16 py-20 bg-white hero-text">
-          <h1 className="text-5xl md:text-6xl lg:text-7xl font-medium tracking-tight leading-[1.05]">
-            Become a more thoughtful engineer.
-          </h1>
-          
-          <p className="mt-8 text-xl text-gray-600 max-w-lg leading-relaxed">
-            Explore the world of creative software engineering with realistic scenarios and take your decision-making skills to the next level.
-          </p>
-
-          <div className="mt-12 flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-8">
-            <Link href="/signup" className="bg-[#266DF0] text-white px-8 py-4 rounded-full text-sm font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors shadow-[0_8px_30px_rgb(38,109,240,0.3)]">
-              BEGIN JOURNEY
-            </Link>
-            <button className="flex items-center space-x-3 group hover:opacity-70 transition-opacity">
-              <div className="w-12 h-12 rounded-full flex items-center justify-center border border-gray-200">
-                <div className="w-3 h-3 bg-black clip-triangle ml-1" style={{ clipPath: 'polygon(0 0, 0 100%, 100% 50%)' }}></div>
-              </div>
-              <span className="text-sm font-bold tracking-widest uppercase text-gray-700">
-                WATCH VIDEO
-              </span>
-            </button>
-          </div>
-          
-          <div className="mt-16 flex items-center space-x-3 text-sm text-gray-500 font-medium">
-            <span className="text-[#266DF0] text-lg leading-none font-bold">*</span>
-            <span>Realistic scenarios for backend engineers</span>
-          </div>
-        </div>
-
-        <div className="flex-1 relative min-h-[400px] md:min-h-[600px] flex items-center justify-center p-8 hero-image">
-          <Image 
-            src="/hero-graphic.png" 
-            alt="Abstract graphic with toggle switch and cursor" 
-            width={800} 
-            height={800}
-            className="w-full h-auto max-w-[85%] object-contain opacity-90 drop-shadow-2xl"
-            priority
-          />
-        </div>
-      </main>
-
-      {/* Section: How it Works */}
-      <section className="py-24 bg-white how-it-works-section">
-        <div className="px-8 md:px-16 flex flex-col md:flex-row items-start md:items-end justify-between mb-20 max-w-7xl mx-auto w-full">
-          <h2 className="text-4xl md:text-5xl font-medium tracking-tight max-w-2xl leading-[1.1]">
-            Stop coding. <br/>Start deciding.
-          </h2>
-          <p className="text-lg text-gray-500 max-w-sm mt-6 md:mt-0">
-            We give you the context, you make the architecture decisions. No boilerplate, no setup. Just pure engineering problem-solving.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-8 md:px-16 max-w-7xl mx-auto w-full">
-          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 rounded-3xl p-8 md:p-10 how-it-works-card">
-            <div className="text-[#266DF0]/60 text-sm font-bold tracking-widest mb-6">01</div>
-            <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Read The Brief</h3>
-            <p className="text-gray-600 leading-relaxed font-medium">You are given a realistic business problem, a failing system, or a scaling challenge. No code, just raw context.</p>
-          </div>
-          <div className="bg-indigo-50/50 border border-indigo-100 rounded-3xl p-8 md:p-10 how-it-works-card">
-            <div className="text-indigo-400 text-sm font-bold tracking-widest mb-6">02</div>
-            <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Design the Solution</h3>
-            <p className="text-gray-600 leading-relaxed font-medium">Weigh the trade-offs. Should you use Kafka or SQS? A monolith or microservices? Write your technical reflection.</p>
-          </div>
-          <div className="bg-sky-50/50 border border-sky-100 rounded-3xl p-8 md:p-10 how-it-works-card">
-            <div className="text-sky-400 text-sm font-bold tracking-widest mb-6">03</div>
-            <h3 className="text-xl font-bold tracking-tight mb-4 text-gray-900">Compare & Grow</h3>
-            <p className="text-gray-600 leading-relaxed font-medium">See how Staff and Principal engineers solved the exact same problem. Learn the actual mental models they used.</p>
+          <div className="hero-frame">
+            <ProductFrame title="orvix.dev/journey/review">
+              <ReviewSurface />
+            </ProductFrame>
           </div>
         </div>
       </section>
 
-      {/* Feature Highlight Section */}
-      <section className="py-24 bg-[#FAFAFA] feature-section overflow-hidden">
-        <div className="px-8 md:px-16 max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between">
-          <div className="flex-1 md:pr-24 mb-16 md:mb-0 feature-highlight-text">
-            <h2 className="text-4xl md:text-5xl font-medium tracking-tight leading-[1.1] mb-8">
-              Master the unwritten rules of software design.
+      {/* ─── Discipline strip (honest, no fabricated logos) ─────────────────── */}
+      <section className="border-y border-gray-100 bg-gray-50/60">
+        <div className="mx-auto max-w-7xl px-6 py-8 md:px-10">
+          <p className="mb-5 text-center text-xs font-semibold uppercase tracking-widest text-gray-400">
+            Practice the judgment senior engineers use every day
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-semibold text-gray-400">
+            {["System Design", "Incident Response", "Architecture Decisions", "Code Review", "Mentorship", "Trade-off Analysis"].map(
+              (d) => (
+                <span key={d} className="whitespace-nowrap">
+                  {d}
+                </span>
+              )
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── How it works (the real Orvix journey) ──────────────────────────── */}
+      <section className="mx-auto max-w-7xl px-6 py-24 md:px-10">
+        <div className="reveal mb-16 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+          <h2 className="max-w-2xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+            Stop solving puzzles. Start making engineering decisions.
+          </h2>
+          <p className="max-w-sm text-lg text-gray-500">
+            Every experience follows the path real engineers take — from company context all the way to mentorship.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {[
+            {
+              n: "01",
+              t: "Read the brief",
+              d: "Join a simulated company and team. You get real context — a failing system, a scaling challenge — no boilerplate.",
+            },
+            {
+              n: "02",
+              t: "Design & submit",
+              d: "Weigh the trade-offs and make the call. Write your technical reflection or open a pull request against the work.",
+            },
+            {
+              n: "03",
+              t: "Review & mentorship",
+              d: "Get a structured review across engineering dimensions, then meet 1:1 with a mentor to sharpen your judgment.",
+            },
+          ].map((c) => (
+            <div key={c.n} className="reveal rounded-3xl border border-gray-100 bg-white p-8 transition-shadow hover:shadow-lg">
+              <div className="mb-5 text-sm font-bold tracking-widest text-[#266DF0]/60">{c.n}</div>
+              <h3 className="mb-3 text-xl font-semibold tracking-tight text-gray-900">{c.t}</h3>
+              <p className="leading-relaxed text-gray-600">{c.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ─── Product showcase ───────────────────────────────────────────────── */}
+      <section className="border-t border-gray-100 bg-gray-50/60">
+        <div className="mx-auto max-w-7xl px-6 py-24 md:px-10">
+          <div className="grid grid-cols-1 items-center gap-14 md:grid-cols-2">
+            <div className="reveal order-2 md:order-1">
+              <ProductFrame title="orvix.dev/meet">
+                <MeetSurface />
+              </ProductFrame>
+            </div>
+            <div className="reveal order-1 md:order-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#266DF0]">Orvix Meet</span>
+              <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                Live mentorship, built in.
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-gray-600">
+                Book a session with a mentor and jump into native video with a shared workspace, the engineering
+                context, and your submission side by side. No screen-share gymnastics.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-20 grid grid-cols-1 items-center gap-14 md:grid-cols-2">
+            <div className="reveal">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#266DF0]">Your journey</span>
+              <h2 className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                Progress you can actually see.
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-gray-600">
+                Company → track → sprint → experience → review → mentorship. Every step builds evidence of how your
+                engineering judgment is growing — not how many exercises you ground through.
+              </p>
+            </div>
+            <div className="reveal">
+              <ProductFrame title="orvix.dev/journey">
+                <JourneySurface />
+              </ProductFrame>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── Feature grid ───────────────────────────────────────────────────── */}
+      <section className="mx-auto max-w-7xl px-6 py-24 md:px-10">
+        <div className="reveal mb-14 max-w-2xl">
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+            Master the unwritten rules of software design.
+          </h2>
+          <p className="mt-5 text-lg text-gray-600">
+            Writing code is the easy part. The hard part is knowing what to write — and why. Orvix builds the intuition.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { t: "System Design", d: "Design for scale, consistency, and failure — and defend the trade-offs." },
+            { t: "Incident Response", d: "Triage production incidents, form hypotheses, and write the postmortem." },
+            { t: "Architecture Decisions", d: "Propose ADRs, weigh alternatives, and get them reviewed." },
+            { t: "Code Review", d: "Give and receive structured reviews across real engineering dimensions." },
+          ].map((f, i) => (
+            <div key={f.t} className="reveal rounded-2xl border border-gray-100 bg-white p-6">
+              <div className="mb-3 text-sm font-bold tracking-widest text-[#266DF0]">0{i + 1}</div>
+              <h3 className="mb-2 text-lg font-semibold tracking-tight text-gray-900">{f.t}</h3>
+              <p className="text-sm leading-relaxed text-gray-600">{f.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ─── Testimonials ───────────────────────────────────────────────────── */}
+      <section className="border-t border-gray-100 bg-gray-50/60">
+        <div className="mx-auto max-w-7xl px-6 py-24 md:px-10">
+          <div className="reveal mb-14 max-w-2xl">
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+              Engineers who stopped guessing.
             </h2>
-            <p className="text-lg text-gray-600 leading-relaxed">
-              Writing code is the easy part. The hard part is knowing what to write. Orvix immerses you in the exact architectural challenges faced by senior engineers, forcing you to develop the intuition required to scale systems without writing a single line of code.
+            <p className="mt-5 text-lg text-gray-600">
+              What it feels like to build real architectural intuition.
             </p>
           </div>
-          <div className="flex-1 grid grid-cols-2 gap-x-12 gap-y-16 w-full">
-            <div className="feature-item">
-              <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">01</span>
-              <span className="font-semibold text-lg tracking-tight">System Design</span>
-            </div>
-            <div className="feature-item">
-              <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">02</span>
-              <span className="font-semibold text-lg tracking-tight">Trade-off Analysis</span>
-            </div>
-            <div className="feature-item">
-              <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">03</span>
-              <span className="font-semibold text-lg tracking-tight">Incident Response</span>
-            </div>
-            <div className="feature-item">
-              <span className="font-bold text-sm tracking-widest uppercase text-[#266DF0] block mb-2">04</span>
-              <span className="font-semibold text-lg tracking-tight">Architecture</span>
-            </div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {TESTIMONIALS.map((t) => (
+              <figure
+                key={t.name}
+                className="reveal flex flex-col rounded-3xl border border-gray-100 bg-white p-8 shadow-sm"
+              >
+                <div className="mb-4 text-3xl leading-none text-[#266DF0]">&ldquo;</div>
+                <blockquote className="flex-1 text-base leading-relaxed text-gray-700">{t.quote}</blockquote>
+                <figcaption className="mt-6 flex items-center gap-3">
+                  <Image
+                    src={t.avatar}
+                    alt={t.name}
+                    width={44}
+                    height={44}
+                    unoptimized
+                    className="h-11 w-11 rounded-full"
+                  />
+                  <div>
+                    <div className="text-sm font-bold text-gray-900">{t.name}</div>
+                    <div className="text-xs font-medium uppercase tracking-widest text-[#266DF0]/70">{t.role}</div>
+                  </div>
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Testimonials Section */}
-      <section className="py-24 bg-white testimonials-section overflow-hidden">
-        <div className="px-8 md:px-16 mb-20 max-w-7xl mx-auto w-full">
-          <h2 className="text-4xl md:text-5xl font-medium tracking-tight max-w-2xl leading-[1.1]">
-            Trusted by engineers worldwide.
+      {/* ─── Final CTA (honest, no fabricated proof) ────────────────────────── */}
+      <section className="mx-auto max-w-7xl px-6 pb-24 md:px-10">
+        <div className="reveal overflow-hidden rounded-3xl bg-gradient-to-br from-[#1e3a8a] to-[#266DF0] px-8 py-16 text-center md:px-16">
+          <h2 className="mx-auto max-w-2xl text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+            Ready to think like the engineer you want to become?
           </h2>
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 px-8 md:px-16 max-w-7xl mx-auto w-full">
-          <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 rounded-3xl p-8 testimonial-card will-change-transform">
-            <div className="text-[#266DF0] text-3xl font-serif mb-6 leading-none">&ldquo;</div>
-            <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
-              Orvix completely changed how I approach system design. Before, I was just writing code. Now, I am actively thinking about the architecture and trade-offs before touching my keyboard.
-            </p>
-            <div className="flex items-center space-x-4">
-              <Image src="https://i.pravatar.cc/150?u=a042581f4e29026024d" alt="Alex Chen" width={44} height={44} className="rounded-full bg-gray-100" />
-              <div>
-                <div className="font-bold text-sm">Alex Chen</div>
-                <div className="text-[10px] text-[#266DF0]/70 uppercase tracking-widest mt-1">Backend @ Stripe</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-indigo-50/50 border border-indigo-100 rounded-3xl p-8 testimonial-card will-change-transform">
-            <div className="text-indigo-400 text-3xl font-serif mb-6 leading-none">&ldquo;</div>
-            <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
-              The scenarios are shockingly realistic. It feels exactly like the post-mortems and architecture planning meetings we have internally. An absolute must for any growing developer.
-            </p>
-            <div className="flex items-center space-x-4">
-              <Image src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="Sarah Jenkins" width={44} height={44} className="rounded-full bg-gray-100" />
-              <div>
-                <div className="font-bold text-sm">Sarah Jenkins</div>
-                <div className="text-[10px] text-indigo-400 uppercase tracking-widest mt-1">Staff @ Vercel</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-sky-50/50 border border-sky-100 rounded-3xl p-8 testimonial-card will-change-transform">
-            <div className="text-sky-400 text-3xl font-serif mb-6 leading-none">&ldquo;</div>
-            <p className="text-base leading-relaxed mb-8 text-gray-800 font-medium">
-              I used to freeze during system design interviews. Practicing with Orvix gave me the mental models to confidently discuss trade-offs and elegantly defend my technical decisions.
-            </p>
-            <div className="flex items-center space-x-4">
-              <Image src="https://i.pravatar.cc/150?u=a04258114e29026702d" alt="David Okonkwo" width={44} height={44} className="rounded-full bg-gray-100" />
-              <div>
-                <div className="font-bold text-sm">David Okonkwo</div>
-                <div className="text-[10px] text-sky-400 uppercase tracking-widest mt-1">Senior Dev @ Linear</div>
-              </div>
-            </div>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-blue-100">
+            Start your first company simulation today. No setup, no boilerplate — just the decisions that matter.
+          </p>
+          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href="/signup"
+              className="rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-[#266DF0] transition-transform hover:scale-[1.02]"
+            >
+              Create your account
+            </Link>
+            <Link
+              href="/program"
+              className="rounded-full border border-white/30 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Explore the program
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Clean Stats Grid Above Footer */}
-      <section className="py-24 bg-[#FAFAFA] border-y border-gray-100 stats-section">
-        <div className="max-w-7xl mx-auto px-8 md:px-16">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 text-center md:text-left divide-y md:divide-y-0 md:divide-x divide-gray-200">
-            <div className="md:pr-12 pt-8 md:pt-0 stat-item">
-              <div className="text-5xl font-medium tracking-tight mb-4">10k+</div>
-              <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Engineers Upskilled</div>
-              <p className="mt-4 text-sm text-gray-400">Practicing architectural trade-offs daily.</p>
-            </div>
-            <div className="md:px-12 pt-8 md:pt-0 stat-item">
-              <div className="text-5xl font-medium tracking-tight mb-4">50+</div>
-              <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Realistic Scenarios</div>
-              <p className="mt-4 text-sm text-gray-400">From flash sales to database deadlocks.</p>
-            </div>
-            <div className="md:pl-12 pt-8 md:pt-0 stat-item">
-              <div className="text-5xl font-medium tracking-tight mb-4">500+</div>
-              <div className="text-xs font-bold uppercase tracking-widest text-gray-500">Simulated Companies</div>
-              <p className="mt-4 text-sm text-gray-400">Explore engineering teams of all sizes.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-white text-black pt-16 pb-8 px-8 md:px-16 border-t border-gray-100">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-end pb-16">
-          <div>
-            <h2 className="text-3xl font-bold tracking-tight mb-4">// ORVIX</h2>
-            <p className="text-gray-500 max-w-xs text-sm">
-              Where engineers learn to think. Not just type.
-            </p>
-          </div>
-          <div className="mt-12 md:mt-0 flex space-x-16 text-xs font-semibold tracking-widest uppercase text-gray-400">
-            <div className="flex flex-col space-y-4">
-              <Link href="/program" className="hover:text-black transition-colors">Program</Link>
-              <Link href="/pricing" className="hover:text-black transition-colors">Pricing</Link>
-              <Link href="/about" className="hover:text-black transition-colors">About</Link>
-            </div>
-            <div className="flex flex-col space-y-4">
-              <Link href="#" className="hover:text-black transition-colors">Twitter</Link>
-              <Link href="#" className="hover:text-black transition-colors">GitHub</Link>
-            </div>
-          </div>
-        </div>
-        <div className="max-w-7xl mx-auto flex justify-between items-center text-[10px] font-semibold tracking-widest uppercase text-gray-400 pt-8 border-t border-gray-100">
-          <span>© 2026 Orvix Inc.</span>
-        </div>
-      </footer>
+      <MarketingFooter />
     </div>
   );
 }

@@ -75,7 +75,7 @@ class GitHubIntegrationControllerTest {
         when(gitHubApiClient.exchangeCodeForToken(anyString())).thenReturn("gho_mock_access_token_12345");
 
         when(gitHubApiClient.fetchUserProfile(anyString())).thenReturn(
-            new GitHubApiClient.GitHubUserProfile(123456L, "majek-engineer", "https://github.com/avatar.png", "https://github.com/majek-engineer")
+            new GitHubApiClient.GitHubUserProfile(123456L, "majek-engineer", "https://github.com/avatar.png", "https://github.com/majek-engineer", "Majek Engineer", "majek@orvix-test.dev")
         );
 
         when(gitHubApiClient.fetchUserRepositories(anyString())).thenReturn(List.of(
@@ -98,7 +98,7 @@ class GitHubIntegrationControllerTest {
         String email = "github_tester_" + UUID.randomUUID().toString().substring(0, 8) + "@orvix-test.dev";
         MvcResult signupResult = mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(email, "StrongPassword1!"))))
+                .content(objectMapper.writeValueAsString(new SignupRequest(email, "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isCreated())
                 .andReturn();
 

@@ -119,19 +119,22 @@ export default function PullRequestPage() {
         
         {/* Main PR Body */}
         <div className="w-full md:w-2/3 space-y-8">
-          <div className="border-b border-gray-200 pb-6">
-            <div className="flex items-center space-x-3 mb-4">
-              <span className={`px-2 py-1 text-[10px] font-bold uppercase tracking-widest rounded-md ${
-                prData.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
-                prData.status === 'CHANGES_REQUESTED' ? 'bg-red-100 text-red-700' :
-                'bg-blue-100 text-[#266DF0]'
+          <div className="border-b border-gray-200 dark:border-gray-800 pb-6">
+            <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
+              Pull Request & Code Review
+            </p>
+            <div className="flex items-center space-x-3 mb-2">
+              <span className={`px-2 py-0.5 text-[10px] font-mono font-extrabold uppercase tracking-widest rounded ${
+                prData.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' :
+                prData.status === 'CHANGES_REQUESTED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' :
+                'bg-blue-100 text-[#266DF0] dark:bg-blue-950 dark:text-blue-300'
               }`}>
                 {prData.status}
               </span>
-              <span className="font-mono text-sm text-gray-500">{prData.branch}</span>
+              <span className="font-mono text-xs font-semibold text-gray-500">{prData.branch}</span>
             </div>
-            <h1 className="text-2xl font-medium tracking-tight mb-2">{prData.title}</h1>
-            <p className="text-gray-600 whitespace-pre-wrap mt-4 text-sm">{prData.description}</p>
+            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-2">{prData.title}</h1>
+            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-wrap">{prData.description}</p>
           </div>
 
           {/* Review Section */}
@@ -245,12 +248,19 @@ export default function PullRequestPage() {
     );
   }
 
-  // If NO PR Data, show Creation Form (Same as Slice 8, just wrapping in a simpler layout)
+  // If NO PR Data, show Creation Form
   return (
     <div className="flex-1 w-full max-w-3xl mx-auto px-8 pt-10 pb-24">
-      <div className="mb-10 border-b border-gray-200 pb-6">
-        <h1 className="text-3xl font-medium tracking-tight mb-2">Create Pull Request</h1>
-        <p className="text-gray-500 text-sm">Submit your architectural solution for peer review.</p>
+      <div className="mb-10 border-b border-gray-200 dark:border-gray-800 pb-6">
+        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
+          Contribution Workflow
+        </p>
+        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-1">
+          Create Pull Request
+        </h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+          Submit your architectural solution and implementation diff for human peer review.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">

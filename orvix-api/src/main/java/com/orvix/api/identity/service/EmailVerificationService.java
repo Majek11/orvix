@@ -1,58 +1,84 @@
 package com.orvix.api.identity.service;
 
+import com.orvix.api.identity.entity.EmailVerificationToken;
+import com.orvix.api.identity.entity.User;
+import com.orvix.api.identity.exception.IdentityException;
+import com.orvix.api.identity.repository.EmailVerificationTokenRepository;
+import com.orvix.api.identity.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * Email Verification Service — feature-flagged stub.
- *
- * Activating this in production:
- * 1. Set features.email-verification.enabled=true in application.yml
- * 2. Implement EmailVerificationTokenRepository (table: email_verification_tokens)
- * 3. Implement email delivery via JavaMailSender or SMTP provider
- * 4. Add `verified` boolean column to users table (V14 migration)
- * 5. Wire into IdentityController:
- *    POST /api/v1/auth/verify-email (send link)
- *    GET  /api/v1/auth/verify-email/{token} (confirm)
- * 6. Optionally enforce email verification before allowing full platform access
- *    by adding a check in JwtAuthenticationFilter or a dedicated guard.
- *
- * No major refactoring required — architecture is already prepared.
- */
 @Service
 public class EmailVerificationService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailVerificationService.class);
 
-    @Value("${features.email-verification.enabled:false}")
-    private boolean enabled;
+    private final EmailVerificationTokenRepository tokenRepository;
+    private final UserRepository userRepository;
+    private final AuthEmailSender emailSender;
 
-    /**
-     * Send a verification email to the given address.
-     * When disabled: logs and returns silently.
-     */
-    public void sendVerificationEmail(UUID userId, String email) {
-        if (!enabled) {
-            log.debug("Email verification is disabled. Skipping for user {}.", userId);
-            return;
-        }
-        // TODO: generate token, persist to email_verification_tokens, send email
-        throw new UnsupportedOperationException("Email verification feature not yet activated.");
+    @Value("${app.frontend-url:http://localhost:3000}")
+    private String frontendUrl;
+
+    public EmailVerificationService(EmailVerificationTokenRepository tokenRepository, UserRepository userRepository,
+                                    AuthEmailSender emailSender) {
+        this.tokenRepository = tokenRepository;
+        this.userRepository = userRepository;
+        this.emailSender = emailSender;
     }
 
-    /**
-     * Verify an email address using the provided token.
-     */
+    @Transactional
+    public String createAndSendVerificationToken(UUID userId, String email) {
+        // Clean up previous tokens for this user
+        tokenRepository.deleteByUserId(userId);
+
+        String token = UUID.randomUUID().toString();
+        EmailVerificationToken verificationToken = new EmailVerificationToken(
+                userId,
+                token,
+                LocalDateTime.now().plusHours(24)
+        );
+
+        tokenRepository.save(verificationToken);
+
+        String verificationLink = frontendUrl + "/verify-email/" + token;
+
+        emailSender.send(userId, email, "Verify your Orvix email",
+                "Welcome to Orvix.\n\nConfirm your email address by opening this link (valid for 24 hours):\n\n"
+                        + verificationLink + "\n\nIf you did not create an Orvix account, you can ignore this email.",
+                verificationLink);
+
+        return token;
+    }
+
+    @Transactional
     public void verifyEmail(String token) {
-        if (!enabled) {
-            log.warn("Email verification confirmation attempted but feature is disabled.");
-            return;
+        EmailVerificationToken verificationToken = tokenRepository.findByToken(token)
+                .orElseThrow(() -> new IdentityException("Invalid or expired verification token."));
+
+        if (verificationToken.isUsed()) {
+            throw new IdentityException("Verification token has already been used.");
         }
-        // TODO: validate token, mark user as verified
-        throw new UnsupportedOperationException("Email verification feature not yet activated.");
+
+        if (verificationToken.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new IdentityException("Verification token has expired.");
+        }
+
+        User user = userRepository.findById(verificationToken.getUserId())
+                .orElseThrow(() -> new IdentityException("User not found."));
+
+        user.setEmailVerified(true);
+        userRepository.save(user);
+
+        verificationToken.setUsed(true);
+        tokenRepository.save(verificationToken);
+
+        log.info("User [{}] successfully verified email.", user.getId());
     }
 }

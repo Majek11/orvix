@@ -48,8 +48,10 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'"))
             )
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
-                .requestMatchers("/api/v1/github/webhook", "/api/v1/github/oauth/callback").permitAll()
+                .requestMatchers("/api/v1/github/webhook", "/api/v1/github/oauth/callback", "/api/v1/github/login-url", "/api/v1/github/login/callback").permitAll()
+                .requestMatchers("/api/v1/integrations/scheduling/webhook").permitAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(loggingFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)

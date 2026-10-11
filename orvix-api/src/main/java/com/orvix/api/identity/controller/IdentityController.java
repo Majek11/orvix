@@ -1,12 +1,15 @@
 package com.orvix.api.identity.controller;
 
 import com.orvix.api.identity.dto.*;
+import com.orvix.api.identity.service.EmailVerificationService;
 import com.orvix.api.identity.service.IdentityService;
+import com.orvix.api.identity.service.PasswordResetService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -14,9 +17,15 @@ import java.util.UUID;
 public class IdentityController {
 
     private final IdentityService identityService;
+    private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
-    public IdentityController(IdentityService identityService) {
+    public IdentityController(IdentityService identityService,
+                              EmailVerificationService emailVerificationService,
+                              PasswordResetService passwordResetService) {
         this.identityService = identityService;
+        this.emailVerificationService = emailVerificationService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/signup")
@@ -43,5 +52,34 @@ public class IdentityController {
             @AuthenticationPrincipal String userId) {
         identityService.logout(request.refreshToken(), UUID.fromString(userId));
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/verify-email/{token}")
+    public ResponseEntity<Map<String, String>> verifyEmail(@PathVariable String token) {
+        emailVerificationService.verifyEmail(token);
+        return ResponseEntity.ok(Map.of("message", "Email verified successfully."));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Map<String, String>> resendVerification(@AuthenticationPrincipal String userId) {
+        identityService.resendVerificationEmail(UUID.fromString(userId));
+        return ResponseEntity.ok(Map.of("message", "Verification email sent successfully."));
+    }
+
+    @PostMapping("/password-reset/request")
+    public ResponseEntity<Map<String, String>> requestPasswordReset(@RequestBody Map<String, String> body) {
+        String email = body.get("email");
+        if (email != null) {
+            passwordResetService.requestPasswordReset(email);
+        }
+        return ResponseEntity.ok(Map.of("message", "If an account exists for that email, a password reset link has been sent."));
+    }
+
+    @PostMapping("/password-reset/confirm")
+    public ResponseEntity<Map<String, String>> confirmPasswordReset(@RequestBody Map<String, String> body) {
+        String token = body.get("token");
+        String newPassword = body.get("newPassword");
+        passwordResetService.confirmPasswordReset(token, newPassword);
+        return ResponseEntity.ok(Map.of("message", "Password has been reset successfully."));
     }
 }

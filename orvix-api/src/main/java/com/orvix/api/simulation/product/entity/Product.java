@@ -1,9 +1,6 @@
 package com.orvix.api.simulation.product.entity;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.Column;
+import jakarta.persistence.*;
 import java.util.UUID;
 
 @Entity
@@ -11,10 +8,24 @@ import java.util.UUID;
 public class Product {
     @Id
     private UUID id;
+
     @Column(name = "company_id")
     private UUID companyId;
+
     private String name;
     private String description;
+
+    @Column(name = "business_purpose")
+    private String businessPurpose;
+
+    @Column(name = "target_users")
+    private String targetUsers;
+
+    @Column(name = "technical_context")
+    private String technicalContext;
+
+    @Column(name = "architecture_overview")
+    private String architectureOverview;
 
     public Product() {}
 
@@ -22,4 +33,8 @@ public class Product {
     public UUID getCompanyId() { return companyId; }
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public String getBusinessPurpose() { return businessPurpose; }
+    public String getTargetUsers() { return targetUsers; }
+    public String getTechnicalContext() { return technicalContext; }
+    public String getArchitectureOverview() { return architectureOverview; }
 }

@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.List;
 
 public interface GitHubPullRequestRepository extends JpaRepository<GitHubPullRequestEntity, UUID> {
+    Optional<GitHubPullRequestEntity> findByGithubPrId(Long githubPrId);
     Optional<GitHubPullRequestEntity> findByWorkRepositoryLinkId(UUID workRepositoryLinkId);
     Optional<GitHubPullRequestEntity> findByWorkRepositoryLinkIdAndPrNumber(UUID workRepositoryLinkId, Integer prNumber);
     List<GitHubPullRequestEntity> findByAuthorUsername(String authorUsername);

@@ -64,12 +64,16 @@ public class GitHubApiClientImpl implements GitHubApiClient {
             String login = (String) body.get("login");
             String avatarUrl = (String) body.get("avatar_url");
             String htmlUrl = (String) body.get("html_url");
+            String name = (String) body.get("name");
+            String email = (String) body.get("email");
 
             return new GitHubUserProfile(
                 idNum != null ? idNum.longValue() : 0L,
                 login,
                 avatarUrl,
-                htmlUrl
+                htmlUrl,
+                name,
+                email
             );
         }
         throw new RuntimeException("Failed to fetch GitHub user profile");

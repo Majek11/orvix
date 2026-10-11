@@ -29,3 +29,25 @@ jwt:
 
 server:
   port: ${PORT:8080}
+
+
+# SMTP for verification/password-reset email (any provider with SMTP: Resend, Postmark, SES, SendGrid...).
+# Host/credentials bind from SPRING_MAIL_HOST / SPRING_MAIL_USERNAME / SPRING_MAIL_PASSWORD; mail is only
+# sent when SPRING_MAIL_HOST is set. Do not add an empty `host:` default here — that would enable a broken sender.
+spring.mail:
+  port: ${SPRING_MAIL_PORT:587}
+  properties:
+    mail.smtp.auth: true
+    mail.smtp.starttls.enable: true
+    mail.smtp.starttls.required: true
+
+app:
+  mail:
+    from: ${APP_MAIL_FROM:}
+    # Never write password-reset / verification links (bearer credentials) to production logs.
+    log-links: false
+
+orvix:
+  meet:
+    # Stays off until a real LiveKit deployment + non-default credentials are configured.
+    enabled: ${ORVIX_MEET_ENABLED:false}

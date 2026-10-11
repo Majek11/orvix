@@ -1,0 +1,48 @@
+package com.orvix.api.mentorship.dto;
+
+import com.orvix.api.mentorship.entity.HumanMentorProfile;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+public record HumanMentorResponse(
+        UUID id,
+        UUID userId,
+        String mentorName,
+        String headline,
+        String bio,
+        String company,
+        String role,
+        Integer yearsExperience,
+        Boolean isPublished,
+        Boolean schedulingConnected,
+        String calendlyUrl,
+        List<String> expertise,
+        Boolean canBook,
+        OffsetDateTime createdAt
+) {
+    public static HumanMentorResponse from(HumanMentorProfile profile, String name) {
+        List<String> topics = profile.getExpertiseList().stream()
+                .map(e -> e.getTopic())
+                .collect(Collectors.toList());
+
+        return new HumanMentorResponse(
+                profile.getId(),
+                profile.getUserId(),
+                name,
+                profile.getHeadline(),
+                profile.getBio(),
+                profile.getCompany(),
+                profile.getRole(),
+                profile.getYearsExperience(),
+                profile.getPublished(),
+                profile.getSchedulingConnected(),
+                profile.getCalendlyUrl(),
+                topics,
+                profile.canAcceptBookings(),
+                profile.getCreatedAt()
+        );
+    }
+}

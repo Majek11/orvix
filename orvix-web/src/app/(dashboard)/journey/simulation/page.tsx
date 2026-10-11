@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import EngineerCompetencySummaryCard from "@/components/competency/EngineerCompetencySummaryCard";
 
 interface SimulationData {
   company: {
@@ -66,9 +67,13 @@ export default function SimulationPage() {
 
   return (
     <div className="flex-1 w-full max-w-4xl mx-auto px-8 pt-16 pb-24">
-      <div className="mb-16">
-        <h1 className="text-4xl font-medium tracking-tight mb-2">Welcome to {data.company.name}.</h1>
-        <p className="text-gray-500">{data.company.industry} Simulator</p>
+      <div className="mb-12 space-y-6">
+        <div>
+          <h1 className="text-4xl font-medium tracking-tight mb-2">Welcome to {data.company.name}.</h1>
+          <p className="text-gray-500">{data.company.industry} Simulator</p>
+        </div>
+
+        <EngineerCompetencySummaryCard />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
