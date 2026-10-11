@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { MARKETING_NAV } from "./marketing-links";
 
 /** Shared marketing-site top navigation, so every public page stays visually in sync. */
@@ -9,40 +11,37 @@ export function MarketingNav({ active }: { active?: string }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-gray-100 bg-white/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 md:px-10">
-        <Link href="/" className="text-xl font-bold tracking-tight text-gray-900">
-          <span className="text-[#266DF0]">//</span> Orvix
+    <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1160px] items-center justify-between px-4 py-3.5 sm:px-8">
+        <Link href="/" className="text-lg font-semibold tracking-tight text-foreground">
+          <span className="text-primary">{"//"}</span> Orvix
         </Link>
-        <nav className="hidden items-center gap-10 text-sm font-medium md:flex">
+        <nav className="hidden items-center gap-8 text-sm md:flex">
           {MARKETING_NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               className={
                 active === n.href
-                  ? "text-[#266DF0]"
-                  : "text-gray-600 transition-colors hover:text-gray-900"
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground transition-colors hover:text-foreground"
               }
             >
               {n.label}
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-3 md:flex">
-          <Link href="/login" className="text-sm font-semibold text-gray-600 transition-colors hover:text-gray-900">
+        <div className="hidden items-center gap-2 md:flex">
+          <Link href="/login" className={cn(buttonVariants({ variant: "ghost" }))}>
             Log in
           </Link>
-          <Link
-            href="/signup"
-            className="rounded-full bg-[#266DF0] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
-          >
+          <Link href="/signup" className={cn(buttonVariants())}>
             Get started
           </Link>
         </div>
         <button
           onClick={() => setOpen((v) => !v)}
-          className="p-2 md:hidden"
+          className="rounded-lg p-2 text-foreground md:hidden"
           aria-label="Toggle navigation menu"
           aria-expanded={open}
         >
@@ -58,23 +57,22 @@ export function MarketingNav({ active }: { active?: string }) {
       </div>
 
       {open && (
-        <div className="border-t border-gray-100 bg-white md:hidden">
-          <div className="flex flex-col gap-1 px-6 py-4">
+        <div className="border-t bg-background md:hidden">
+          <div className="flex flex-col gap-1 px-4 py-4">
             {MARKETING_NAV.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                className="rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-muted"
               >
                 {n.label}
               </Link>
             ))}
-            <Link
-              href="/signup"
-              onClick={() => setOpen(false)}
-              className="mt-2 rounded-full bg-[#266DF0] px-5 py-3 text-center text-sm font-semibold text-white"
-            >
+            <Link href="/login" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-muted">
+              Log in
+            </Link>
+            <Link href="/signup" onClick={() => setOpen(false)} className={cn(buttonVariants({ size: "lg" }), "mt-2")}>
               Get started
             </Link>
           </div>

@@ -72,8 +72,8 @@ export function ReviewCard({ className }: { className?: string }) {
   return (
     <BentoCard
       className={className}
-      title="Reviews that point at the exact line"
-      description="Your pull request gets reviewed the way a real team would do it: comments on the line that matters, a clear verdict, and another round when it needs one."
+      title="Feedback on the line that matters"
+      description="Submit your solution and learn to judge code beyond whether it simply works: specific comments, a clear verdict and another round when it needs one."
       illustration={<Illustration />}
       buildTimeline={(tl, q) => {
         tl.fromTo(q("[data-reveal]"), { height: 0 }, { height: "auto", duration: 0.45, ease: "power3.out" }, 0)

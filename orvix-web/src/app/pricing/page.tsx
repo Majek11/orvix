@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 
@@ -16,36 +18,33 @@ const EARLY_ACCESS_FEATURES = [
 
 export default function PricingPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white font-sans text-gray-900 selection:bg-[#266DF0] selection:text-white">
+    <div className="flex min-h-screen flex-col bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
       <MarketingNav active="/pricing" />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-24 md:px-10">
-        <div className="mb-16 text-center">
-          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Free during early access</h1>
-          <p className="mx-auto mt-5 max-w-lg text-lg text-gray-600">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-20 sm:px-8 md:py-28">
+        <div className="mb-14 flex flex-col gap-6">
+          <h1 className="type-display max-w-[14ch]">Free during early access</h1>
+          <p className="type-lead max-w-[52ch] text-muted-foreground">
             Orvix is free while we build it with our first engineers. No card required.
           </p>
         </div>
 
-        <div className="mx-auto max-w-xl">
-          <div className="relative rounded-3xl border-2 border-[#266DF0] bg-white p-8 shadow-[0_20px_50px_-15px_rgba(38,109,240,0.25)] md:p-10">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-[#266DF0]">Early access</h3>
-            <div className="mt-2 text-5xl font-semibold tracking-tight">$0</div>
-            <p className="mt-4 leading-relaxed text-gray-600">
+        <div className="max-w-xl">
+          <div className="relative flex flex-col rounded-2xl border bg-card p-8 shadow-md md:p-10">
+            <h3 className="type-label text-link">Early access</h3>
+            <div className="type-display mt-2">$0</div>
+            <p className="type-body mt-4 text-muted-foreground">
               Everything Orvix offers today, for individual backend and platform engineers.
             </p>
-            <ul className="mt-8 space-y-3 text-sm font-medium text-gray-700">
+            <ul className="type-body mt-8 flex flex-col gap-3">
               {EARLY_ACCESS_FEATURES.map((f) => (
                 <li key={f} className="flex items-center gap-3">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#266DF0]" />
+                  <span className="size-1.5 shrink-0 rounded-full bg-primary" />
                   <span>{f}</span>
                 </li>
               ))}
             </ul>
-            <Link
-              href="/signup"
-              className="mt-10 block rounded-full bg-[#266DF0] py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-blue-700"
-            >
+            <Link href="/signup" className={cn(buttonVariants({ size: "xl" }), "mt-10")}>
               Get started free
             </Link>
           </div>

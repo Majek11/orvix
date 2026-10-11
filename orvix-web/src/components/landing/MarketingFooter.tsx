@@ -1,41 +1,51 @@
 import Link from "next/link";
-import { MARKETING_NAV } from "./marketing-links";
 
-/** Shared marketing-site footer. */
+const COLUMNS = [
+  {
+    title: "Explore",
+    links: [
+      { href: "/program", label: "How it works" },
+      { href: "/pricing", label: "Pricing" },
+      { href: "/about", label: "About" },
+    ],
+  },
+  {
+    title: "Your journey",
+    links: [
+      { href: "/login", label: "Log in" },
+      { href: "/signup", label: "Start your journey" },
+    ],
+  },
+];
+
+/** Shared marketing-site footer, rendered in graphite so every page ends on a dark band. */
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-gray-100 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col justify-between gap-12 px-6 py-16 md:flex-row md:px-10">
-        <div className="max-w-xs">
-          <div className="text-2xl font-bold tracking-tight text-gray-900">
-            <span className="text-[#266DF0]">//</span> Orvix
+    <footer className="dark border-t border-border bg-background text-foreground">
+      <div className="mx-auto flex max-w-[1160px] flex-col justify-between gap-12 px-4 py-16 sm:px-8 md:flex-row">
+        <div className="flex max-w-sm flex-col gap-3">
+          <div className="text-lg font-semibold tracking-tight">
+            <span className="text-primary">{"//"}</span> Orvix
           </div>
-          <p className="mt-3 text-sm text-gray-500">Where engineers learn to think — not just type.</p>
+          <p className="type-body text-foreground">Engineering is more than writing code.</p>
+          <p className="type-small text-muted-foreground">A platform for learning, practising and growing as a backend engineer.</p>
         </div>
-        <div className="flex gap-16 text-sm">
-          <div className="flex flex-col gap-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-gray-400">Product</span>
-            {MARKETING_NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="text-gray-600 transition-colors hover:text-gray-900">
-                {n.label}
-              </Link>
-            ))}
-          </div>
-          <div className="flex flex-col gap-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-gray-400">Account</span>
-            <Link href="/login" className="text-gray-600 transition-colors hover:text-gray-900">
-              Log in
-            </Link>
-            <Link href="/signup" className="text-gray-600 transition-colors hover:text-gray-900">
-              Get started
-            </Link>
-          </div>
+        <div className="flex gap-16">
+          {COLUMNS.map((column) => (
+            <div key={column.title} className="flex flex-col gap-3">
+              <span className="type-label">{column.title}</span>
+              {column.links.map((link) => (
+                <Link key={link.href} href={link.href} className="type-small text-muted-foreground transition-colors hover:text-foreground">
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
-      <div className="border-t border-gray-100">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 text-xs font-medium text-gray-400 md:px-10">
-          <span>© 2026 Orvix</span>
-          <span>Built for engineers.</span>
+      <div className="border-t border-border">
+        <div className="type-small mx-auto max-w-[1160px] px-4 py-6 text-muted-foreground sm:px-8">
+          © 2026 Orvix. Built for the next generation of engineers.
         </div>
       </div>
     </footer>

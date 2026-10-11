@@ -2,11 +2,12 @@
 
 import { BentoCard } from "./BentoCard";
 
+// From the product's incident #402 (payment provider timeouts).
 const STEPS = [
-  { time: "14:09", label: "On-call paged" },
-  { time: "14:16", label: "Traced to the v2.14 deploy" },
-  { time: "14:22", label: "Rolled back, latency recovering" },
-  { time: "15:40", label: "Postmortem drafted" },
+  { time: "14:02", label: "On-call paged" },
+  { time: "14:09", label: "Provider timeouts confirmed" },
+  { time: "14:15", label: "Fallback provider enabled" },
+  { time: "15:30", label: "Postmortem drafted" },
 ];
 
 function Illustration() {
@@ -19,7 +20,7 @@ function Illustration() {
           <span data-ok-dot className="absolute size-2.5 rounded-full bg-[var(--bento-ok)] opacity-0" />
         </span>
         <span className="flex-1 truncate font-mono text-[12px] text-[var(--bento-paper)]">
-          payments-api p95 2.4s
+          Checkout errors 14.2%
         </span>
         <span className="relative h-4 w-[64px] text-right text-[11px] font-medium">
           <span data-alert-label className="absolute right-0 text-[var(--bento-alert)]">Firing</span>
@@ -46,6 +47,38 @@ function Illustration() {
           ))}
         </ol>
       </div>
+
+      {/* Error rate: baseline 0.05%, spike to 14.2%, recovery after the fallback. */}
+      <div className="mt-6 rounded-[10px] border border-[var(--bento-rule)] bg-[var(--bento-raised)] px-3.5 pb-2 pt-3">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[12px] text-[var(--bento-mist)]">Checkout error rate</span>
+          <span className="relative h-4 w-[56px] text-right font-mono text-[12px]">
+            <span data-rate-high className="absolute right-0 text-[var(--bento-alert)]">14.2%</span>
+            <span data-rate-low className="absolute right-0 text-[var(--bento-ok)] opacity-0">0.06%</span>
+          </span>
+        </div>
+        <svg viewBox="0 0 280 64" className="mt-2 w-full" preserveAspectRatio="none">
+          <line x1="0" y1="58" x2="280" y2="58" stroke="var(--bento-rule)" strokeWidth="1" />
+          <polyline
+            points="0,57 40,57 70,56 92,14 110,8 128,12 140,10"
+            fill="none"
+            stroke="var(--bento-alert)"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+          <polyline
+            data-recovery
+            points="140,10 160,30 180,50 205,56 240,57 280,57"
+            fill="none"
+            stroke="var(--bento-ok)"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset="1"
+          />
+        </svg>
+      </div>
     </div>
   );
 }
@@ -54,8 +87,8 @@ export function IncidentCard({ className }: { className?: string }) {
   return (
     <BentoCard
       className={className}
-      title="Incidents that unfold like the real thing"
-      description="An alert fires at PayFlow. You triage it, mitigate it and write the postmortem while the timeline keeps moving."
+      title="Production incidents"
+      description="A dependency fails and checkout errors spike. Triage it, choose the mitigation and write the postmortem."
       illustration={<Illustration />}
       buildTimeline={(tl, q) => {
         const nodes = q("[data-node]");
@@ -67,8 +100,9 @@ export function IncidentCard({ className }: { className?: string }) {
             .to(node, { scale: 1, duration: 0.25, ease: "power2.out" }, at + 0.2)
             .fromTo(texts[i], { opacity: 0.3, x: -4 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, at + 0.05);
         });
-        tl.to(q("[data-alert-dot], [data-alert-label]"), { opacity: 0, duration: 0.2 }, 1.2)
-          .to(q("[data-ok-dot], [data-ok-label]"), { opacity: 1, duration: 0.25 }, 1.25);
+        tl.to(q("[data-recovery]"), { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }, 0.9)
+          .to(q("[data-alert-dot], [data-alert-label], [data-rate-high]"), { opacity: 0, duration: 0.2 }, 1.2)
+          .to(q("[data-ok-dot], [data-ok-label], [data-rate-low]"), { opacity: 1, duration: 0.25 }, 1.25);
       }}
     />
   );
