@@ -34,7 +34,7 @@ export function MarketingFooter() {
       </div>
       <div className="border-t border-gray-100">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 text-xs font-medium text-gray-400 md:px-10">
-          <span>© 2026 Orvix Inc.</span>
+          <span>© 2026 Orvix</span>
           <span>Built for engineers.</span>
         </div>
       </div>

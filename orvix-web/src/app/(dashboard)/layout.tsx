@@ -56,6 +56,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     } finally {
       document.cookie = "orvix_token=; path=/; max-age=0";
       document.cookie = "orvix_refresh_token=; path=/; max-age=0";
+      try {
+        localStorage.removeItem("orvix_user_name");
+      } catch {
+        // Storage unavailable; nothing to clear.
+      }
       router.push("/");
     }
   };

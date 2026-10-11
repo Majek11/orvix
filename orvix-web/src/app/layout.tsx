@@ -11,7 +11,7 @@ const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://orvix.dev"),
+  metadataBase: new URL("https://useorvix.site"),
 
   title: {
     default: "Orvix — Engineering Simulation Platform",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://orvix.dev",
+    url: "https://useorvix.site",
     siteName: "Orvix",
     title: "Orvix — Engineering Simulation Platform",
     description:
@@ -82,7 +82,7 @@ export const metadata: Metadata = {
   },
 
   alternates: {
-    canonical: "https://orvix.dev",
+    canonical: "https://useorvix.site",
   },
 };
 

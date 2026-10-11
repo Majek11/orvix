@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
+import { useStoredUserName } from "@/lib/useStoredUserName";
 
 interface NavItem {
   href: string;
@@ -36,6 +37,7 @@ export function Sidebar({ isCollapsed, onToggleCollapse, onOpenCommandBar }: Sid
   const pathname = usePathname();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [activeIncidentCount, setActiveIncidentCount] = useState(0);
+  const userName = useStoredUserName();
 
   useEffect(() => {
     async function loadSidebarMeta() {
@@ -63,6 +65,14 @@ export function Sidebar({ isCollapsed, onToggleCollapse, onOpenCommandBar }: Sid
     }
     loadSidebarMeta();
   }, []);
+
+  const initials =
+    userName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || `L${profile?.rankOrder || 1}`;
 
   const navGroups: NavGroup[] = [
     {
@@ -215,20 +225,20 @@ export function Sidebar({ isCollapsed, onToggleCollapse, onOpenCommandBar }: Sid
         {!isCollapsed ? (
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 rounded-full bg-[#266DF0] text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs">
-              L{profile?.rankOrder || 1}
+              {initials}
             </div>
             <div className="overflow-hidden space-y-0.5">
               <div className="font-bold text-xs text-gray-900 dark:text-white truncate">
-                {profile?.currentTitle || "Junior Engineer"}
+                {userName || profile?.currentTitle || "Engineer"}
               </div>
               <div className="text-[10px] text-gray-400 font-mono truncate">
-                {profile?.companyName || "PayFlow"} Engineering
+                {profile ? `${profile.currentTitle} · ${profile.companyName}` : ""}
               </div>
             </div>
           </div>
         ) : (
           <div className="w-8 h-8 rounded-full bg-[#266DF0] text-white font-extrabold text-xs flex items-center justify-center mx-auto shadow-xs">
-            L{profile?.rankOrder || 1}
+            {initials}
           </div>
         )}
       </div>

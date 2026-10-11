@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -13,30 +12,6 @@ import { MarketingFooter } from "@/components/landing/MarketingFooter";
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
 }
-
-const TESTIMONIALS = [
-  {
-    quote:
-      "Orvix completely changed how I approach system design. Before, I was just writing code. Now I actively think about the architecture and trade-offs before touching my keyboard.",
-    name: "Alex Chen",
-    role: "Backend Engineer",
-    avatar: "/avatars/t1.jpg",
-  },
-  {
-    quote:
-      "The scenarios are shockingly realistic — it feels exactly like the post-mortems and architecture planning we run internally. A must for any growing engineer.",
-    name: "Sarah Jenkins",
-    role: "Staff Engineer",
-    avatar: "/avatars/t2.jpg",
-  },
-  {
-    quote:
-      "I used to freeze in system-design interviews. Practicing with Orvix gave me the mental models to confidently discuss trade-offs and defend my decisions.",
-    name: "David Okonkwo",
-    role: "Senior Engineer",
-    avatar: "/avatars/t3.jpg",
-  },
-];
 
 export default function LandingPage() {
   const container = useRef<HTMLDivElement>(null);
@@ -113,7 +88,7 @@ export default function LandingPage() {
           </div>
 
           <div className="hero-frame">
-            <ProductFrame title="orvix.dev/journey/review">
+            <ProductFrame title="useorvix.site/journey/review">
               <ReviewSurface />
             </ProductFrame>
           </div>
@@ -181,7 +156,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-6 py-24 md:px-10">
           <div className="grid grid-cols-1 items-center gap-14 md:grid-cols-2">
             <div className="reveal order-2 md:order-1">
-              <ProductFrame title="orvix.dev/meet">
+              <ProductFrame title="useorvix.site/meet">
                 <MeetSurface />
               </ProductFrame>
             </div>
@@ -209,7 +184,7 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="reveal">
-              <ProductFrame title="orvix.dev/journey">
+              <ProductFrame title="useorvix.site/journey">
                 <JourneySurface />
               </ProductFrame>
             </div>
@@ -240,45 +215,6 @@ export default function LandingPage() {
               <p className="text-sm leading-relaxed text-gray-600">{f.d}</p>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* ─── Testimonials ───────────────────────────────────────────────────── */}
-      <section className="border-t border-gray-100 bg-gray-50/60">
-        <div className="mx-auto max-w-7xl px-6 py-24 md:px-10">
-          <div className="reveal mb-14 max-w-2xl">
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-              Engineers who stopped guessing.
-            </h2>
-            <p className="mt-5 text-lg text-gray-600">
-              What it feels like to build real architectural intuition.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {TESTIMONIALS.map((t) => (
-              <figure
-                key={t.name}
-                className="reveal flex flex-col rounded-3xl border border-gray-100 bg-white p-8 shadow-sm"
-              >
-                <div className="mb-4 text-3xl leading-none text-[#266DF0]">&ldquo;</div>
-                <blockquote className="flex-1 text-base leading-relaxed text-gray-700">{t.quote}</blockquote>
-                <figcaption className="mt-6 flex items-center gap-3">
-                  <Image
-                    src={t.avatar}
-                    alt={t.name}
-                    width={44}
-                    height={44}
-                    unoptimized
-                    className="h-11 w-11 rounded-full"
-                  />
-                  <div>
-                    <div className="text-sm font-bold text-gray-900">{t.name}</div>
-                    <div className="text-xs font-medium uppercase tracking-widest text-[#266DF0]/70">{t.role}</div>
-                  </div>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
         </div>
       </section>
 

@@ -70,6 +70,19 @@ export default function MentorsPage() {
         <div className="text-center py-16 text-xs font-mono uppercase tracking-widest text-gray-400 animate-pulse">
           Loading mentors...
         </div>
+      ) : mentors.length === 0 ? (
+        <div className="text-center py-16 bg-gray-50 dark:bg-gray-900/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 p-8">
+          <p className="text-gray-700 dark:text-gray-200 text-sm font-medium">No mentors are listed yet.</p>
+          <p className="mt-1 text-gray-500 dark:text-gray-400 text-sm">
+            Mentors appear here as they join Orvix. Experienced engineer?
+          </p>
+          <Link
+            href="/mentor/scheduling"
+            className="mt-3 inline-block text-xs font-semibold text-indigo-600 hover:underline"
+          >
+            Become a mentor
+          </Link>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 bg-gray-50 dark:bg-gray-900/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 p-8">
           <p className="text-gray-500 dark:text-gray-400 text-sm">No mentors match your search.</p>

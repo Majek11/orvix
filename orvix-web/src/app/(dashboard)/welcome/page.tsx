@@ -1,38 +1,61 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
+import { useStoredUserName } from "@/lib/useStoredUserName";
 
-interface JourneyData {
-  name: string;
-  nextExperience: string;
-  estimatedTime: string;
-  hasCompletedFirstExperience: boolean;
+interface ExperienceSummary {
+  id: string;
+  title: string;
+  completed: boolean;
+}
+
+interface ReceivedReview {
+  reviewId: string;
+  experienceTitle: string;
+  feedback: string;
+  reviewedAt: string;
+}
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
 }
 
 export default function WelcomePage() {
   const router = useRouter();
-  const [journey, setJourney] = useState<JourneyData | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const firstName = useStoredUserName().split(/\s+/)[0] || "";
+  const [completedCount, setCompletedCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [latestReview, setLatestReview] = useState<ReceivedReview | null>(null);
   const [nextExperienceId, setNextExperienceId] = useState<string | null>(null);
   const [nextExperienceTitle, setNextExperienceTitle] = useState<string>("No active scenarios");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Fetch profile and experiences
     Promise.all([
-      fetchWithAuth('/engineer/journey'),
-      fetchWithAuth('/experiences')
+      fetchWithAuth('/experiences') as Promise<ExperienceSummary[]>,
+      (fetchWithAuth('/reviews/received') as Promise<ReceivedReview[]>).catch(() => [] as ReceivedReview[]),
     ])
-    .then(([journeyData, experiences]) => {
-      setJourney(journeyData);
-      
+    .then(([experiences, reviews]) => {
+      setTotalCount(experiences.length);
+      setCompletedCount(experiences.filter((exp) => exp.completed).length);
+
       // Find first incomplete experience
-      const nextExp = experiences.find((exp: any) => !exp.completed);
+      const nextExp = experiences.find((exp) => !exp.completed);
       if (nextExp) {
         setNextExperienceId(nextExp.id);
         setNextExperienceTitle(nextExp.title);
       }
+
+      const newest = [...reviews].sort((a, b) => (b.reviewedAt || "").localeCompare(a.reviewedAt || ""))[0];
+      setLatestReview(newest ?? null);
+      setLoaded(true);
     })
     .catch(err => {
       if (err.message.includes('failed') || err.message.includes('token')) {
@@ -54,7 +77,7 @@ export default function WelcomePage() {
     );
   }
 
-  if (!journey) {
+  if (!loaded) {
     return (
       <div className="flex-1 flex items-center justify-center font-bold text-xs text-gray-300 animate-pulse uppercase tracking-widest">
         Loading Profile...
@@ -67,29 +90,44 @@ export default function WelcomePage() {
       {/* Left Column: Utility Dashboard */}
       <div className="flex-1 md:pr-24 flex flex-col">
         <h1 className="text-3xl font-medium tracking-tight mb-10">
-          Good evening, {journey.name}.
+          {greeting()}{firstName ? `, ${firstName}` : ""}.
         </h1>
         
         <div className="space-y-12">
           <div>
-            <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4">Current Phase</h3>
+            <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4">Your Progress</h3>
             <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center font-bold text-gray-400 text-sm">01</div>
+              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center font-bold text-gray-500 text-sm">
+                {completedCount}
+              </div>
               <div>
-                <div className="font-semibold text-lg">System Fundamentals</div>
-                <div className="text-sm text-gray-500">2 of 10 Scenarios Completed</div>
+                <div className="font-semibold text-lg">
+                  {completedCount === 0 ? "Just getting started" : "Scenarios completed"}
+                </div>
+                <div className="text-sm text-gray-500">
+                  {completedCount} of {totalCount} scenarios completed
+                </div>
               </div>
             </div>
           </div>
-          
+
           <div>
             <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4">Recent Feedback</h3>
-            <div className="border-l-2 border-gray-200 pl-4 py-1">
-              <p className="text-sm text-gray-600 leading-relaxed italic">
-                "Your reflection on the Redis caching layer demonstrated strong understanding of cache stampedes, but missed the implications of stale data during a network partition..."
+            {latestReview ? (
+              <div className="border-l-2 border-gray-200 pl-4 py-1">
+                <div className="text-xs font-semibold text-gray-500 mb-1">{latestReview.experienceTitle}</div>
+                <p className="text-sm text-gray-600 leading-relaxed italic line-clamp-3">
+                  &ldquo;{latestReview.feedback}&rdquo;
+                </p>
+                <Link href="/reviews" className="mt-2 inline-block text-xs font-bold uppercase tracking-widest text-[#266DF0] hover:underline">
+                  Read Full Review →
+                </Link>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500 leading-relaxed">
+                No feedback yet. Complete a scenario and your first review will appear here.
               </p>
-              <div className="mt-2 text-xs font-bold uppercase tracking-widest text-[#266DF0] cursor-pointer hover:underline">Read Full Review →</div>
-            </div>
+            )}
           </div>
         </div>
       </div>
@@ -106,14 +144,7 @@ export default function WelcomePage() {
           
           <h2 className="text-2xl font-medium tracking-tight mb-8">{nextExperienceTitle}</h2>
           
-          <div className="flex flex-wrap gap-2 mb-12">
-            <div className="px-3 py-1 bg-blue-50 text-[#266DF0] rounded-full text-[10px] font-bold uppercase tracking-widest">
-              System Design
-            </div>
-            <div className="px-3 py-1 bg-gray-50 text-gray-500 rounded-full text-[10px] font-bold uppercase tracking-widest">
-              {journey.estimatedTime}
-            </div>
-          </div>
+          <div className="mb-12" />
 
           <button 
             onClick={() => nextExperienceId && router.push(`/experiences/${nextExperienceId}`)}

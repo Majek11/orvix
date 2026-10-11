@@ -258,7 +258,7 @@ export default function AuthPage() {
         </div>
 
         <div className="relative z-20 text-xs text-gray-500 font-mono">
-          System Status: Operational • v1.2.0
+          © 2026 Orvix
         </div>
       </div>
 

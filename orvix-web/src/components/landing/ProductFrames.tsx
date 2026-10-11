@@ -7,7 +7,7 @@ import Image from "next/image";
  * page looks intentional and never depends on the app being deployed or seeded.
  */
 export function ProductFrame({
-  title = "app.orvix.dev",
+  title = "useorvix.site",
   children,
   className = "",
 }: {
