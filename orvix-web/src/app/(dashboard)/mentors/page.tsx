@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { fetchPublishedMentors, HumanMentor } from "@/lib/mentorshipApi";
 
 export default function MentorsPage() {
@@ -27,32 +30,21 @@ export default function MentorsPage() {
   });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-            Engineering Mentors
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Connect with experienced staff & principal engineers for 1-on-1 architecture, design, and career guidance.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/mentor/scheduling"
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 transition-colors"
-          >
-            Become a Mentor / Connect Scheduling
-          </Link>
-          <Link
-            href="/sessions"
-            className="px-4 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
-          >
-            My Sessions
-          </Link>
-        </div>
-      </div>
+    <PageBody>
+      <PageHeader
+        title="Mentors"
+        description="Experienced engineers you can book for architecture, design and career guidance."
+        actions={
+          <>
+            <Link href="/mentor/scheduling" className={cn(buttonVariants({ variant: "outline" }))}>
+              Become a mentor
+            </Link>
+            <Link href="/sessions" className={cn(buttonVariants())}>
+              My sessions
+            </Link>
+          </>
+        }
+      />
 
       {/* Search Bar */}
       <div className="relative">
@@ -154,6 +146,6 @@ export default function MentorsPage() {
           ))}
         </div>
       )}
-    </div>
+    </PageBody>
   );
 }

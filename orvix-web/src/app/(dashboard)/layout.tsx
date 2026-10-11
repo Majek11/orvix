@@ -3,9 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { fetchWithAuth } from "@/lib/api";
+import { LogOut, Menu, Moon, Search, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Sidebar } from "@/components/navigation/Sidebar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Kbd } from "@/components/ui/kbd";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { fetchWithAuth } from "@/lib/api";
+import { useStoredUserName } from "@/lib/useStoredUserName";
+import { findActiveNav } from "@/components/navigation/app-nav";
+import { Sidebar, SidebarNav, initialsOf, useSidebarMeta } from "@/components/navigation/Sidebar";
 import { CommandBar } from "@/components/navigation/CommandBar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -14,11 +30,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
-  // Theme is now owned by next-themes (SSR-safe, no flash, respects system preference), replacing
-  // the previous hand-rolled localStorage/classList toggle that competed with it.
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
-  const [themeMounted, setThemeMounted] = useState(false);
-  useEffect(() => setThemeMounted(true), []);
+  const userName = useStoredUserName();
+  const sidebarMeta = useSidebarMeta();
 
   useEffect(() => {
     // Keyboard shortcut listeners (Cmd+K, Cmd+B)
@@ -69,67 +84,95 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isFocusMode = pathname?.includes("/experiences/active");
 
   if (isFocusMode) {
-    return (
-      <div className="min-h-screen bg-white dark:bg-gray-950 text-black dark:text-white font-sans flex flex-col">
-        {children}
-      </div>
-    );
+    return <div className="flex min-h-screen flex-col bg-background text-foreground">{children}</div>;
   }
 
+  const { section, item } = findActiveNav(pathname);
+  const fallbackTitle = (pathname?.split("/")[1] || "home").replace(/-/g, " ");
+
   return (
-    <div className="min-h-screen bg-[#FAFAFA] dark:bg-gray-950 text-black dark:text-white font-sans flex">
-      {/* Persistent Collapsible Sidebar */}
+    <div className="flex min-h-screen bg-background text-foreground">
       <Sidebar
+        meta={sidebarMeta}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
         onOpenCommandBar={() => setIsCommandBarOpen(true)}
       />
 
-      {/* Main Content & Top Header Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        {/* Top Header */}
-        <header className="h-16 px-6 border-b border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between">
-          <div className="flex items-center space-x-3 text-xs text-gray-500 font-mono">
-            <span className="font-bold text-gray-900 dark:text-white">Orvix Simulation Platform</span>
-            <span>/</span>
-            <span className="capitalize">{pathname?.split("/")[1] || "Dashboard"}</span>
+      {/* Mobile navigation */}
+      <Sheet open={isMobileNavOpen} onOpenChange={setIsMobileNavOpen}>
+        <SheetContent side="left" className="w-72 gap-0 p-0">
+          <div className="flex h-14 items-center border-b px-4">
+            <SheetTitle className="text-base font-semibold tracking-tight">
+              <span className="text-primary">{"//"}</span> Orvix
+            </SheetTitle>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            <SidebarNav activeIncidentCount={sidebarMeta.activeIncidentCount} onNavigate={() => setIsMobileNavOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-background/85 px-3 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => setIsMobileNavOpen(true)} aria-label="Open navigation">
+              <Menu />
+            </Button>
+            <nav aria-label="Breadcrumb" className="type-small flex min-w-0 items-center gap-1.5">
+              {section && <span className="hidden truncate text-muted-foreground sm:inline">{section.label}</span>}
+              {section && <span className="hidden text-muted-foreground sm:inline">/</span>}
+              <span className={`truncate font-medium text-foreground ${item ? "" : "capitalize"}`}>{item?.label ?? fallbackTitle}</span>
+            </nav>
           </div>
 
-          <div className="flex items-center space-x-4">
-            {/* Quick Command Trigger */}
-            <button
-              onClick={() => setIsCommandBarOpen(true)}
-              className="text-xs font-semibold px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg text-gray-600 dark:text-gray-300 transition-colors flex items-center space-x-2"
-            >
-              <span>⌘K Navigation</span>
-            </button>
-
-            {/* Dark / Light Mode Toggle */}
-            <button
-              onClick={toggleTheme}
-              suppressHydrationWarning
-              className="p-2 text-xs font-bold text-gray-500 hover:text-black dark:hover:text-white rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              title="Toggle Light / Dark Theme"
-              aria-label="Toggle light or dark theme"
-            >
-              {!themeMounted ? "🌓 Theme" : resolvedTheme === "dark" ? "☀️ Light" : "🌙 Dark"}
-            </button>
-
-            {/* Logout Button */}
-            <button
-              onClick={handleLogout}
-              className="text-xs font-bold tracking-wider uppercase text-gray-400 hover:text-red-600 transition-colors"
-            >
-              LOG OUT
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => setIsCommandBarOpen(true)} className="hidden text-muted-foreground sm:inline-flex">
+              <Search data-icon="inline-start" />
+              Search
+              <Kbd className="ml-2">⌘K</Kbd>
+            </Button>
+            <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={() => setIsCommandBarOpen(true)} aria-label="Search">
+              <Search />
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label="Toggle light or dark theme" title="Toggle theme">
+              {/* Icons switch in CSS so server and client render identical markup. */}
+              <Moon className="dark:hidden" />
+              <Sun className="hidden dark:block" />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="Account menu" />}
+              >
+                <Avatar className="size-7">
+                  <AvatarFallback className="bg-primary text-[11px] font-medium text-primary-foreground">
+                    {initialsOf(userName)}
+                  </AvatarFallback>
+                </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="truncate">{userName || "Your account"}</DropdownMenuLabel>
+                  <DropdownMenuItem render={<Link href="/record" />}>
+                    <UserRound />
+                    Engineering record
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut />
+                    Log out
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 flex flex-col w-full">{children}</main>
+        <main className="flex w-full flex-1 flex-col">{children}</main>
       </div>
 
-      {/* Global Cmd+K Command Bar Modal */}
       <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} />
     </div>
   );

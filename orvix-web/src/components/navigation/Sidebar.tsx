@@ -3,245 +3,242 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useStoredUserName } from "@/lib/useStoredUserName";
+import { APP_NAV, findActiveNav, isNavItemActive } from "./app-nav";
 
-interface NavItem {
-  href: string;
-  label: string;
-  icon: string;
-  badge?: string;
-  badgeColor?: string;
+export interface UserProfile {
+  companyName: string;
+  currentTitle: string;
 }
 
-interface NavGroup {
-  title: string;
-  items: NavItem[];
+interface Incident {
+  status?: string;
+}
+
+/** Name initials for the avatar. */
+export function initialsOf(name: string, fallback = "O") {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || fallback
+  );
+}
+
+/** Shell data: open incident count and the simulated title/company. Call once per layout. */
+export function useSidebarMeta() {
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [activeIncidentCount, setActiveIncidentCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      (fetchWithAuth("/incidents") as Promise<Incident[]>).catch(() => [] as Incident[]),
+      fetchWithAuth("/competency/profile").catch(() => null),
+    ]).then(([incidents, userProfile]) => {
+      if (cancelled) return;
+      if (Array.isArray(incidents)) {
+        setActiveIncidentCount(incidents.filter((i) => i.status !== "RESOLVED" && i.status !== "POSTMORTEM").length);
+      }
+      if (userProfile) {
+        setProfile({
+          companyName: userProfile.companyName || "PayFlow",
+          currentTitle: userProfile.currentTitle || "Engineer",
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { profile, activeIncidentCount };
+}
+
+/** The navigation list. Used by the desktop sidebar and the mobile sheet. */
+export function SidebarNav({
+  collapsed = false,
+  onNavigate,
+  activeIncidentCount = 0,
+}: {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  activeIncidentCount?: number;
+}) {
+  const pathname = usePathname();
+  const { section: activeSection } = findActiveNav(pathname);
+  // Sections open on demand; the one holding the current page is open by default.
+  const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
+
+  return (
+    <nav className="flex flex-col gap-1 p-3" aria-label="Main">
+      {APP_NAV.map((section, index) => {
+        const Icon = section.icon;
+        const isActiveSection = activeSection?.id === section.id;
+        const open = openOverride[section.id] ?? isActiveSection;
+        const isToolsSection = index === APP_NAV.length - 1;
+
+        if (collapsed) {
+          return (
+            <Tooltip key={section.id}>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href={section.items[0].href}
+                    aria-label={section.label}
+                    className={cn(
+                      "grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+                      isActiveSection && "bg-sidebar-accent text-foreground",
+                      isToolsSection && "mt-4"
+                    )}
+                  />
+                }
+              >
+                <Icon className="size-4" />
+              </TooltipTrigger>
+              <TooltipContent side="right">{section.label}</TooltipContent>
+            </Tooltip>
+          );
+        }
+
+        return (
+          <div key={section.id} className={cn("flex flex-col", isToolsSection && "mt-4 border-t pt-4")}>
+            <button
+              type="button"
+              onClick={() => setOpenOverride((prev) => ({ ...prev, [section.id]: !open }))}
+              aria-expanded={open}
+              className={cn(
+                "type-label flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors hover:bg-sidebar-accent",
+                isActiveSection ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="size-4 shrink-0" />
+              <span className="flex-1 truncate">{section.label}</span>
+              <ChevronDown className={cn("size-3.5 shrink-0 transition-transform duration-150 ease-snappy", !open && "-rotate-90")} />
+            </button>
+            {open && (
+              <ul className="mb-1 ml-[18px] flex flex-col border-l pl-2">
+                {section.items.map((item) => {
+                  const active = isNavItemActive(item, pathname);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "type-small flex h-8 items-center justify-between gap-2 rounded-md px-2.5 transition-colors",
+                          active
+                            ? "bg-sidebar-accent font-medium text-foreground"
+                            : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+                        )}
+                      >
+                        <span className="truncate">{item.label}</span>
+                        {item.href === "/incidents" && activeIncidentCount > 0 && (
+                          <span className="rounded-full bg-alert-soft px-1.5 text-[11px] font-medium text-alert-foreground">
+                            {activeIncidentCount}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SidebarUser({ collapsed, profile }: { collapsed: boolean; profile: UserProfile | null }) {
+  const userName = useStoredUserName();
+
+  return (
+    <div className={cn("flex items-center gap-2.5 border-t p-3", collapsed && "justify-center")}>
+      <Avatar className="size-8">
+        <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">{initialsOf(userName)}</AvatarFallback>
+      </Avatar>
+      {!collapsed && (
+        <div className="flex min-w-0 flex-col">
+          <span className="type-small truncate font-medium text-foreground">{userName || profile?.currentTitle || "Engineer"}</span>
+          {profile && (
+            <span className="truncate text-[12px] text-muted-foreground">
+              {profile.currentTitle} at {profile.companyName}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface SidebarProps {
+  meta: { profile: UserProfile | null; activeIncidentCount: number };
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   onOpenCommandBar: () => void;
 }
 
-interface UserProfile {
-  name?: string;
-  email?: string;
-  companyName?: string;
-  rankOrder?: number;
-  currentTitle?: string;
-}
-
-export function Sidebar({ isCollapsed, onToggleCollapse, onOpenCommandBar }: SidebarProps) {
-  const pathname = usePathname();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [activeIncidentCount, setActiveIncidentCount] = useState(0);
-  const userName = useStoredUserName();
-
-  useEffect(() => {
-    async function loadSidebarMeta() {
-      try {
-        const [incidents, userProfile] = await Promise.all([
-          fetchWithAuth("/incidents").catch(() => []),
-          fetchWithAuth("/competency/profile").catch(() => null),
-        ]);
-
-        if (incidents && Array.isArray(incidents)) {
-          const active = incidents.filter((i: any) => i.status !== "RESOLVED" && i.status !== "POSTMORTEM");
-          setActiveIncidentCount(active.length);
-        }
-
-        if (userProfile) {
-          setProfile({
-            companyName: userProfile.companyName || "PayFlow",
-            rankOrder: userProfile.rankOrder || 1,
-            currentTitle: userProfile.currentTitle || "Junior Engineer",
-          });
-        }
-      } catch (err) {
-        // Fallback state
-      }
-    }
-    loadSidebarMeta();
-  }, []);
-
-  const initials =
-    userName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || `L${profile?.rankOrder || 1}`;
-
-  const navGroups: NavGroup[] = [
-    {
-      title: "WORKSPACE",
-      items: [
-        { href: "/journey/workspace", label: "Active Assignment", icon: "" },
-        { href: "/journey/workspace/pull-request", label: "Pull Requests & Review", icon: "" },
-      ],
-    },
-    {
-      title: "RELIABILITY & OPERATIONS",
-      items: [
-        {
-          href: "/incidents",
-          label: "Production Incidents",
-          icon: "",
-          badge: activeIncidentCount > 0 ? `${activeIncidentCount} Active` : undefined,
-          badgeColor: "bg-red-500 text-white animate-pulse",
-        },
-      ],
-    },
-    {
-      title: "HUMAN MENTORSHIP",
-      items: [
-        { href: "/mentors",           label: "Find a Mentor",      icon: "" },
-        { href: "/sessions",          label: "My Sessions",        icon: "" },
-        { href: "/mentor/scheduling", label: "Mentor Hub & Setup", icon: "" },
-      ],
-    },
-    {
-      title: "ENGINEERING LEADERSHIP",
-      items: [
-        { href: "/decisions", label: "Architecture Decisions", icon: "" },
-        { href: "/outcomes",  label: "Engineering Outcomes",   icon: "" },
-      ],
-    },
-    {
-      title: "COMPANY WORLD",
-      items: [
-        { href: "/journey/company", label: "Company Overview", icon: "" },
-        { href: "/journey/company/architecture", label: "System Architecture", icon: "" },
-        { href: "/journey/company/product", label: "Products & Teams", icon: "" },
-      ],
-    },
-    {
-      title: "PROGRESSION & INTELLIGENCE",
-      items: [
-        { href: "/journey",    label: "Adaptive Journey",      icon: "" },
-        { href: "/record",     label: "Engineering Record",    icon: "" },
-        { href: "/competency", label: "Competencies & Level",  icon: "" },
-        { href: "/timeline",   label: "Timeline & Activity",   icon: "" },
-        { href: "/reviewer",   label: "Review Queue",          icon: "" },
-      ],
-    },
-  ];
-
+/** Desktop sidebar (md and up). On small screens the same nav lives in a sheet. */
+export function Sidebar({ meta, isCollapsed, onToggleCollapse, onOpenCommandBar }: SidebarProps) {
   return (
     <aside
-      className={`bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col justify-between transition-all duration-300 z-40 sticky top-0 h-screen shrink-0 ${
-        isCollapsed ? "w-16" : "w-64"
-      }`}
+      className={cn(
+        "sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r bg-sidebar transition-[width] duration-200 ease-snappy md:flex",
+        isCollapsed ? "w-[60px]" : "w-64"
+      )}
     >
-      {/* Sidebar Header */}
-      <div>
-        <div className="h-16 px-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-          {!isCollapsed && (
-            <Link href="/" className="font-extrabold text-base tracking-tight text-gray-900 dark:text-white flex items-center space-x-2">
-              <span className="text-[#266DF0] font-mono text-sm font-black">//</span>
-              <span className="font-mono text-sm uppercase tracking-wider font-extrabold">ORVIX</span>
-            </Link>
-          )}
-
-          <button
-            onClick={onToggleCollapse}
-            title={isCollapsed ? "Expand Sidebar (Cmd+B)" : "Collapse Sidebar (Cmd+B)"}
-            className="p-2 text-gray-400 hover:text-[#266DF0] dark:hover:text-white rounded-lg hover:bg-blue-50 dark:hover:bg-gray-800 transition-colors mx-auto md:mx-0 font-mono text-xs"
-          >
-            {isCollapsed ? "→" : "←"}
-          </button>
-        </div>
-
-        {/* Quick Command Trigger Button */}
-        <div className="p-3 border-b border-gray-100 dark:border-gray-800">
-          <button
-            onClick={onOpenCommandBar}
-            className={`w-full py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-500 dark:text-gray-400 flex items-center transition-colors hover:border-[#266DF0]/50 hover:text-[#266DF0] ${
-              isCollapsed ? "justify-center px-0" : "justify-between px-3"
-            }`}
-          >
-            <span className="font-sans text-xs">
-              {!isCollapsed ? "Search commands..." : "🔍"}
-            </span>
-            {!isCollapsed && (
-              <kbd className="text-[9px] font-mono bg-white dark:bg-gray-900 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700">
-                ⌘K
-              </kbd>
-            )}
-          </button>
-        </div>
-
-        {/* Navigation Sections */}
-        <nav className="p-3 space-y-6 overflow-y-auto max-h-[calc(100vh-220px)]">
-          {navGroups.map((group, idx) => (
-            <div key={idx} className="space-y-1">
-              {!isCollapsed && (
-                <div className="px-3 text-[9px] font-mono font-extrabold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-2">
-                  {group.title}
-                </div>
-              )}
-              {group.items.map(item => {
-                // Exact matching for routes with sub-routes
-                const isActive = item.href === "/journey/workspace"
-                  ? pathname === "/journey/workspace"
-                  : item.href === "/journey/company"
-                  ? pathname === "/journey/company"
-                  : item.href === "/decisions"
-                  ? pathname === "/decisions" || pathname?.startsWith("/decisions/")
-                  : pathname === item.href || (item.href !== "/" && pathname?.startsWith(item.href));
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={isCollapsed ? item.label : undefined}
-                    className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all ${
-                      isActive
-                        ? "bg-[#266DF0] text-white font-bold shadow-xs"
-                        : "text-gray-600 dark:text-gray-400 hover:bg-blue-50/60 dark:hover:bg-gray-800 hover:text-[#266DF0] font-medium"
-                    } ${isCollapsed ? "justify-center" : ""}`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-white" : "bg-[#266DF0] opacity-40"} shrink-0`} />
-                      {!isCollapsed && <span className="truncate">{item.label}</span>}
-                    </div>
-                    {!isCollapsed && item.badge && (
-                      <span className={`px-2 py-0.5 text-[9px] font-extrabold rounded-full font-mono ${item.badgeColor}`}>
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+      <div className={cn("flex h-14 items-center border-b px-3", isCollapsed ? "justify-center" : "justify-between")}>
+        {!isCollapsed && (
+          <Link href="/welcome" className="px-1.5 text-base font-semibold tracking-tight text-foreground">
+            <span className="text-primary">{"//"}</span> Orvix
+          </Link>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onToggleCollapse}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={isCollapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+        >
+          {isCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </Button>
       </div>
 
-      {/* Sidebar Footer: User & Company Context */}
-      <div className="p-3 border-t border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50">
-        {!isCollapsed ? (
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-full bg-[#266DF0] text-white font-extrabold text-xs flex items-center justify-center shrink-0 shadow-xs">
-              {initials}
-            </div>
-            <div className="overflow-hidden space-y-0.5">
-              <div className="font-bold text-xs text-gray-900 dark:text-white truncate">
-                {userName || profile?.currentTitle || "Engineer"}
-              </div>
-              <div className="text-[10px] text-gray-400 font-mono truncate">
-                {profile ? `${profile.currentTitle} · ${profile.companyName}` : ""}
-              </div>
-            </div>
-          </div>
+      <div className="px-3 pt-3">
+        {isCollapsed ? (
+          <Button variant="ghost" size="icon" onClick={onOpenCommandBar} aria-label="Search">
+            <Search />
+          </Button>
         ) : (
-          <div className="w-8 h-8 rounded-full bg-[#266DF0] text-white font-extrabold text-xs flex items-center justify-center mx-auto shadow-xs">
-            {initials}
-          </div>
+          <button
+            type="button"
+            onClick={onOpenCommandBar}
+            className="type-small flex h-9 w-full items-center gap-2 rounded-lg border bg-card px-2.5 text-muted-foreground shadow-xs transition-colors hover:text-foreground"
+          >
+            <Search className="size-3.5" />
+            <span className="flex-1 text-left">Search</span>
+            <Kbd>⌘K</Kbd>
+          </button>
         )}
       </div>
+
+      <div className="flex-1 overflow-y-auto">
+        <SidebarNav collapsed={isCollapsed} activeIncidentCount={meta.activeIncidentCount} />
+      </div>
+
+      <SidebarUser collapsed={isCollapsed} profile={meta.profile} />
     </aside>
   );
 }
