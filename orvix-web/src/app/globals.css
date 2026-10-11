@@ -4,11 +4,33 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Hover only on devices that hover; data-preview pins states on the design system page. */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+  &[data-preview~="hover"] {
+    @slot;
+  }
+}
+@custom-variant focus-visible (&:focus-visible, &[data-preview~="focus"]);
+@custom-variant active (&:active, &[data-preview~="active"]);
+
+/* ════════════════════════════════════════════════════════════════════════════
+   Orvix design system
+   One token set for marketing and app. Light is the default; `.dark` is the
+   on-call graphite theme. Any element with class="dark" (e.g. a marketing band)
+   renders everything inside it with the dark tokens.
+   ════════════════════════════════════════════════════════════════════════════ */
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -21,6 +43,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -29,43 +52,203 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-active: var(--primary-active);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-link: var(--link);
+  --color-alert: var(--alert);
+  --color-alert-soft: var(--alert-soft);
+  --color-alert-foreground: var(--alert-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-foreground: var(--success-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Radius grows with the size of the thing it rounds. */
+  --radius-sm: 4px;    /* small accents, kbd */
+  --radius-md: 6px;    /* menu / select items */
+  --radius-lg: 8px;    /* buttons, inputs, tabs, popovers */
+  --radius-xl: 12px;   /* cards, dialogs */
+  --radius-2xl: 16px;  /* toasts, large containers */
+  --radius-3xl: 20px;  /* feature / bento cards */
+  --radius-4xl: 9999px;/* pills, badges */
+}
+
+@theme {
+  /* Hairline-first elevation: borders do the structural work, shadows only lift. */
+  --shadow-xs: 0 1px 2px rgb(18 20 26 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(18 20 26 / 0.05), 0 1px 3px rgb(18 20 26 / 0.04);
+  --shadow-md: 0 2px 4px rgb(18 20 26 / 0.04), 0 8px 20px -6px rgb(18 20 26 / 0.08);
+  --shadow-lg: 0 4px 8px rgb(18 20 26 / 0.04), 0 18px 40px -12px rgb(18 20 26 / 0.14);
+
+  /* Motion (Emil Kowalski's curves): ease-out for entering, ease-in-out for moving. */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-glide: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
-  /* Orvix Design Foundation Palette */
-  --background: 0 0% 98%;       /* #FAFAFA */
-  --foreground: 240 5% 10%;     /* #18181B */
-  --card: 0 0% 100%;            /* #FFFFFF */
-  --card-foreground: 240 5% 10%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 5% 10%;
-  
-  /* Accent Indigo #4F46E5 */
-  --primary: 244 76% 59%;       
-  --primary-foreground: 0 0% 100%;
-  
-  --secondary: 240 5% 96%;
-  --secondary-foreground: 240 5% 10%;
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 5% 45%; /* #71717A */
-  --accent: 240 5% 96%;
-  --accent-foreground: 240 5% 10%;
-  
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 100%;
-  
-  --border: 240 5% 90%;         /* #E4E4E7 */
-  --input: 240 5% 90%;          /* #E4E4E7 */
-  --ring: 244 76% 59%;          /* Indigo focus ring */
-  
-  --radius: 0.375rem;           /* Slight radius */
+  --background: #fbfbfc;
+  --foreground: #12141a;
+  --card: #ffffff;
+  --card-foreground: #12141a;
+  --popover: #ffffff;
+  --popover-foreground: #12141a;
+  --surface: #f5f6f8;
+  --surface-foreground: #12141a;
+
+  /* Orvix blue: fills. Use --link (deeper, 5.2:1) for blue text on light. */
+  --primary: #266df0;
+  --primary-foreground: #ffffff;
+  --primary-active: #1f5fd8;
+  --link: #1f62e0;
+
+  --secondary: #f1f3f6;
+  --secondary-foreground: #12141a;
+  --muted: #f2f4f7;
+  --muted-foreground: #5c6370;
+  --accent: #edf3fe;
+  --accent-foreground: #1a4fb8;
+
+  --destructive: #d33a3a;
+  --destructive-foreground: #ffffff;
+  --alert: #c27a06;
+  --alert-soft: #fef3dc;
+  --alert-foreground: #8a5300;
+  --success: #1f9d5a;
+  --success-soft: #e3f6ec;
+  --success-foreground: #146b3d;
+
+  --border: #e4e7ec;
+  --input: #dde1e7;
+  --ring: #266df0;
+
+  --chart-1: #266df0;
+  --chart-2: #f5a524;
+  --chart-3: #1f9d5a;
+  --chart-4: #7c8596;
+  --chart-5: #8b5cf6;
+
+  --sidebar: #f7f8fa;
+  --sidebar-foreground: #12141a;
+  --sidebar-primary: #266df0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eceff3;
+  --sidebar-accent-foreground: #12141a;
+  --sidebar-border: #e4e7ec;
+  --sidebar-ring: #266df0;
+
+  --radius: 0.5rem;
+}
+
+/* On-call graphite: the dark theme, and the bands on marketing pages. */
+.dark {
+  --background: #121418;
+  --foreground: #e8ebf0;
+  --card: #181b21;
+  --card-foreground: #e8ebf0;
+  --popover: #1d2027;
+  --popover-foreground: #e8ebf0;
+  --surface: #15171c;
+  --surface-foreground: #e8ebf0;
+
+  --primary: #266df0;
+  --primary-foreground: #ffffff;
+  --primary-active: #3a7cf3;
+  --link: #6ea0fa;
+
+  --secondary: #22262e;
+  --secondary-foreground: #e8ebf0;
+  --muted: #1d2027;
+  --muted-foreground: #8b93a1;
+  --accent: #1f2633;
+  --accent-foreground: #e8ebf0;
+
+  --destructive: #f26b65;
+  --destructive-foreground: #121418;
+  --alert: #f5a524;
+  --alert-soft: #2e2921;   /* 10% alert over card, opaque */
+  --alert-foreground: #f5a524;
+  --success: #34c77b;
+  --success-soft: #1b2c2a; /* 10% success over card, opaque */
+  --success-foreground: #34c77b;
+
+  --border: #262a33;
+  --input: #2e333d;
+  --ring: #4c8bf7;
+
+  --chart-1: #4c8bf7;
+  --chart-2: #f5a524;
+  --chart-3: #34c77b;
+  --chart-4: #8b93a1;
+  --chart-5: #a78bfa;
+
+  --sidebar: #15171c;
+  --sidebar-foreground: #e8ebf0;
+  --sidebar-primary: #266df0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1f232b;
+  --sidebar-accent-foreground: #e8ebf0;
+  --sidebar-border: #262a33;
+  --sidebar-ring: #4c8bf7;
+}
+
+/* ── Type scale ───────────────────────────────────────────────────────────────
+   Sentence case everywhere; no all-caps labels. type-* utilities (not text-*)
+   so cn()/tailwind-merge never confuses them with colours. */
+@utility type-display {
+  font-size: clamp(2.5rem, 4.2vw + 1rem, 4.25rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+@utility type-h1 {
+  font-size: clamp(1.875rem, 1.6vw + 1.2rem, 2.5rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+}
+@utility type-h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+@utility type-h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+@utility type-lead {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+@utility type-body {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+@utility type-small {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+@utility type-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+@utility type-code {
+  font-family: var(--font-mono);
+  font-size: 0.78125rem;
+  line-height: 1.6;
 }
 
 @layer base {
@@ -94,18 +277,18 @@
     transform: translateY(-100px) scale(0.8);
   }
 }
-/* ── Bento feature section (dark, on-call graphite + Orvix blue) ─────────────
-   Scoped to .orvix-bento so it cannot leak into the app's light/dark tokens. */
+/* ── Bento feature section ────────────────────────────────────────────────────
+   Rendered inside a class="dark" band, so these aliases resolve to graphite. */
 .orvix-bento {
-  --bento-graphite: #121418;
-  --bento-panel: #181b21;
-  --bento-raised: #1d2027;
-  --bento-rule: #262a33;
-  --bento-mist: #8b93a1;
-  --bento-paper: #e8ebf0;
-  --bento-signal: #266df0;
-  --bento-alert: #f5a524;
-  --bento-ok: #34c77b;
+  --bento-graphite: var(--background);
+  --bento-panel: var(--card);
+  --bento-raised: var(--popover);
+  --bento-rule: var(--border);
+  --bento-mist: var(--muted-foreground);
+  --bento-paper: var(--foreground);
+  --bento-signal: var(--primary);
+  --bento-alert: var(--alert);
+  --bento-ok: var(--success);
   background: var(--bento-graphite);
   color: var(--bento-paper);
 }

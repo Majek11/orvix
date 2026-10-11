@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function BentoPreviewPage() {
   return (
-    <main className="orvix-bento min-h-screen px-4 py-20 sm:px-8 md:py-28">
+    <main className="dark orvix-bento min-h-screen px-4 py-20 sm:px-8 md:py-28">
       <div className="mx-auto max-w-[1120px]">
         <h2 className="max-w-[18ch] text-3xl font-semibold tracking-[-0.025em] text-[var(--bento-paper)] sm:text-[40px] sm:leading-[1.1]">
           What a week at PayFlow looks like
