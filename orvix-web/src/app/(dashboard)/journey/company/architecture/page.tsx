@@ -4,6 +4,30 @@ import { useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Boxes,
+  ChevronRight,
+  Database,
+  Globe,
+  MousePointerClick,
+  Network,
+  Server,
+  Workflow,
+  Zap,
+} from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
 
 interface Component {
   id: string;
@@ -32,67 +56,21 @@ interface Product {
   name: string;
 }
 
-const TYPE_CONFIG: Record<
-  string,
-  { label: string; bg: string; border: string; text: string; dot: string }
-> = {
-  GATEWAY: {
-    label: "Gateway",
-    bg: "bg-violet-50",
-    border: "border-violet-300",
-    text: "text-violet-900",
-    dot: "bg-violet-500",
-  },
-  SERVICE: {
-    label: "Service",
-    bg: "bg-blue-50",
-    border: "border-blue-300",
-    text: "text-blue-900",
-    dot: "bg-blue-500",
-  },
-  DATABASE: {
-    label: "Database",
-    bg: "bg-emerald-50",
-    border: "border-emerald-300",
-    text: "text-emerald-900",
-    dot: "bg-emerald-500",
-  },
-  CACHE: {
-    label: "Cache",
-    bg: "bg-amber-50",
-    border: "border-amber-300",
-    text: "text-amber-900",
-    dot: "bg-amber-500",
-  },
-  MESSAGE_BROKER: {
-    label: "Message Broker",
-    bg: "bg-orange-50",
-    border: "border-orange-300",
-    text: "text-orange-900",
-    dot: "bg-orange-500",
-  },
-  EXTERNAL: {
-    label: "External",
-    bg: "bg-rose-50",
-    border: "border-rose-300",
-    text: "text-rose-900",
-    dot: "bg-rose-500",
-  },
-  MONITORING: {
-    label: "Monitoring",
-    bg: "bg-slate-50",
-    border: "border-slate-300",
-    text: "text-slate-900",
-    dot: "bg-slate-500",
-  },
-  INFRASTRUCTURE: {
-    label: "Infra",
-    bg: "bg-cyan-50",
-    border: "border-cyan-300",
-    text: "text-cyan-900",
-    dot: "bg-cyan-500",
-  },
+// Types are told apart by icon and label; colour is reserved for state.
+const TYPE_CONFIG: Record<string, { label: string; icon: LucideIcon }> = {
+  GATEWAY: { label: "Gateway", icon: Network },
+  SERVICE: { label: "Service", icon: Server },
+  DATABASE: { label: "Database", icon: Database },
+  CACHE: { label: "Cache", icon: Zap },
+  MESSAGE_BROKER: { label: "Message broker", icon: Workflow },
+  EXTERNAL: { label: "External", icon: Globe },
+  MONITORING: { label: "Monitoring", icon: Activity },
+  INFRASTRUCTURE: { label: "Infrastructure", icon: Boxes },
 };
+
+function typeOf(component?: Component) {
+  return TYPE_CONFIG[component?.componentType ?? ""] ?? TYPE_CONFIG.SERVICE;
+}
 
 function ComponentCard({
   component,
@@ -103,24 +81,24 @@ function ComponentCard({
   selected: boolean;
   onClick: () => void;
 }) {
-  const cfg = TYPE_CONFIG[component.componentType] || TYPE_CONFIG["SERVICE"];
+  const { icon: Icon } = typeOf(component);
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`w-full text-left rounded-xl border-2 p-4 transition-all ${cfg.bg} ${
-        selected ? cfg.border + " shadow-md scale-[1.01]" : "border-transparent hover:" + cfg.border
-      }`}
-    >
-      <div className="flex items-center gap-2 mb-2">
-        <span className={`w-2 h-2 rounded-full shrink-0 ${cfg.dot}`} />
-        <span className={`text-[10px] font-bold uppercase tracking-widest ${cfg.text} opacity-60`}>
-          {cfg.label}
-        </span>
-      </div>
-      <p className={`font-bold text-sm leading-tight ${cfg.text}`}>{component.name}</p>
-      {component.technology && (
-        <p className={`text-xs mt-1 ${cfg.text} opacity-60 font-mono`}>{component.technology}</p>
+      aria-pressed={selected}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 ease-snappy hover:border-primary/40",
+        selected && "border-primary ring-3 ring-primary/15"
       )}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+        <Icon className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="type-label text-foreground">{component.name}</span>
+        {component.technology && <span className="type-code truncate text-muted-foreground">{component.technology}</span>}
+      </span>
     </button>
   );
 }
@@ -154,10 +132,16 @@ export default function ArchitecturePage() {
       });
   }, [router]);
 
-  useEffect(() => {
-    if (!selectedProductId) return;
+  // Switching product resets the view; the effect below only fetches.
+  const selectProduct = (productId: string) => {
+    if (productId === selectedProductId) return;
     setLoading(true);
     setSelectedComponent(null);
+    setSelectedProductId(productId);
+  };
+
+  useEffect(() => {
+    if (!selectedProductId) return;
     fetchWithAuth(`/products/${selectedProductId}/architecture`)
       .then((res: ArchView) => {
         setArch(res);
@@ -172,263 +156,208 @@ export default function ArchitecturePage() {
   const connectedComponents =
     selectedComponent && arch
       ? arch.relationships
-          .filter(
-            (r) =>
-              r.fromId === selectedComponent.id || r.toId === selectedComponent.id
-          )
+          .filter((r) => r.fromId === selectedComponent.id || r.toId === selectedComponent.id)
           .map((r) => ({
             rel: r,
-            component: arch.components.find(
-              (c) =>
-                c.id === (r.fromId === selectedComponent.id ? r.toId : r.fromId)
-            )!,
+            component: arch.components.find((c) => c.id === (r.fromId === selectedComponent.id ? r.toId : r.fromId))!,
             direction: r.fromId === selectedComponent.id ? "calls" : "called by",
           }))
       : [];
 
+  const header = (
+    <PageHeader
+      title={arch?.productName ? `${arch.productName} architecture` : "Architecture"}
+      description="Services, data stores and the dependencies between them. Select a component to see what it talks to."
+      actions={
+        <Link href="/journey/company" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+          <ArrowLeft data-icon="inline-start" />
+          Company
+        </Link>
+      }
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-gray-200 border-t-black rounded-full animate-spin" />
-      </div>
+      <PageBody>
+        {header}
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-[74px] w-full rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PageBody>
     );
   }
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-red-500">{error}</p>
-      </div>
+      <PageBody>
+        {header}
+        <Alert variant="destructive">
+          <AlertTitle>Couldn&apos;t load the architecture</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </PageBody>
     );
   }
 
-  // Group components by type for visual layout
+  if (!arch || arch.components.length === 0) {
+    return (
+      <PageBody>
+        {header}
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Network />
+            </EmptyMedia>
+            <EmptyTitle>No architecture mapped yet</EmptyTitle>
+            <EmptyDescription>Components appear here once your company&apos;s products are set up.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </PageBody>
+    );
+  }
+
   const groupOrder = ["GATEWAY", "SERVICE", "DATABASE", "CACHE", "MESSAGE_BROKER", "EXTERNAL", "MONITORING", "INFRASTRUCTURE"];
   const grouped = groupOrder
-    .map((type) => ({
-      type,
-      items: arch?.components.filter((c) => c.componentType === type) ?? [],
-    }))
+    .map((type) => ({ type, items: arch.components.filter((c) => c.componentType === type) }))
     .filter((g) => g.items.length > 0);
 
-  return (
-    <div className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-24">
-      {/* Header */}
-      <div className="mb-8 border-b border-gray-200 dark:border-gray-800 pb-6">
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          System Topology & Topology Maps
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-1">
-          {arch?.productName ?? "Architecture"} — System Architecture
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-          Interactive topology graph. Select any microservice or data store to inspect its dependencies and integration contracts.
-        </p>
-      </div>
+  const selectedType = typeOf(selectedComponent ?? undefined);
+  const SelectedIcon = selectedType.icon;
 
-      {/* Product tabs */}
+  return (
+    <PageBody>
+      {header}
+
       {products.length > 1 && (
-        <div className="flex gap-2 mb-8 flex-wrap font-mono">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Product">
           {products.map((p) => (
-            <button
+            <Button
               key={p.id}
-              onClick={() => setSelectedProductId(p.id)}
-              className={`px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider border transition-colors ${
-                selectedProductId === p.id
-                  ? "bg-[#266DF0] text-white border-[#266DF0] shadow-xs"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-gray-400 font-semibold"
-              }`}
+              size="sm"
+              variant={selectedProductId === p.id ? "default" : "outline"}
+              onClick={() => selectProduct(p.id)}
+              aria-pressed={selectedProductId === p.id}
             >
               {p.name}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
-      {/* Legend */}
-      <div className="flex flex-wrap gap-3 mb-8">
-        {Object.entries(TYPE_CONFIG).map(([type, cfg]) => {
-          const hasItems = arch?.components.some((c) => c.componentType === type);
-          if (!hasItems) return null;
-          return (
-            <div key={type} className="flex items-center gap-1.5">
-              <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-                {cfg.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="flex flex-col gap-8 lg:col-span-2">
+          {grouped.map(({ type, items }) => (
+            <section key={type} className="flex flex-col gap-3">
+              <h2 className="type-label text-muted-foreground">{TYPE_CONFIG[type].label}</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {items.map((c) => (
+                  <ComponentCard
+                    key={c.id}
+                    component={c}
+                    selected={selectedComponent?.id === c.id}
+                    onClick={() => setSelectedComponent(selectedComponent?.id === c.id ? null : c)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Architecture Grid */}
-        <div className="lg:col-span-2">
-          <div className="space-y-6">
-            {grouped.map(({ type, items }) => {
-              const cfg = TYPE_CONFIG[type];
-              return (
-                <div key={type}>
-                  <p className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${cfg.text} opacity-70`}>
-                    {cfg.label}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {items.map((c) => (
-                      <ComponentCard
-                        key={c.id}
-                        component={c}
-                        selected={selectedComponent?.id === c.id}
-                        onClick={() =>
-                          setSelectedComponent(
-                            selectedComponent?.id === c.id ? null : c
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Relationships Overview */}
-          {arch && arch.relationships.length > 0 && (
-            <div className="mt-8">
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-                System Flow
-              </h2>
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-2">
+          {arch.relationships.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="type-h3">How requests flow</h2>
+              <ul className="flex flex-col divide-y rounded-xl border bg-card">
                 {arch.relationships.map((r, i) => {
                   const from = arch.components.find((c) => c.id === r.fromId);
                   const to = arch.components.find((c) => c.id === r.toId);
                   if (!from || !to) return null;
-                  const fromCfg = TYPE_CONFIG[from.componentType];
-                  const toCfg = TYPE_CONFIG[to.componentType];
                   return (
-                    <div key={i} className="flex items-center gap-2 text-sm">
-                      <span className={`font-bold ${fromCfg?.text ?? "text-gray-800"}`}>
-                        {from.name}
-                      </span>
-                      <span className="text-gray-400 text-xs">
-                        {r.label ? `— ${r.label} →` : "→"}
-                      </span>
-                      <span className={`font-bold ${toCfg?.text ?? "text-gray-800"}`}>
-                        {to.name}
-                      </span>
-                    </div>
+                    <li key={i} className="type-small flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5">
+                      <span className="font-medium text-foreground">{from.name}</span>
+                      <ArrowRight className="size-3.5 text-muted-foreground" />
+                      <span className="font-medium text-foreground">{to.name}</span>
+                      {r.label && <span className="text-muted-foreground">{r.label}</span>}
+                    </li>
                   );
                 })}
-              </div>
-            </div>
+              </ul>
+            </section>
           )}
         </div>
 
-        {/* Right Panel: Component Detail */}
-        <div>
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
           {selectedComponent ? (
-            <div className="sticky top-24">
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-                Component Detail
-              </h2>
-              {(() => {
-                const cfg = TYPE_CONFIG[selectedComponent.componentType];
-                return (
-                  <div
-                    className={`rounded-2xl border-2 p-5 ${cfg?.bg ?? "bg-white"} ${cfg?.border ?? "border-gray-200"}`}
-                  >
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className={`w-3 h-3 rounded-full ${cfg?.dot ?? "bg-gray-400"}`} />
-                      <span
-                        className={`text-[10px] font-bold uppercase tracking-widest ${cfg?.text ?? "text-gray-600"} opacity-60`}
-                      >
-                        {cfg?.label ?? selectedComponent.componentType}
-                      </span>
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <SelectedIcon className="size-4 text-muted-foreground" />
+                  <Badge variant="secondary">{selectedType.label}</Badge>
+                </div>
+                <CardTitle>{selectedComponent.name}</CardTitle>
+                {selectedComponent.technology && (
+                  <CardDescription className="type-code">{selectedComponent.technology}</CardDescription>
+                )}
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {selectedComponent.description && <p className="type-body text-muted-foreground">{selectedComponent.description}</p>}
+                {connectedComponents.length > 0 && (
+                  <>
+                    <Separator />
+                    <div className="flex flex-col gap-2">
+                      <span className="type-label">Connections</span>
+                      <ul className="flex flex-col gap-2">
+                        {connectedComponents.map((conn, i) => (
+                          <li key={i} className="type-small flex items-start gap-2">
+                            {conn.direction === "calls" ? (
+                              <ArrowRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ArrowLeft className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                            )}
+                            <span>
+                              <span className="font-medium text-foreground">{conn.component?.name}</span>
+                              <span className="text-muted-foreground">
+                                {" "}
+                                {conn.direction}
+                                {conn.rel.label ? ` · ${conn.rel.label}` : ""}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <h3 className={`text-xl font-bold mb-2 ${cfg?.text ?? "text-gray-900"}`}>
-                      {selectedComponent.name}
-                    </h3>
-                    {selectedComponent.technology && (
-                      <p
-                        className={`text-xs font-mono mb-3 ${cfg?.text ?? "text-gray-700"} opacity-70`}
-                      >
-                        {selectedComponent.technology}
-                      </p>
-                    )}
-                    {selectedComponent.description && (
-                      <p className={`text-sm leading-relaxed ${cfg?.text ?? "text-gray-700"}`}>
-                        {selectedComponent.description}
-                      </p>
-                    )}
-
-                    {connectedComponents.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-black/10">
-                        <p
-                          className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${cfg?.text ?? "text-gray-600"} opacity-60`}
-                        >
-                          Connections
-                        </p>
-                        <ul className="space-y-2">
-                          {connectedComponents.map((conn, i) => {
-                            const connCfg = TYPE_CONFIG[conn.component?.componentType];
-                            return (
-                              <li key={i} className="flex items-start gap-2 text-xs">
-                                <span className={`mt-0.5 font-bold ${cfg?.text ?? "text-gray-600"} opacity-50`}>
-                                  {conn.direction === "calls" ? "→" : "←"}
-                                </span>
-                                <div>
-                                  <span
-                                    className={`font-bold ${connCfg?.text ?? "text-gray-800"}`}
-                                  >
-                                    {conn.component?.name}
-                                  </span>
-                                  {conn.rel.label && (
-                                    <span className={`ml-1 opacity-60 ${cfg?.text ?? "text-gray-600"}`}>
-                                      ({conn.rel.label})
-                                    </span>
-                                  )}
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
           ) : (
-            <div className="sticky top-24">
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-                Component Detail
-              </h2>
-              <div className="bg-gray-50 border border-gray-200 border-dashed rounded-2xl p-8 text-center">
-                <p className="text-sm text-gray-400">
-                  Select a component to see its role and connections.
-                </p>
-              </div>
-
-              {/* Quick links */}
-              <div className="mt-6 space-y-2">
-                <Link
-                  href="/journey/company/product"
-                  className="flex items-center justify-between w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm font-medium hover:border-gray-300 transition-colors"
-                >
-                  <span>Product Overview</span>
-                  <span className="text-gray-400">→</span>
-                </Link>
-                <Link
-                  href="/journey/workspace"
-                  className="flex items-center justify-between w-full bg-black text-white rounded-xl px-4 py-3 text-sm font-bold hover:bg-gray-900 transition-colors"
-                >
-                  <span>Go to Assignment</span>
-                  <span>→</span>
-                </Link>
-              </div>
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MousePointerClick />
+                </EmptyMedia>
+                <EmptyTitle>Select a component</EmptyTitle>
+                <EmptyDescription>See its role and what it connects to.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
-        </div>
+
+          <div className="flex flex-col divide-y rounded-xl border bg-card">
+            <Link href="/journey/company/product" className="type-small flex items-center justify-between px-4 py-3 text-foreground transition-colors hover:bg-muted">
+              Products
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+            <Link href="/journey/workspace" className="type-small flex items-center justify-between px-4 py-3 text-foreground transition-colors hover:bg-muted">
+              Your assignment
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+          </div>
+        </aside>
       </div>
-    </div>
+    </PageBody>
   );
 }

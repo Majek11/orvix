@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { PageBody } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface ExperienceDetails {
   id: string;
@@ -61,7 +71,7 @@ export default function ExperienceDetailsPage() {
       
       // Work submitted. Next, show the feedback modal.
       setShowFeedback(true);
-    } catch (err: any) {
+    } catch {
       setError("We couldn't submit your work right now. Please try again.");
       setIsSubmitting(false);
     }
@@ -82,7 +92,7 @@ export default function ExperienceDetailsPage() {
         })
       });
       router.push('/welcome');
-    } catch (err) {
+    } catch {
       // even if feedback fails, proceed
       router.push('/welcome');
     }
@@ -90,159 +100,135 @@ export default function ExperienceDetailsPage() {
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-red-500 font-medium bg-red-50 p-6 rounded-lg border border-red-100">{error}</div>
-      </div>
+      <PageBody className="max-w-3xl">
+        <Alert variant="destructive">
+          <AlertTitle>This scenario couldn&apos;t be loaded</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+        <Link href="/experiences" className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+          <ArrowLeft data-icon="inline-start" />
+          Back to scenarios
+        </Link>
+      </PageBody>
     );
   }
 
   if (!experience) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Loading your sprint...</div>
-      </div>
+      <PageBody className="max-w-3xl">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </PageBody>
     );
   }
 
   return (
-    <div className="flex-1 bg-white text-black font-sans flex flex-col min-h-screen">
-      
-      {/* Immersive Experience Header Bar */}
-      <div className="w-full bg-white border-b border-gray-100 px-8 py-4 flex justify-between items-center sticky top-0 z-50">
-        <div className="flex items-center space-x-4">
-          <button 
-            onClick={() => router.push('/experiences')}
-            className="text-gray-400 hover:text-black transition-colors"
-            title="Exit Scenario"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m15 18-6-6 6-6"/>
-            </svg>
-          </button>
-          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-          <span className="font-bold tracking-widest uppercase text-[10px] text-gray-500">ACTIVE SCENARIO</span>
-        </div>
-        <div className="font-bold tracking-widest uppercase text-[10px] text-[#266DF0]">
-          15:00 REMAINING
+    <div className="flex flex-1 flex-col">
+      <div className="sticky top-14 z-10 border-b bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link href="/experiences" className="type-small flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-3.5" />
+            Scenarios
+          </Link>
+          <Badge variant={experience.completed ? "success" : "secondary"}>{experience.completed ? "Completed" : "In progress"}</Badge>
         </div>
       </div>
 
-      <div className="w-full max-w-prose mx-auto mt-16 px-6 pb-24">
-        
-        {/* Experience Brief */}
-        <div className="mb-16">
-          <h1 className="text-[10px] tracking-widest text-gray-400 uppercase font-bold mb-4">
-            Brief
-          </h1>
-          <p className="text-3xl font-medium tracking-tight leading-snug mb-8">
-            {experience.title}
-          </p>
-          <div className="prose prose-lg text-gray-600 prose-p:leading-relaxed whitespace-pre-wrap">
-            {experience.prompt}
-          </div>
-        </div>
+      <PageBody className="max-w-3xl gap-10 pb-24">
+        <section className="flex flex-col gap-4">
+          <span className="type-small text-muted-foreground">Brief</span>
+          <h1 className="type-h1">{experience.title}</h1>
+          <p className="type-lead whitespace-pre-wrap text-muted-foreground">{experience.prompt}</p>
+        </section>
 
-        {/* Experience Interaction */}
         {experience.completed ? (
-          <div className="border-t border-gray-100 pt-10">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-green-600 block mb-6">
-              Scenario Completed
-            </h3>
-            <div className="p-8 bg-gray-50 border border-gray-100 text-gray-700 whitespace-pre-wrap rounded-lg">
-              {experience.submittedContent}
-            </div>
-            <div className="mt-8">
-              <button 
-                onClick={() => router.push('/experiences')}
-                className="bg-black text-white px-6 py-2 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors"
-              >
-                BACK TO SCENARIOS
-              </button>
-            </div>
-          </div>
+          <section className="flex flex-col gap-4 border-t pt-8">
+            <h2 className="type-h3 flex items-center gap-2">
+              <CheckCircle2 className="size-4 text-success" />
+              Your submission
+            </h2>
+            <div className="type-body whitespace-pre-wrap rounded-xl border bg-surface p-6">{experience.submittedContent}</div>
+            <Link href="/experiences" className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+              Back to scenarios
+            </Link>
+          </section>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="border-t border-gray-100 pt-10">
-              <label htmlFor="reflection" className="text-sm font-bold uppercase tracking-widest text-[#266DF0] block mb-4">
-                Your Architecture Reflection
-              </label>
-              <p className="text-sm text-gray-500 mb-6">Detail your immediate mitigation plan and your long-term architectural proposal. Focus on trade-offs.</p>
-                
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4 border-t pt-8">
+            <Field>
+              <FieldLabel htmlFor="reflection" className="type-h3">
+                Your response
+              </FieldLabel>
+              <FieldDescription>
+                Describe your immediate mitigation and your longer-term design. Explain the trade-offs you are making.
+              </FieldDescription>
               <Textarea
                 id="reflection"
-                placeholder="Begin drafting your technical proposal..."
-                className="min-h-[300px] text-base p-6 bg-[#FAFAFA] border border-gray-200 focus:outline-none focus:ring-1 focus:ring-[#266DF0] focus:border-[#266DF0] focus:bg-white resize-y leading-relaxed transition-all shadow-inner rounded-lg"
+                placeholder="Start with what you would do in the first hour…"
+                className="type-body min-h-[300px] resize-y p-4"
                 value={reflection}
                 onChange={(e) => setReflection(e.target.value)}
                 required
               />
-            </div>
-
-            <div className="flex justify-end pt-4">
-              <button 
-                type="submit" 
-                disabled={isSubmitting || !reflection.trim()}
-                className="bg-[#266DF0] text-white px-8 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors flex items-center space-x-2 shadow-[0_4px_14px_0_rgb(38,109,240,0.39)] disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                <span>{isSubmitting ? "SUBMITTING..." : "SUBMIT RESPONSE"}</span>
-              </button>
-            </div>
+            </Field>
+            <Button type="submit" size="lg" className="self-end" disabled={isSubmitting || !reflection.trim()}>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
+              {isSubmitting ? "Submitting" : "Submit response"}
+            </Button>
           </form>
         )}
+      </PageBody>
 
-      </div>
-      
-      {/* Feedback Modal */}
+      {/* Feedback, shown once after submitting */}
       {showFeedback && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg p-8 shadow-2xl">
-            <h2 className="text-2xl font-medium tracking-tight mb-2">How did this engineering experience feel?</h2>
-            <p className="text-sm text-gray-500 mb-8">Your feedback helps us calibrate the realism of our scenarios.</p>
-            
-            <form onSubmit={handleFeedbackSubmit} className="space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="feedback-title" className="flex w-full max-w-lg flex-col gap-6 rounded-2xl border bg-popover p-6 text-popover-foreground shadow-lg sm:p-8">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="feedback-title" className="type-h2">How did this scenario feel?</h2>
+              <p className="type-small text-muted-foreground">Your answers help us tune how realistic and clear scenarios are.</p>
+            </div>
+
+            <form onSubmit={handleFeedbackSubmit} className="flex flex-col gap-5">
               {[
                 { label: "Difficulty", key: "difficulty" as const },
                 { label: "Realism", key: "realism" as const },
-                { label: "Clarity", key: "clarity" as const }
+                { label: "Clarity", key: "clarity" as const },
               ].map((metric) => (
-                <div key={metric.key} className="flex items-center justify-between">
-                  <span className="text-sm font-bold uppercase tracking-widest text-gray-700">{metric.label}</span>
-                  <div className="flex space-x-2">
+                <div key={metric.key} className="flex items-center justify-between gap-4">
+                  <span className="type-label">{metric.label}</span>
+                  <div className="flex gap-1.5" role="group" aria-label={`${metric.label} from 1 to 5`}>
                     {[1, 2, 3, 4, 5].map((val) => (
-                      <button
+                      <Button
                         key={val}
                         type="button"
-                        onClick={() => setFeedback(prev => ({ ...prev, [metric.key]: val }))}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium transition-colors
-                          ${feedback[metric.key] === val ? "bg-[#266DF0] text-white" : "bg-gray-100 text-gray-500 hover:bg-gray-200"}`}
+                        size="icon-sm"
+                        variant={feedback[metric.key] === val ? "default" : "secondary"}
+                        className="rounded-full"
+                        aria-pressed={feedback[metric.key] === val}
+                        onClick={() => setFeedback((prev) => ({ ...prev, [metric.key]: val }))}
                       >
                         {val}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
               ))}
-              
-              <div className="pt-4">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500 block mb-2">Optional Notes</label>
-                <textarea 
+
+              <Field>
+                <FieldLabel htmlFor="feedback-notes">Notes (optional)</FieldLabel>
+                <Textarea
+                  id="feedback-notes"
                   value={feedback.notes}
-                  onChange={(e) => setFeedback(prev => ({ ...prev, notes: e.target.value }))}
-                  placeholder="Any specific thoughts?"
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm focus:outline-none focus:ring-1 focus:ring-[#266DF0]"
+                  onChange={(e) => setFeedback((prev) => ({ ...prev, notes: e.target.value }))}
+                  placeholder="Anything that felt off or especially useful?"
                   rows={3}
                 />
-              </div>
+              </Field>
 
-              <div className="pt-6">
-                <button 
-                  type="submit" 
-                  disabled={isSubmittingFeedback}
-                  className="w-full bg-black text-white py-4 rounded-full text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors disabled:opacity-50"
-                >
-                  {isSubmittingFeedback ? "Saving..." : "Submit Feedback"}
-                </button>
-              </div>
+              <Button type="submit" size="lg" disabled={isSubmittingFeedback}>
+                {isSubmittingFeedback && <Spinner data-icon="inline-start" />}
+                {isSubmittingFeedback ? "Saving" : "Send feedback"}
+              </Button>
             </form>
           </div>
         </div>

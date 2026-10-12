@@ -3,31 +3,46 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CheckCircle2, ChevronRight, FileText, Scale } from "lucide-react";
 import { fetchScenarios, fetchMyDecisions, DecisionScenario, ArchitectureDecision } from "@/lib/decisionApi";
 import { fetchWithAuth } from "@/lib/api";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const CATEGORY_CONFIG: Record<string, { label: string; color: string; border: string }> = {
-  ARCHITECTURE:   { label: "Architecture",    color: "bg-blue-100 text-[#266DF0]",           border: "border-blue-200" },
-  TRADE_OFF:      { label: "Trade-Off",        color: "bg-violet-100 text-violet-700",        border: "border-violet-200" },
-  LEADERSHIP:     { label: "Leadership",       color: "bg-amber-100 text-amber-700",          border: "border-amber-200" },
-  RELIABILITY:    { label: "Reliability",      color: "bg-rose-100 text-rose-700",            border: "border-rose-200" },
-  SECURITY:       { label: "Security",         color: "bg-emerald-100 text-emerald-700",      border: "border-emerald-200" },
+const CATEGORY_LABEL: Record<string, string> = {
+  ARCHITECTURE: "Architecture",
+  TRADE_OFF: "Trade-off",
+  LEADERSHIP: "Leadership",
+  RELIABILITY: "Reliability",
+  SECURITY: "Security",
 };
 
-const DIFFICULTY_COLOR: Record<string, string> = {
-  JUNIOR:      "text-emerald-600 bg-emerald-50 border-emerald-200",
-  INTERMEDIATE:"text-blue-600 bg-blue-50 border-blue-200",
-  SENIOR:      "text-violet-600 bg-violet-50 border-violet-200",
-  PRINCIPAL:   "text-rose-600 bg-rose-50 border-rose-200",
+const DIFFICULTY_LABEL: Record<string, string> = {
+  JUNIOR: "Junior",
+  INTERMEDIATE: "Intermediate",
+  SENIOR: "Senior",
+  PRINCIPAL: "Principal",
 };
 
-const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  PROPOSED:      { label: "Draft",          color: "bg-gray-100 text-gray-600" },
-  UNDER_REVIEW:  { label: "Under Review",   color: "bg-amber-100 text-amber-700" },
-  ACCEPTED:      { label: "Accepted",       color: "bg-emerald-100 text-emerald-700" },
-  REJECTED:      { label: "Rejected",       color: "bg-rose-100 text-rose-700" },
-  SUPERSEDED:    { label: "Superseded",     color: "bg-gray-100 text-gray-500" },
+type BadgeVariant = "secondary" | "alert" | "success" | "destructive" | "outline";
+
+const STATUS_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
+  PROPOSED: { label: "Draft", variant: "secondary" },
+  UNDER_REVIEW: { label: "Under review", variant: "alert" },
+  ACCEPTED: { label: "Accepted", variant: "success" },
+  REJECTED: { label: "Rejected", variant: "destructive" },
+  SUPERSEDED: { label: "Superseded", variant: "outline" },
 };
+
+/** Turns an enum like FINANCIAL_SERVICES into "Financial services". */
+function humanize(value: string) {
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 export default function DecisionsPage() {
   const router = useRouter();
@@ -36,7 +51,6 @@ export default function DecisionsPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"scenarios" | "my_adrs">("scenarios");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [companyId, setCompanyId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -45,7 +59,6 @@ export default function DecisionsPage() {
           fetchWithAuth("/company").catch(() => null),
         ]);
         const cId = company?.id ?? null;
-        setCompanyId(cId);
 
         const [s, d] = await Promise.all([
           fetchScenarios(cId ?? undefined),
@@ -62,205 +75,177 @@ export default function DecisionsPage() {
     load();
   }, []);
 
+  const header = (
+    <PageHeader
+      title="Decisions"
+      description="Make architecture decisions under real constraints, defend the trade-offs and get them reviewed. Pick a scenario and file a decision record."
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-xs font-mono font-extrabold text-gray-400 uppercase tracking-widest animate-pulse">
-          Loading decision center...
+      <PageBody>
+        {header}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[84px] rounded-xl" />
+          ))}
         </div>
-      </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-[220px] rounded-xl" />
+          ))}
+        </div>
+      </PageBody>
     );
   }
 
-  const categories = [...new Set(scenarios.map(s => s.category))];
-  const filteredScenarios = categoryFilter
-    ? scenarios.filter(s => s.category === categoryFilter)
-    : scenarios;
+  const categories = [...new Set(scenarios.map((s) => s.category))];
+  const filteredScenarios = categoryFilter ? scenarios.filter((s) => s.category === categoryFilter) : scenarios;
+
+  const stats = [
+    { label: "Scenarios available", value: scenarios.length },
+    { label: "Your decisions", value: myDecisions.length },
+    { label: "Under review", value: myDecisions.filter((d) => d.status === "UNDER_REVIEW").length },
+    { label: "Accepted", value: myDecisions.filter((d) => d.status === "ACCEPTED").length },
+  ];
 
   return (
-    <div className="flex-1 w-full max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-24">
-      {/* Header */}
-      <div className="mb-8 border-b border-gray-200 pb-6">
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          Engineering Leadership & Technical Judgment
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-1">
-          Architecture Decision Center
-        </h1>
-        <p className="text-sm text-gray-500 leading-relaxed max-w-3xl">
-          Real engineering is not just writing code — it's making decisions under constraints, defending trade-offs, and owning consequences. Pick a scenario, propose your Architecture Decision Record, and submit it for peer review.
-        </p>
-      </div>
+    <PageBody>
+      {header}
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        {[
-          { label: "Available Scenarios", value: scenarios.length },
-          { label: "My Decisions", value: myDecisions.length },
-          { label: "Under Review", value: myDecisions.filter(d => d.status === "UNDER_REVIEW").length },
-          { label: "Accepted ADRs", value: myDecisions.filter(d => d.status === "ACCEPTED").length },
-        ].map(s => (
-          <div key={s.label} className="bg-white border border-gray-200 rounded-xl p-4 shadow-xs">
-            <div className="text-2xl font-extrabold font-mono text-[#266DF0]">{s.value}</div>
-            <div className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mt-0.5">{s.label}</div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col gap-1 rounded-xl border bg-card p-4 shadow-xs">
+            <span className="type-h2 text-foreground">{s.value}</span>
+            <span className="type-small text-muted-foreground">{s.label}</span>
           </div>
         ))}
       </div>
 
-      {/* Tabs */}
-      <div className="flex bg-white border border-gray-200 rounded-xl p-1.5 gap-1 mb-6 font-mono w-fit shadow-xs">
-        {(["scenarios", "my_adrs"] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
-              activeTab === tab ? "bg-[#266DF0] text-white shadow-xs" : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            {tab === "scenarios" ? "Decision Scenarios" : "My ADRs"}
-          </button>
-        ))}
-      </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "scenarios" | "my_adrs")}>
+        <TabsList>
+          <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
+          <TabsTrigger value="my_adrs">Your decision records</TabsTrigger>
+        </TabsList>
 
-      {/* Scenario List */}
-      {activeTab === "scenarios" && (
-        <div>
-          {/* Category Filter */}
-          <div className="flex gap-2 mb-6 flex-wrap font-mono">
-            <button
-              onClick={() => setCategoryFilter(null)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                !categoryFilter ? "bg-[#266DF0] text-white border-[#266DF0]" : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
-              }`}
-            >
-              All
-            </button>
-            {categories.map(c => {
-              const cfg = CATEGORY_CONFIG[c] || { label: c, color: "bg-gray-100 text-gray-600", border: "border-gray-200" };
-              return (
-                <button
-                  key={c}
-                  onClick={() => setCategoryFilter(c)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                    categoryFilter === c ? "bg-[#266DF0] text-white border-[#266DF0]" : `bg-white text-gray-600 border-gray-200 hover:border-gray-400`
-                  }`}
-                >
-                  {cfg.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredScenarios.map(scenario => {
-              const cfg = CATEGORY_CONFIG[scenario.category] || { label: scenario.category, color: "bg-gray-100 text-gray-700", border: "border-gray-200" };
-              const diffCfg = DIFFICULTY_COLOR[scenario.difficulty] || "text-gray-600 bg-gray-50 border-gray-200";
-
-              return (
-                <div
-                  key={scenario.id}
-                  className="bg-white border border-gray-200 rounded-xl p-6 hover:border-[#266DF0]/50 hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer"
-                  onClick={() => router.push(`/decisions/${scenario.id}`)}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider border ${cfg.color} ${cfg.border}`}>
-                        {cfg.label}
-                      </span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider border ${diffCfg}`}>
-                        {scenario.difficulty}
-                      </span>
-                      {scenario.hasUserDecision && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider border bg-emerald-100 text-emerald-700 border-emerald-200">
-                          ✓ ADR Filed
-                        </span>
-                      )}
-                    </div>
-
-                    <h2 className="text-base font-extrabold text-gray-900 leading-snug group-hover:text-[#266DF0] transition-colors">
-                      {scenario.title}
-                    </h2>
-
-                    <p className="text-xs text-gray-500 leading-relaxed line-clamp-3">
-                      {scenario.problem}
-                    </p>
-
-                    {scenario.industry && (
-                      <div className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">
-                        {scenario.industry.replace("_", " ")}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-4 mt-4 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-[10px] font-mono text-gray-400">
-                      {scenario.currentArchitecture ? "Architecture included" : "Open-ended"}
-                    </span>
-                    <span className="text-xs font-mono font-bold text-[#266DF0] group-hover:translate-x-0.5 transition-transform">
-                      {scenario.hasUserDecision ? "View ADR →" : "Start Decision →"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {filteredScenarios.length === 0 && (
-            <div className="text-center py-16 text-gray-400">
-              <p className="font-medium">No scenarios match this filter.</p>
+        <TabsContent value="scenarios" className="flex flex-col gap-6 pt-4">
+          {categories.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+              <Button size="sm" variant={!categoryFilter ? "default" : "outline"} onClick={() => setCategoryFilter(null)}>
+                All
+              </Button>
+              {categories.map((c) => (
+                <Button key={c} size="sm" variant={categoryFilter === c ? "default" : "outline"} onClick={() => setCategoryFilter(c)}>
+                  {CATEGORY_LABEL[c] ?? humanize(c)}
+                </Button>
+              ))}
             </div>
           )}
-        </div>
-      )}
 
-      {/* My ADRs List */}
-      {activeTab === "my_adrs" && (
-        <div className="space-y-4">
-          {myDecisions.length === 0 ? (
-            <div className="text-center py-16 bg-white border border-gray-200 border-dashed rounded-xl">
-              <p className="font-medium text-gray-700 mb-1">No Architecture Decision Records yet.</p>
-              <p className="text-sm text-gray-400">Pick a scenario above and file your first ADR.</p>
-            </div>
+          {filteredScenarios.length === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Scale />
+                </EmptyMedia>
+                <EmptyTitle>{scenarios.length === 0 ? "No decision scenarios yet" : "No scenarios in this category"}</EmptyTitle>
+                <EmptyDescription>
+                  {scenarios.length === 0
+                    ? "Decision scenarios appear here once your company has them."
+                    : "Choose another category or show all scenarios."}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
-            myDecisions.map(d => {
-              const st = STATUS_CONFIG[d.status] || { label: d.status, color: "bg-gray-100 text-gray-600" };
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredScenarios.map((scenario) => (
+                <button
+                  key={scenario.id}
+                  type="button"
+                  onClick={() => router.push(`/decisions/${scenario.id}`)}
+                  className="group flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 text-left shadow-xs transition-[border-color,box-shadow] duration-150 ease-snappy hover:border-primary/40 hover:shadow-sm"
+                >
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="secondary">{CATEGORY_LABEL[scenario.category] ?? humanize(scenario.category)}</Badge>
+                      <Badge variant="outline">{DIFFICULTY_LABEL[scenario.difficulty] ?? humanize(scenario.difficulty)}</Badge>
+                      {scenario.hasUserDecision && (
+                        <Badge variant="success">
+                          <CheckCircle2 data-icon="inline-start" />
+                          Record filed
+                        </Badge>
+                      )}
+                    </div>
+                    <h2 className="type-h3 text-foreground">{scenario.title}</h2>
+                    <p className="type-small line-clamp-3 text-muted-foreground">{scenario.problem}</p>
+                    {scenario.industry && <span className="type-small text-muted-foreground">{humanize(scenario.industry)}</span>}
+                  </div>
+                  <div className="flex items-center justify-between border-t pt-3">
+                    <span className="type-small text-muted-foreground">
+                      {scenario.currentArchitecture ? "Architecture included" : "Open-ended"}
+                    </span>
+                    <span className="type-small flex items-center gap-1 font-medium text-link">
+                      {scenario.hasUserDecision ? "View record" : "Start decision"}
+                      <ChevronRight className="size-3.5 transition-transform duration-150 ease-snappy group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="my_adrs" className="flex flex-col gap-3 pt-4">
+          {myDecisions.length === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FileText />
+                </EmptyMedia>
+                <EmptyTitle>No decision records yet</EmptyTitle>
+                <EmptyDescription>Pick a scenario and file your first architecture decision record.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button variant="outline" onClick={() => setActiveTab("scenarios")}>
+                  Browse scenarios
+                </Button>
+              </EmptyContent>
+            </Empty>
+          ) : (
+            myDecisions.map((d) => {
+              const st = STATUS_CONFIG[d.status] ?? { label: humanize(d.status), variant: "secondary" as BadgeVariant };
               return (
                 <Link
                   key={d.id}
-                  href={`/decisions/${d.scenarioId}/adr`}
-                  className="block bg-white border border-gray-200 rounded-xl p-6 hover:border-[#266DF0]/50 hover:shadow-sm transition-all"
+                  href={`/decisions/${d.scenarioId}`}
+                  className="group flex items-start justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs transition-[border-color,box-shadow] duration-150 ease-snappy hover:border-primary/40 hover:shadow-sm"
                 >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {d.adrNumber && (
-                          <span className="text-[10px] font-mono font-extrabold text-[#266DF0]">
-                            ADR-{String(d.adrNumber).padStart(3, "0")}
-                          </span>
-                        )}
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider ${st.color}`}>
-                          {st.label}
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {d.adrNumber && (
+                        <span className="type-code text-muted-foreground">ADR-{String(d.adrNumber).padStart(3, "0")}</span>
+                      )}
+                      <Badge variant={st.variant}>{st.label}</Badge>
+                      {d.reviews.length > 0 && (
+                        <span className="type-small text-muted-foreground">
+                          {d.reviews.length} review{d.reviews.length !== 1 ? "s" : ""}
                         </span>
-                        {d.reviews.length > 0 && (
-                          <span className="text-[10px] font-mono text-gray-400">
-                            {d.reviews.length} review{d.reviews.length !== 1 ? "s" : ""}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-base font-bold text-gray-900 truncate">{d.title}</h3>
-                      <p className="text-xs text-gray-500 line-clamp-2">{d.decision}</p>
+                      )}
                     </div>
-                    <div className="text-xs text-gray-400 font-mono shrink-0 text-right">
-                      <div>{new Date(d.submittedAt).toLocaleDateString()}</div>
-                      <div className="text-[#266DF0] font-bold mt-1">View →</div>
-                    </div>
+                    <h3 className="type-h3 truncate text-foreground">{d.title}</h3>
+                    <p className="type-small line-clamp-2 text-muted-foreground">{d.decision}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="type-small text-muted-foreground">{new Date(d.submittedAt).toLocaleDateString()}</span>
+                    <ChevronRight className="size-4 text-muted-foreground transition-transform duration-150 ease-snappy group-hover:translate-x-0.5" />
                   </div>
                 </Link>
               );
             })
           )}
-        </div>
-      )}
-    </div>
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }

@@ -55,14 +55,9 @@ public class HumanMentorshipService {
                     User user = userRepository.findById(userId)
                             .orElseThrow(() -> new IllegalArgumentException("User not found."));
                     String name = getUserFullName(user);
-                    HumanMentorProfile newProfile = new HumanMentorProfile(
-                            userId,
-                            "Senior Engineer & Mentor",
-                            "Experienced software engineer offering technical mentorship.",
-                            "Orvix",
-                            "Staff Engineer",
-                            5
-                    );
+                    // Start blank: the mentor writes their own profile before publishing.
+                    // Pre-filled titles would be published as if the mentor had written them.
+                    HumanMentorProfile newProfile = new HumanMentorProfile(userId, "", "", "", "", 0);
                     return mentorProfileRepository.save(newProfile);
                 });
 

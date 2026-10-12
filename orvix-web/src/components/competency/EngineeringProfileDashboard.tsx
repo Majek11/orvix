@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowRight, CheckCircle2, Sparkles, X } from "lucide-react";
 import {
   fetchCompetencyProfile,
   fetchProgressionStatus,
@@ -15,8 +16,47 @@ import {
   CompetencyAssessmentLevel
 } from "@/lib/competencyApi";
 
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { CompetencyRadarChart } from "./CompetencyRadarChart";
-import { Skeleton, CardSkeleton } from "@/components/ui/Skeleton";
+
+type Tab = "overview" | "strengths" | "development" | "matrix" | "recommendations";
+
+const LEVEL_BADGE: Record<string, { label: string; variant: "success" | "default" | "alert" | "secondary" | "outline" }> = {
+  STRONG: { label: "Strong", variant: "success" },
+  CAPABLE: { label: "Capable", variant: "default" },
+  DEVELOPING: { label: "Developing", variant: "alert" },
+  INTRODUCED: { label: "Introduced", variant: "secondary" },
+};
+
+function LevelBadge({ level }: { level: CompetencyAssessmentLevel }) {
+  const config = LEVEL_BADGE[level] ?? { label: "Not observed", variant: "outline" as const };
+  return <Badge variant={config.variant}>{config.label}</Badge>;
+}
+
+function humanize(value: string) {
+  const text = String(value).replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function Requirement({ done, title, detail }: { done: boolean; title: string; detail: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border p-3">
+      <CheckCircle2 className={cn("mt-0.5 size-4 shrink-0", done ? "text-success" : "text-muted-foreground/40")} />
+      <div className="flex flex-col gap-0.5">
+        <span className="type-small font-medium text-foreground">{title}</span>
+        <span className="type-small text-muted-foreground">{detail}</span>
+      </div>
+    </div>
+  );
+}
 
 export default function EngineeringProfileDashboard() {
   const router = useRouter();
@@ -27,13 +67,8 @@ export default function EngineeringProfileDashboard() {
   
   const [activeTab, setActiveTab] = useState<'overview' | 'strengths' | 'development' | 'matrix' | 'recommendations'>('overview');
   const [selectedCompetency, setSelectedCompetency] = useState<CompetencyProfileItem | null>(null);
-  const [previewRecommendation, setPreviewRecommendation] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    loadData();
-  }, []);
 
   const loadData = async () => {
     setLoading(true);
@@ -49,65 +84,62 @@ export default function EngineeringProfileDashboard() {
       setProgression(progData);
       setDevAreas(devData);
       setRecommendations(recData);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to load engineering competency profile:", err);
-      setError(err.message || "Failed to load competency profile.");
+      setError((err instanceof Error && err.message) || "Failed to load competency profile.");
     } finally {
       setLoading(false);
     }
   };
 
-  const getLevelBadge = (level: CompetencyAssessmentLevel) => {
-    switch (level) {
-      case 'STRONG':
-        return <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">STRONG</span>;
-      case 'CAPABLE':
-        return <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300">CAPABLE</span>;
-      case 'DEVELOPING':
-        return <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-full bg-amber-100 text-amber-800 border border-amber-300">DEVELOPING</span>;
-      case 'INTRODUCED':
-        return <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-full bg-blue-100 text-blue-800 border border-blue-300">INTRODUCED</span>;
-      default:
-        return <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-full bg-gray-100 text-gray-500 border border-gray-200">NOT OBSERVED</span>;
-    }
-  };
+  useEffect(() => {
+    // Initial load; loading already starts true, so no synchronous state reset is needed here.
+    Promise.all([fetchCompetencyProfile(), fetchProgressionStatus(), fetchDevelopmentAreas(), fetchRecommendedWork()])
+      .then(([profData, progData, devData, recData]) => {
+        setProfile(profData);
+        setProgression(progData);
+        setDevAreas(devData);
+        setRecommendations(recData);
+      })
+      .catch((err) => {
+        console.error("Failed to load engineering competency profile:", err);
+        setError((err instanceof Error && err.message) || "Failed to load competency profile.");
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const header = (
+    <PageHeader title="Competencies" description="Your level, the evidence behind it and what counts toward the next one." />
+  );
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 space-y-8">
-        <div className="bg-white border border-gray-200 rounded-xl p-8 space-y-6">
-          <Skeleton className="h-8 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
-          <div className="grid grid-cols-4 gap-4 pt-4">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
+      <PageBody>
+        {header}
+        <Skeleton className="h-40 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      </div>
+      </PageBody>
     );
   }
 
   if (error || !profile || !progression) {
     return (
-      <div className="p-8 max-w-4xl mx-auto">
-        <div className="bg-red-50 border border-red-200 p-6 rounded-lg text-red-700">
-          <h3 className="font-bold text-sm uppercase tracking-wider mb-2">Error Loading Engineering Profile</h3>
-          <p className="text-sm font-mono mb-4">{error || "Unable to retrieve progression state."}</p>
-          <button
-            onClick={loadData}
-            className="px-4 py-2 bg-black text-white text-xs font-bold uppercase tracking-wider rounded hover:bg-gray-800 transition-colors"
-          >
-            Retry Loading
-          </button>
-        </div>
-      </div>
+      <PageBody>
+        {header}
+        <Alert variant="destructive">
+          <AlertTitle>Your competency profile could not load</AlertTitle>
+          <AlertDescription>{error || "Unable to retrieve your progression."}</AlertDescription>
+          <AlertAction>
+            <Button variant="outline" size="sm" onClick={loadData}>
+              Try again
+            </Button>
+          </AlertAction>
+        </Alert>
+      </PageBody>
     );
   }
 
@@ -115,413 +147,377 @@ export default function EngineeringProfileDashboard() {
   const capablePercentage = nextReqs
     ? Math.min(100, Math.round((nextReqs.currentCapableCompetencies / (nextReqs.requiredCapableCompetencies || 1)) * 100))
     : 100;
+  const recommendationCount = recommendations?.recommendations.length || 0;
+
+  const metrics = [
+    { label: "Demonstrated strengths", value: profile.demonstratedStrengths.length },
+    { label: "Development areas", value: profile.developmentAreas.length },
+    { label: "Review observations", value: profile.totalEvidenceCount },
+    { label: "Competencies tracked", value: profile.allCompetencies.length },
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 space-y-8">
-      {/* 1. Header & Progression Status Header */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6 md:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-gray-100">
-          <div>
-            <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-              Engineering Progression & Intelligence
-            </p>
-            <div className="flex items-center space-x-3 mb-2">
-              <span className="px-3 py-1 bg-[#266DF0] text-white text-[10px] font-mono font-extrabold uppercase tracking-widest rounded shadow-xs">
-                LEVEL {progression.rankOrder} OF 4
-              </span>
-              <span className="text-xs font-mono text-gray-400">ENGINEERING PROGRESSION TIER</span>
+    <PageBody>
+      {header}
+
+      {/* Level and promotion progress */}
+      <Card>
+        <CardContent className="flex flex-col gap-6">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
+            <div className="flex flex-col gap-2">
+              <Badge variant="secondary" className="w-fit">
+                Level {progression.rankOrder} of 4
+              </Badge>
+              <h2 className="type-h1">{progression.currentTitle}</h2>
+              <p className="type-body max-w-2xl text-muted-foreground">{progression.description}</p>
             </div>
-            <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
-              {progression.currentTitle}
-            </h1>
-            <p className="text-sm text-gray-600 mt-1 max-w-2xl leading-relaxed">
-              {progression.description}
-            </p>
-          </div>
-
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 md:min-w-[320px] space-y-3">
-            <div className="flex justify-between items-center text-xs">
-              <span className="font-bold uppercase text-gray-500 tracking-wider">PROMOTION PROGRESS</span>
-              <span className="font-mono font-bold text-black">{capablePercentage}%</span>
-            </div>
-            <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-              <div
-                className="bg-black h-full transition-all duration-500"
-                style={{ width: `${capablePercentage}%` }}
-              />
-            </div>
-            {nextReqs && (
-              <p className="text-[11px] text-gray-500">
-                Next Tier: <span className="font-bold text-black">{nextReqs.nextLevelTitle}</span> ({nextReqs.currentCapableCompetencies}/{nextReqs.requiredCapableCompetencies} Capable Competencies)
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* 2. Key Metrics Strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-            <p className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Demonstrated Strengths</p>
-            <p className="text-2xl font-extrabold text-black mt-1">{profile.demonstratedStrengths.length}</p>
-          </div>
-          <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-            <p className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Development Areas</p>
-            <p className="text-2xl font-extrabold text-amber-600 mt-1">{profile.developmentAreas.length}</p>
-          </div>
-          <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-            <p className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Total Review Observations</p>
-            <p className="text-2xl font-extrabold text-black mt-1">{profile.totalEvidenceCount}</p>
-          </div>
-          <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
-            <p className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Competencies Tracked</p>
-            <p className="text-2xl font-extrabold text-black mt-1">{profile.allCompetencies.length}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Navigation Tabs */}
-      <div className="flex border-b border-gray-200 space-x-6 overflow-x-auto text-xs font-bold uppercase tracking-wider">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`pb-3 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'overview' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-black'}`}
-        >
-          Overview Profile
-        </button>
-        <button
-          onClick={() => setActiveTab('strengths')}
-          className={`pb-3 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'strengths' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-black'}`}
-        >
-          Demonstrated Strengths ({profile.demonstratedStrengths.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('development')}
-          className={`pb-3 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'development' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-black'}`}
-        >
-          Development Areas ({profile.developmentAreas.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('matrix')}
-          className={`pb-3 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'matrix' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-black'}`}
-        >
-          Full Competency Matrix
-        </button>
-        <button
-          onClick={() => setActiveTab('recommendations')}
-          className={`pb-3 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'recommendations' ? 'border-black text-black' : 'border-transparent text-gray-400 hover:text-black'}`}
-        >
-          Work Recommendations ({recommendations?.recommendations.length || 0})
-        </button>
-      </div>
-
-      {/* 4. Tab Content Panels */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column: Strengths & Development Highlights */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* SVG Competency Radar Chart */}
-            <CompetencyRadarChart competencies={profile.allCompetencies} />
-
-            {/* Strengths Card */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
-              <div className="flex justify-between items-center">
-                <h3 className="font-extrabold text-base text-black tracking-tight uppercase">Demonstrated Strengths</h3>
-                <button
-                  onClick={() => setActiveTab('strengths')}
-                  className="text-xs font-bold text-gray-500 hover:text-black uppercase tracking-wider"
-                >
-                  View All ({profile.demonstratedStrengths.length}) →
-                </button>
+            <div className="flex flex-col gap-2.5 rounded-lg border bg-surface p-4 md:min-w-[300px]">
+              <div className="flex items-center justify-between">
+                <span className="type-label">Promotion progress</span>
+                <span className="type-label tabular-nums">{capablePercentage}%</span>
               </div>
-
-              {profile.demonstratedStrengths.length === 0 ? (
-                <p className="text-sm text-gray-500 italic">No competencies demonstrated at CAPABLE level yet. Complete work reviews to build evidence.</p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {profile.demonstratedStrengths.slice(0, 4).map((comp) => (
-                    <div key={comp.key} className="p-4 bg-gray-50 border border-gray-100 rounded-lg space-y-2">
-                      <div className="flex justify-between items-start">
-                        <h4 className="font-bold text-sm text-black">{comp.name}</h4>
-                        {getLevelBadge(comp.currentLevel)}
-                      </div>
-                      <p className="text-xs text-gray-500 line-clamp-2">{comp.description}</p>
-                      <div className="flex justify-between items-center text-[10px] font-mono text-gray-400 pt-2 border-t border-gray-200">
-                        <span>Category: {comp.category}</span>
-                        <span>{comp.evidenceCount} evidence items</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Development Areas Card */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
-              <div className="flex justify-between items-center">
-                <h3 className="font-extrabold text-base text-black tracking-tight uppercase">Active Development Areas</h3>
-                <button
-                  onClick={() => setActiveTab('development')}
-                  className="text-xs font-bold text-amber-600 hover:text-amber-800 uppercase tracking-wider"
-                >
-                  View Observations →
-                </button>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${capablePercentage}%` }} />
               </div>
-
-              {profile.developmentAreas.length === 0 ? (
-                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-sm">
-                  ✓ No active development concerns identified in recent engineering reviews.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {profile.developmentAreas.map((comp) => (
-                    <div key={comp.key} className="p-4 bg-amber-50/50 border border-amber-200/60 rounded-lg space-y-2">
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-sm text-black">{comp.name}</span>
-                        {getLevelBadge(comp.currentLevel)}
-                      </div>
-                      {comp.recentEvidence.length > 0 && (
-                        <p className="text-xs text-amber-900 bg-amber-100/70 p-2.5 rounded font-mono">
-                          "{comp.recentEvidence[0].observation}"
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Column: Next Tier Checklist & Focus Work */}
-          <div className="space-y-6">
-            {/* Progression Checklist */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
-              <h3 className="font-extrabold text-sm uppercase tracking-wider text-black">Progression Requirements</h3>
               {nextReqs ? (
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                    <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${nextReqs.currentCapableCompetencies >= nextReqs.requiredCapableCompetencies ? 'bg-emerald-500 text-white' : 'bg-gray-200 text-gray-600'}`}>
-                      {nextReqs.currentCapableCompetencies >= nextReqs.requiredCapableCompetencies ? '✓' : '1'}
-                    </span>
-                    <div>
-                      <p className="font-bold text-black">Demonstrate {nextReqs.requiredCapableCompetencies} Competencies at CAPABLE Level</p>
-                      <p className="text-gray-500 mt-0.5">Current: {nextReqs.currentCapableCompetencies} of {nextReqs.requiredCapableCompetencies}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
-                    <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${nextReqs.currentTotalEvidence >= nextReqs.requiredTotalEvidence ? 'bg-emerald-500 text-white' : 'bg-gray-200 text-gray-600'}`}>
-                      {nextReqs.currentTotalEvidence >= nextReqs.requiredTotalEvidence ? '✓' : '2'}
-                    </span>
-                    <div>
-                      <p className="font-bold text-black">Accumulate {nextReqs.requiredTotalEvidence} Total Review Evidence Items</p>
-                      <p className="text-gray-500 mt-0.5">Current: {nextReqs.currentTotalEvidence} of {nextReqs.requiredTotalEvidence}</p>
-                    </div>
-                  </div>
-                </div>
+                <p className="type-small text-muted-foreground">
+                  Next: <span className="font-medium text-foreground">{nextReqs.nextLevelTitle}</span> ({nextReqs.currentCapableCompetencies} of {nextReqs.requiredCapableCompetencies} competencies at Capable)
+                </p>
               ) : (
-                <p className="text-xs text-gray-500">You have achieved the highest engineering progression tier!</p>
+                <p className="type-small text-muted-foreground">You are at the highest level.</p>
               )}
             </div>
-
-            {/* Quick Recommended Work Card */}
-            {recommendations && recommendations.recommendations.length > 0 && (
-              <div className="bg-black text-white rounded-xl p-6 shadow-sm space-y-4">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">TARGETED ASSIGNMENT</span>
-                  <h4 className="font-bold text-base text-white">{recommendations.recommendations[0].title}</h4>
-                </div>
-                <p className="text-xs text-gray-300 line-clamp-2">
-                  {recommendations.recommendations[0].rationale}
-                </p>
-                <button
-                  onClick={() => router.push('/journey/simulation')}
-                  className="w-full py-2.5 bg-white text-black text-xs font-bold uppercase tracking-wider rounded hover:bg-gray-100 transition-colors"
-                >
-                  Start Work Assignment →
-                </button>
-              </div>
-            )}
           </div>
-        </div>
-      )}
 
-      {/* Tab: Strengths */}
-      {activeTab === 'strengths' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {profile.demonstratedStrengths.length === 0 ? (
-            <div className="col-span-2 p-8 bg-white border border-gray-200 rounded-xl text-center">
-              <p className="text-gray-500 text-sm">No competencies marked at CAPABLE or STRONG level yet.</p>
-            </div>
-          ) : (
-            profile.demonstratedStrengths.map((comp) => (
-              <div key={comp.key} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-bold text-base text-black">{comp.name}</h3>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">{comp.category}</span>
-                  </div>
-                  {getLevelBadge(comp.currentLevel)}
-                </div>
-                <p className="text-xs text-gray-600">{comp.description}</p>
-                
-                {comp.recentEvidence.length > 0 && (
-                  <div className="space-y-2 pt-3 border-t border-gray-100">
-                    <h5 className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Review Observations ({comp.recentEvidence.length})</h5>
-                    {comp.recentEvidence.map((ev) => (
-                      <div key={ev.id} className="p-3 bg-gray-50 rounded border border-gray-100 text-xs text-gray-700 space-y-1">
-                        <p className="font-mono">"{ev.observation}"</p>
-                        <span className="text-[10px] text-gray-400 block">{new Date(ev.createdAt).toLocaleDateString()} • Source: {ev.source}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {metrics.map((m) => (
+              <div key={m.label} className="flex flex-col gap-1 rounded-lg border p-4">
+                <span className="type-small text-muted-foreground">{m.label}</span>
+                <span className="type-h2 tabular-nums">{m.value}</span>
               </div>
-            ))
-          )}
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as Tab)}>
+        <div className="overflow-x-auto">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="strengths">Strengths ({profile.demonstratedStrengths.length})</TabsTrigger>
+            <TabsTrigger value="development">Development ({profile.developmentAreas.length})</TabsTrigger>
+            <TabsTrigger value="matrix">All competencies</TabsTrigger>
+            <TabsTrigger value="recommendations">Recommended work ({recommendationCount})</TabsTrigger>
+          </TabsList>
         </div>
-      )}
 
-      {/* Tab: Development Areas */}
-      {activeTab === 'development' && (
-        <div className="space-y-6">
-          {devAreas && devAreas.developmentAreas.length > 0 ? (
-            devAreas.developmentAreas.map((item) => (
-              <div key={item.competencyKey} className="bg-white border border-amber-200 rounded-xl p-6 shadow-sm space-y-4">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-base text-black">{item.competencyName}</h3>
-                  {getLevelBadge(item.currentLevel)}
-                </div>
-                <p className="text-xs text-gray-700 font-medium">{item.reason}</p>
+        {/* Overview */}
+        <TabsContent value="overview" className="pt-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="flex flex-col gap-6 lg:col-span-2">
+              <CompetencyRadarChart competencies={profile.allCompetencies} />
 
-                {item.recentObservations.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <h5 className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Specific Observations:</h5>
-                    <div className="space-y-2">
-                      {item.recentObservations.map((obs, idx) => (
-                        <div key={idx} className="p-3 bg-amber-50 text-amber-900 text-xs rounded border border-amber-200/50 font-mono">
-                          "{obs}"
+              <Card>
+                <CardHeader>
+                  <CardTitle>Demonstrated strengths</CardTitle>
+                  <CardDescription>Competencies shown at Capable or above in reviews.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {profile.demonstratedStrengths.length === 0 ? (
+                    <p className="type-body text-muted-foreground">
+                      Nothing at Capable yet. Complete reviewed work to build evidence.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {profile.demonstratedStrengths.slice(0, 4).map((comp) => (
+                        <div key={comp.key} className="flex flex-col gap-2 rounded-lg border p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="type-label text-foreground">{comp.name}</span>
+                            <LevelBadge level={comp.currentLevel} />
+                          </div>
+                          <p className="type-small line-clamp-2 text-muted-foreground">{comp.description}</p>
+                          <span className="type-small text-muted-foreground">
+                            {humanize(comp.category)} · {comp.evidenceCount} evidence
+                          </span>
                         </div>
                       ))}
                     </div>
-                  </div>
+                  )}
+                </CardContent>
+                {profile.demonstratedStrengths.length > 4 && (
+                  <CardFooter>
+                    <Button variant="link" className="px-0" onClick={() => setActiveTab("strengths")}>
+                      View all {profile.demonstratedStrengths.length}
+                    </Button>
+                  </CardFooter>
                 )}
-              </div>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Development areas</CardTitle>
+                  <CardDescription>Where recent reviews say you have room to grow.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {profile.developmentAreas.length === 0 ? (
+                    <p className="type-body text-muted-foreground">No development concerns in your recent reviews.</p>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {profile.developmentAreas.map((comp) => (
+                        <div key={comp.key} className="flex flex-col gap-2 rounded-lg border p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="type-label text-foreground">{comp.name}</span>
+                            <LevelBadge level={comp.currentLevel} />
+                          </div>
+                          {comp.recentEvidence.length > 0 && (
+                            <p className="type-small rounded-md bg-alert-soft p-2.5 text-alert-foreground">
+                              &ldquo;{comp.recentEvidence[0].observation}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+                {profile.developmentAreas.length > 0 && (
+                  <CardFooter>
+                    <Button variant="link" className="px-0" onClick={() => setActiveTab("development")}>
+                      View observations
+                    </Button>
+                  </CardFooter>
+                )}
+              </Card>
+            </div>
+
+            <div className="flex flex-col gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>To reach the next level</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-2">
+                  {nextReqs ? (
+                    <>
+                      <Requirement
+                        done={nextReqs.currentCapableCompetencies >= nextReqs.requiredCapableCompetencies}
+                        title={`Show ${nextReqs.requiredCapableCompetencies} competencies at Capable`}
+                        detail={`${nextReqs.currentCapableCompetencies} of ${nextReqs.requiredCapableCompetencies} so far`}
+                      />
+                      <Requirement
+                        done={nextReqs.currentTotalEvidence >= nextReqs.requiredTotalEvidence}
+                        title={`Collect ${nextReqs.requiredTotalEvidence} review evidence items`}
+                        detail={`${nextReqs.currentTotalEvidence} of ${nextReqs.requiredTotalEvidence} so far`}
+                      />
+                    </>
+                  ) : (
+                    <p className="type-body text-muted-foreground">You have reached the highest level.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {recommendations && recommendations.recommendations.length > 0 && (
+                <Card className="border-primary/30">
+                  <CardHeader>
+                    <CardDescription>Recommended next</CardDescription>
+                    <CardTitle>{recommendations.recommendations[0].title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="type-small line-clamp-3 text-muted-foreground">{recommendations.recommendations[0].rationale}</p>
+                  </CardContent>
+                  <CardFooter>
+                    <Button className="w-full" onClick={() => router.push("/journey/simulation")}>
+                      Start this work
+                      <ArrowRight data-icon="inline-end" />
+                    </Button>
+                  </CardFooter>
+                </Card>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* Strengths */}
+        <TabsContent value="strengths" className="pt-4">
+          {profile.demonstratedStrengths.length === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyTitle>No strengths yet</EmptyTitle>
+                <EmptyDescription>Competencies reach this list once reviews mark them Capable or Strong.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {profile.demonstratedStrengths.map((comp) => (
+                <Card key={comp.key}>
+                  <CardHeader>
+                    <CardTitle>{comp.name}</CardTitle>
+                    <CardDescription>{humanize(comp.category)}</CardDescription>
+                    <CardAction>
+                      <LevelBadge level={comp.currentLevel} />
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3">
+                    <p className="type-small text-muted-foreground">{comp.description}</p>
+                    {comp.recentEvidence.length > 0 && (
+                      <div className="flex flex-col gap-2 border-t pt-3">
+                        <span className="type-label">Review observations ({comp.recentEvidence.length})</span>
+                        {comp.recentEvidence.map((ev) => (
+                          <div key={ev.id} className="flex flex-col gap-1 rounded-md bg-muted p-3">
+                            <p className="type-small text-foreground">&ldquo;{ev.observation}&rdquo;</p>
+                            <span className="text-[12px] text-muted-foreground">
+                              {new Date(ev.createdAt).toLocaleDateString()} · {humanize(ev.source)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Development */}
+        <TabsContent value="development" className="flex flex-col gap-4 pt-4">
+          {devAreas && devAreas.developmentAreas.length > 0 ? (
+            devAreas.developmentAreas.map((item) => (
+              <Card key={item.competencyKey}>
+                <CardHeader>
+                  <CardTitle>{item.competencyName}</CardTitle>
+                  <CardDescription className="type-body">{item.reason}</CardDescription>
+                  <CardAction>
+                    <LevelBadge level={item.currentLevel} />
+                  </CardAction>
+                </CardHeader>
+                {item.recentObservations.length > 0 && (
+                  <CardContent className="flex flex-col gap-2">
+                    <span className="type-label">Specific observations</span>
+                    {item.recentObservations.map((obs, idx) => (
+                      <p key={idx} className="type-small rounded-md bg-alert-soft p-3 text-alert-foreground">
+                        &ldquo;{obs}&rdquo;
+                      </p>
+                    ))}
+                  </CardContent>
+                )}
+              </Card>
             ))
           ) : (
-            <div className="p-8 bg-white border border-gray-200 rounded-xl text-center">
-              <p className="text-gray-500 text-sm">No active development concerns identified.</p>
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyTitle>No development areas</EmptyTitle>
+                <EmptyDescription>Recent reviews have not flagged anything to work on.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
-        </div>
-      )}
+        </TabsContent>
 
-      {/* Tab: Full Competency Matrix */}
-      {activeTab === 'matrix' && (
-        <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="font-extrabold text-base uppercase tracking-wider text-black">12 Engineering Competencies</h3>
-            <span className="text-xs text-gray-400 font-mono">Filterable by demonstrated evidence</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* All competencies */}
+        <TabsContent value="matrix" className="flex flex-col gap-4 pt-4">
+          <p className="type-body text-muted-foreground">
+            {profile.allCompetencies.length} engineering competencies. Select one to see its evidence.
+          </p>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {profile.allCompetencies.map((comp) => (
-              <div
+              <button
                 key={comp.key}
+                type="button"
                 onClick={() => setSelectedCompetency(comp)}
-                className={`p-4 border rounded-xl cursor-pointer transition-all hover:border-black hover:shadow-md ${selectedCompetency?.key === comp.key ? 'border-black bg-gray-50' : 'border-gray-200 bg-white'}`}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h4 className="font-bold text-sm text-black">{comp.name}</h4>
-                  {getLevelBadge(comp.currentLevel)}
-                </div>
-                <p className="text-xs text-gray-500 line-clamp-2 mb-3">{comp.description}</p>
-                <div className="flex justify-between items-center text-[10px] font-mono text-gray-400 pt-2 border-t border-gray-100">
-                  <span>Category: {comp.category}</span>
-                  <span>{comp.evidenceCount} observations</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Selected Competency Detail Modal / Drawer */}
-          {selectedCompetency && (
-            <div className="p-6 bg-gray-50 border border-gray-300 rounded-xl space-y-4 mt-6">
-              <div className="flex justify-between items-center border-b border-gray-200 pb-3">
-                <div>
-                  <h4 className="font-extrabold text-lg text-black">{selectedCompetency.name}</h4>
-                  <p className="text-xs text-gray-500">{selectedCompetency.description}</p>
-                </div>
-                <button
-                  onClick={() => setSelectedCompetency(null)}
-                  className="text-xs font-bold text-gray-400 hover:text-black uppercase"
-                >
-                  Close [×]
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                <h5 className="text-xs font-bold uppercase tracking-wider text-black">Evidence & Evaluation History ({selectedCompetency.recentEvidence.length})</h5>
-                {selectedCompetency.recentEvidence.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic">No explicit review evidence recorded for this competency yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {selectedCompetency.recentEvidence.map((ev) => (
-                      <div key={ev.id} className="p-3 bg-white border border-gray-200 rounded text-xs text-gray-700 space-y-1">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-black">{ev.assessmentLevel}</span>
-                          <span className="text-[10px] text-gray-400">{new Date(ev.createdAt).toLocaleDateString()}</span>
-                        </div>
-                        <p className="font-mono text-gray-800">"{ev.observation}"</p>
-                      </div>
-                    ))}
-                  </div>
+                aria-pressed={selectedCompetency?.key === comp.key}
+                className={cn(
+                  "flex flex-col gap-2 rounded-xl border bg-card p-4 text-left transition-[border-color,box-shadow] duration-150 ease-snappy hover:border-primary/40 hover:shadow-sm",
+                  selectedCompetency?.key === comp.key && "border-primary ring-2 ring-ring/20"
                 )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tab: Recommendations */}
-      {activeTab === 'recommendations' && (
-        <div className="space-y-6">
-          {recommendations && (
-            <div className="bg-gray-900 text-white p-6 rounded-xl space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">RECOMMENDATION RATIONALE</span>
-              <p className="text-sm font-medium">{recommendations.rationaleSummary}</p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {recommendations?.recommendations.map((item) => (
-              <div key={item.assignmentId} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm space-y-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-gray-400">{item.difficulty} • {item.estimatedMinutes} mins</span>
-                    <h3 className="font-bold text-base text-black mt-0.5">{item.title}</h3>
-                  </div>
-                  <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-full bg-gray-100 text-black border border-gray-200">
-                    TARGET: {item.targetCompetencyName}
-                  </span>
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="type-label text-foreground">{comp.name}</span>
+                  <LevelBadge level={comp.currentLevel} />
                 </div>
-
-                <p className="text-xs text-gray-600 line-clamp-3">{item.description}</p>
-
-                <div className="p-3 bg-gray-50 border border-gray-100 rounded text-xs text-gray-700 space-y-1">
-                  <span className="font-bold text-[10px] uppercase text-gray-400 tracking-wider">Why this work assignment:</span>
-                  <p className="font-medium text-black">{item.rationale}</p>
-                </div>
-
-                <button
-                  onClick={() => router.push('/journey/simulation')}
-                  className="w-full py-2.5 bg-black text-white text-xs font-bold uppercase tracking-wider rounded hover:bg-gray-800 transition-colors"
-                >
-                  Start Assignment →
-                </button>
-              </div>
+                <p className="type-small line-clamp-2 text-muted-foreground">{comp.description}</p>
+                <span className="type-small text-muted-foreground">
+                  {humanize(comp.category)} · {comp.evidenceCount} observations
+                </span>
+              </button>
             ))}
           </div>
-        </div>
-      )}
-    </div>
+
+          {selectedCompetency && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="type-h3">{selectedCompetency.name}</CardTitle>
+                <CardDescription>{selectedCompetency.description}</CardDescription>
+                <CardAction>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setSelectedCompetency(null)} aria-label="Close details">
+                    <X />
+                  </Button>
+                </CardAction>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-2">
+                <span className="type-label">Evidence ({selectedCompetency.recentEvidence.length})</span>
+                {selectedCompetency.recentEvidence.length === 0 ? (
+                  <p className="type-small text-muted-foreground">No review evidence for this competency yet.</p>
+                ) : (
+                  selectedCompetency.recentEvidence.map((ev) => (
+                    <div key={ev.id} className="flex flex-col gap-1 rounded-md bg-muted p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <LevelBadge level={ev.assessmentLevel} />
+                        <span className="text-[12px] text-muted-foreground">{new Date(ev.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      <p className="type-small text-foreground">&ldquo;{ev.observation}&rdquo;</p>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* Recommended work */}
+        <TabsContent value="recommendations" className="flex flex-col gap-4 pt-4">
+          {recommendations && (
+            <Alert>
+              <Sparkles />
+              <AlertTitle>Why this work</AlertTitle>
+              <AlertDescription>{recommendations.rationaleSummary}</AlertDescription>
+            </Alert>
+          )}
+          {recommendationCount === 0 ? (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyTitle>No recommended work yet</EmptyTitle>
+                <EmptyDescription>Recommendations appear once you have review evidence.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {recommendations?.recommendations.map((item) => (
+                <Card key={item.assignmentId}>
+                  <CardHeader>
+                    <CardDescription>
+                      {humanize(item.difficulty)} · {item.estimatedMinutes} min
+                    </CardDescription>
+                    <CardTitle>{item.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3">
+                    <Badge variant="outline" className="w-fit">
+                      Builds {item.targetCompetencyName}
+                    </Badge>
+                    <p className="type-small line-clamp-3 text-muted-foreground">{item.description}</p>
+                    <div className="flex flex-col gap-1 rounded-md bg-muted p-3">
+                      <span className="type-small font-medium text-foreground">Why this assignment</span>
+                      <p className="type-small text-muted-foreground">{item.rationale}</p>
+                    </div>
+                  </CardContent>
+                  <CardFooter>
+                    <Button className="w-full" onClick={() => router.push("/journey/simulation")}>
+                      Start assignment
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }

@@ -3,6 +3,17 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft, ArrowUpRight, CalendarX } from "lucide-react";
+import { PageBody } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   fetchBookingContext,
   bookSession,
@@ -62,193 +73,159 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       });
       router.push("/sessions?confirmed=true");
-    } catch (err: any) {
-      setError(err.message || "Failed to confirm session booking.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to confirm session booking.");
       setSubmitting(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center text-xs font-mono uppercase tracking-widest text-gray-400 animate-pulse">
-        Loading session booking details...
-      </div>
+      <PageBody className="max-w-3xl">
+        <Skeleton className="h-8 w-72" />
+        <Skeleton className="h-80 w-full rounded-xl" />
+      </PageBody>
     );
   }
 
-  if (error || !bookingCtx) {
+  if (!bookingCtx) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="p-6 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm">
-          {error || "Booking unavailable."}
-        </div>
-        <Link href="/mentors" className="inline-block text-xs font-semibold text-indigo-600 hover:underline">
-          Back to Mentors
-        </Link>
-      </div>
+      <PageBody className="max-w-3xl">
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CalendarX />
+            </EmptyMedia>
+            <EmptyTitle>Booking unavailable</EmptyTitle>
+            <EmptyDescription>{error || "This mentor can't take bookings right now."}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/mentors" className={cn(buttonVariants({ variant: "outline" }))}>
+              Back to mentors
+            </Link>
+          </EmptyContent>
+        </Empty>
+      </PageBody>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
-      {/* Breadcrumb */}
-      <Link href={`/mentors/${mentorId}`} className="text-xs font-semibold text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors">
-        ← Back to {bookingCtx.mentorName}&apos;s Profile
+    <PageBody className="max-w-3xl">
+      <Link href={`/mentors/${mentorId}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "self-start")}>
+        <ArrowLeft data-icon="inline-start" />
+        {bookingCtx.mentorName}&apos;s profile
       </Link>
 
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800 p-8 space-y-8 shadow-sm">
-        {/* Header */}
-        <div className="border-b border-gray-100 dark:border-gray-800 pb-6">
-          <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
-            Step {step} of 2 — Mentorship Session Setup
-          </span>
-          <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">
-            Book a 30-Min Session with {bookingCtx.mentorName}
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            Your mentor will have access only to the information you choose to share.
-          </p>
-        </div>
+      <div className="flex flex-col gap-1.5 border-b pb-6">
+        <span className="type-small text-muted-foreground">Step {step} of 2</span>
+        <h1 className="type-h2 text-foreground">Book a session with {bookingCtx.mentorName}</h1>
+        <p className="type-body text-muted-foreground">Your mentor only sees the information you choose to share.</p>
+      </div>
 
-        {step === 1 ? (
-          <form onSubmit={handleContinue} className="space-y-6">
-            {/* Topic Selection */}
-            <div className="space-y-2">
-              <label className="block text-xs font-mono font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                What would you like help with? *
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Something went wrong</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {step === 1 ? (
+        <form onSubmit={handleContinue}>
+          <FieldGroup>
+            <FieldSet>
+              <FieldLegend>What would you like help with?</FieldLegend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Topic">
                 {Object.entries(TOPIC_LABELS).map(([key, label]) => (
-                  <button
+                  <Button
                     key={key}
                     type="button"
+                    variant={topic === key ? "default" : "outline"}
+                    aria-pressed={topic === key}
                     onClick={() => setTopic(key)}
-                    className={`p-3 rounded-xl text-left border text-xs font-semibold transition-all ${
-                      topic === key
-                        ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/20"
-                        : "border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 hover:border-gray-300"
-                    }`}
+                    className="h-auto justify-start whitespace-normal py-2.5 text-left"
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
-            </div>
+            </FieldSet>
 
-            {/* Engineering Context (if active experience exists) */}
             {bookingCtx.activeExperience && (
-              <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                    You&apos;re currently working on:
-                  </span>
-                  <input
-                    type="checkbox"
-                    id="linkExp"
-                    checked={linkExperience}
-                    onChange={(e) => setLinkExperience(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                  />
+              <Field orientation="horizontal" className="rounded-xl border bg-surface p-4">
+                <input
+                  type="checkbox"
+                  id="linkExp"
+                  checked={linkExperience}
+                  onChange={(e) => setLinkExperience(e.target.checked)}
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
+                />
+                <div className="flex flex-col gap-1">
+                  <FieldLabel htmlFor="linkExp">Share what you&apos;re working on: {bookingCtx.activeExperience.title}</FieldLabel>
+                  <FieldDescription>Attaches the title of your current experience to the session notes.</FieldDescription>
                 </div>
-                <label htmlFor="linkExp" className="block text-xs font-mono text-indigo-600 dark:text-indigo-400 cursor-pointer">
-                  {bookingCtx.activeExperience.title}
-                </label>
-                <p className="text-[11px] text-gray-500">
-                  Checking this attaches the title of your current Orvix experience to session notes for context.
-                </p>
-              </div>
+              </Field>
             )}
 
-            {/* Context Entry */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-xs font-mono font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                  Tell your mentor what you&apos;re working on (Optional)
-                </label>
-                <span className="text-[11px] font-mono text-gray-400">
-                  {context.length}/500
-                </span>
+            <Field>
+              <div className="flex items-center justify-between gap-3">
+                <FieldLabel htmlFor="context">Tell your mentor what you&apos;re working on (optional)</FieldLabel>
+                <span className="type-small text-muted-foreground">{context.length}/500</span>
               </div>
-              <textarea
+              <Textarea
+                id="context"
                 rows={4}
                 maxLength={500}
-                placeholder="Share relevant architecture details, trade-off questions, or code review links..."
+                placeholder="Architecture details, trade-off questions or links to the code you want to discuss"
                 value={context}
                 onChange={(e) => setContext(e.target.value)}
-                className="w-full p-3 text-xs bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
-            </div>
+            </Field>
 
-            <button
-              type="submit"
-              className="w-full py-3.5 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md"
-            >
-              Continue to Scheduling Availability →
-            </button>
-          </form>
-        ) : (
-          <div className="space-y-6">
-            <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40 space-y-2">
-              <h3 className="text-xs font-mono font-bold text-indigo-900 dark:text-indigo-200 uppercase tracking-wider">
-                Session Summary
-              </h3>
-              <div className="grid grid-cols-2 gap-4 text-xs">
-                <div>
-                  <span className="text-gray-500 dark:text-gray-400">Mentor:</span>{" "}
-                  <span className="font-semibold text-gray-900 dark:text-white">{bookingCtx.mentorName}</span>
-                </div>
-                <div>
-                  <span className="text-gray-500 dark:text-gray-400">Topic:</span>{" "}
-                  <span className="font-semibold text-gray-900 dark:text-white">{TOPIC_LABELS[topic] || topic}</span>
-                </div>
-              </div>
-              {context && (
-                <p className="text-xs text-gray-600 dark:text-gray-300 pt-2 border-t border-indigo-100 dark:border-indigo-900/40">
-                  &ldquo;{context}&rdquo;
-                </p>
-              )}
-            </div>
+            <Button type="submit" size="lg" className="w-full sm:w-auto sm:self-end">
+              Continue to scheduling
+            </Button>
+          </FieldGroup>
+        </form>
+      ) : (
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Session summary</CardTitle>
+              <CardDescription>
+                {bookingCtx.mentorName} · {TOPIC_LABELS[topic] || topic}
+              </CardDescription>
+            </CardHeader>
+            {context && (
+              <CardContent>
+                <p className="type-small text-muted-foreground">&ldquo;{context}&rdquo;</p>
+              </CardContent>
+            )}
+          </Card>
 
-            {/* External Scheduling Provider Widget / Launcher */}
-            <div className="p-6 rounded-2xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800 text-center space-y-4">
-              <div className="text-sm font-bold text-gray-900 dark:text-white">
-                Select Session Time via Calendly Integration
-              </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                Click below to select an available time on {bookingCtx.mentorName}&apos;s schedule.
-              </p>
-              {bookingCtx.calendlyUrl && (
-                <a
-                  href={bookingCtx.calendlyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block px-5 py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold text-xs transition-colors"
-                >
-                  Open {bookingCtx.mentorName}&apos;s Calendly Calendar ↗
-                </a>
-              )}
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="w-1/3 py-3 px-4 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-              >
-                ← Back
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmBooking}
-                disabled={submitting}
-                className="w-2/3 py-3 px-6 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 shadow-md"
-              >
-                {submitting ? "Confirming Session..." : "Confirm & Save MentorSession"}
-              </button>
-            </div>
+          <div className="flex flex-col items-center gap-3 rounded-xl border bg-surface p-6 text-center">
+            <span className="type-h3">Pick a time</span>
+            <p className="type-small max-w-md text-muted-foreground">
+              Choose an available time on {bookingCtx.mentorName}&apos;s calendar, then confirm the session here.
+            </p>
+            {bookingCtx.calendlyUrl && (
+              <a href={bookingCtx.calendlyUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline" }))}>
+                Open {bookingCtx.mentorName}&apos;s calendar
+                <ArrowUpRight data-icon="inline-end" />
+              </a>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <Button type="button" variant="outline" onClick={() => setStep(1)}>
+              Back
+            </Button>
+            <Button type="button" onClick={handleConfirmBooking} disabled={submitting}>
+              {submitting && <Spinner data-icon="inline-start" />}
+              {submitting ? "Confirming" : "Confirm session"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </PageBody>
   );
 }

@@ -2,7 +2,28 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { GitBranch, GitCommitHorizontal } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const PR_STATUS: Record<string, { label: string; variant: "success" | "alert" | "secondary" }> = {
+  APPROVED: { label: "Approved", variant: "success" },
+  CHANGES_REQUESTED: { label: "Changes requested", variant: "alert" },
+  IN_REVIEW: { label: "In review", variant: "secondary" },
+  OPEN: { label: "Open", variant: "secondary" },
+};
+
+const humanise = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
 export default function PullRequestPage() {
   const router = useRouter();
@@ -13,16 +34,26 @@ export default function PullRequestPage() {
   const [loading, setLoading] = useState(true);
 
   const [formData, setFormData] = useState({
-    branch: "feature/idempotency-fix",
-    commitReference: "7f8a9b2",
-    pullRequestTitle: "Fix: Add distributed lock for charge idempotency",
-    pullRequestDescription: "This PR introduces a Redis-based distributed lock to ensure that requests with the same Idempotency-Key within a 24-hour window are safely rejected or returned the cached response."
+    branch: "",
+    commitReference: "",
+    pullRequestTitle: "",
+    pullRequestDescription: ""
   });
 
   const [revisionData, setRevisionData] = useState({
-    commitReference: "8a9b2c3",
-    notes: "Implemented feedback. Extracted TTL to config and added fallback for Redis outage."
+    commitReference: "",
+    notes: ""
   });
+
+
+  const loadReviews = async (prId: string) => {
+    try {
+      const revs = await fetchWithAuth(`/journey/pull-requests/${prId}/reviews`);
+      setReviews(revs || []);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   useEffect(() => {
     // Check if PR exists
@@ -34,19 +65,10 @@ export default function PullRequestPage() {
         }
         setLoading(false);
       })
-      .catch((err) => {
+      .catch(() => {
         setLoading(false);
       });
   }, []);
-
-  const loadReviews = async (prId: string) => {
-    try {
-      const revs = await fetchWithAuth(`/journey/pull-requests/${prId}/reviews`);
-      setReviews(revs || []);
-    } catch (e) {
-      console.error(e);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,8 +81,8 @@ export default function PullRequestPage() {
         body: JSON.stringify(formData)
       });
       setPrData(result);
-    } catch (err: any) {
-      setError(err.message || "Failed to submit PR");
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || "Failed to submit PR");
     } finally {
       setSubmitting(false);
     }
@@ -78,8 +100,8 @@ export default function PullRequestPage() {
       // Reload PR to get updated status
       const updatedPr = await fetchWithAuth("/journey/contributions");
       setPrData(updatedPr);
-    } catch (err: any) {
-      setError(err.message || "Failed to simulate review");
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || "Failed to simulate review");
     } finally {
       setSubmitting(false);
     }
@@ -96,8 +118,8 @@ export default function PullRequestPage() {
       // Reload PR to get updated status
       const updatedPr = await fetchWithAuth("/journey/contributions");
       setPrData(updatedPr);
-    } catch (err: any) {
-      setError(err.message || "Failed to submit revision");
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || "Failed to submit revision");
     } finally {
       setSubmitting(false);
     }
@@ -105,226 +127,207 @@ export default function PullRequestPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Preparing your workspace...</div>
-      </div>
+      <PageBody className="max-w-4xl">
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-48 w-full rounded-xl" />
+      </PageBody>
     );
   }
 
   if (prData) {
     const latestReview = reviews.length > 0 ? reviews[0] : null;
+    const status = PR_STATUS[prData.status] ?? { label: humanise(String(prData.status)), variant: "secondary" as const };
 
     return (
-      <div className="flex-1 w-full max-w-4xl mx-auto px-8 pt-10 pb-24 flex flex-col md:flex-row gap-12">
-        
-        {/* Main PR Body */}
-        <div className="w-full md:w-2/3 space-y-8">
-          <div className="border-b border-gray-200 dark:border-gray-800 pb-6">
-            <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-              Pull Request & Code Review
-            </p>
-            <div className="flex items-center space-x-3 mb-2">
-              <span className={`px-2 py-0.5 text-[10px] font-mono font-extrabold uppercase tracking-widest rounded ${
-                prData.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' :
-                prData.status === 'CHANGES_REQUESTED' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' :
-                'bg-blue-100 text-[#266DF0] dark:bg-blue-950 dark:text-blue-300'
-              }`}>
-                {prData.status}
-              </span>
-              <span className="font-mono text-xs font-semibold text-gray-500">{prData.branch}</span>
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-2">{prData.title}</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-wrap">{prData.description}</p>
+      <PageBody className="max-w-5xl">
+        <div className="flex flex-col gap-3 border-b pb-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={status.variant}>{status.label}</Badge>
+            <span className="type-code flex items-center gap-1 text-muted-foreground">
+              <GitBranch className="size-3.5" />
+              {prData.branch}
+            </span>
           </div>
-
-          {/* Review Section */}
-          {reviews.length > 0 ? (
-            <div className="space-y-6">
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Review History</h2>
-              {reviews.map((review, idx) => (
-                <div key={review.id} className={`border rounded-xl p-6 ${idx === 0 ? 'bg-white shadow-sm border-gray-200' : 'bg-gray-50 border-gray-100 opacity-70'}`}>
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="font-medium">{review.reviewer}</span>
-                    <span className={`px-2 py-1 text-[10px] font-bold uppercase tracking-widest rounded-md ${
-                      review.decision === 'APPROVED' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}>
-                      {review.decision.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-800 mb-4">{review.summary}</p>
-                  
-                  {review.comments && review.comments.length > 0 && (
-                    <div className="space-y-3 mt-4 border-t border-gray-100 pt-4">
-                      {review.comments.map((c: any) => (
-                        <div key={c.id} className="bg-gray-50 p-4 rounded-md border border-gray-100 text-sm text-gray-700">
-                          {c.content}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="bg-gray-50 border border-gray-200 border-dashed rounded-xl p-12 text-center">
-              <p className="text-gray-500 mb-6">No reviews yet. A senior engineer will review your code shortly.</p>
-              <button 
-                onClick={handleSimulateReview}
-                disabled={submitting}
-                className="bg-black text-white px-6 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors"
-              >
-                {submitting ? 'Requesting...' : 'Request Review (Simulate)'}
-              </button>
-            </div>
-          )}
-
-          {/* Revision Form */}
-          {prData.status === 'CHANGES_REQUESTED' && (
-            <div className="mt-12 bg-white border border-[#266DF0] rounded-xl p-6 shadow-sm relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-1 h-full bg-[#266DF0]"></div>
-              <h2 className="text-sm font-medium mb-4 text-[#266DF0]">Submit Revision</h2>
-              <form onSubmit={handleRevision} className="space-y-4">
-                <input 
-                  type="text"
-                  required
-                  value={revisionData.commitReference}
-                  onChange={e => setRevisionData({...revisionData, commitReference: e.target.value})}
-                  placeholder="New Commit Hash"
-                  className="w-full border border-gray-200 p-3 rounded-md text-sm font-mono focus:outline-none focus:border-[#266DF0]"
-                />
-                <textarea 
-                  required
-                  rows={3}
-                  value={revisionData.notes}
-                  onChange={e => setRevisionData({...revisionData, notes: e.target.value})}
-                  className="w-full border border-gray-200 p-3 rounded-md text-sm focus:outline-none focus:border-[#266DF0]"
-                ></textarea>
-                <div className="flex justify-end">
-                  <button 
-                    type="submit" 
-                    disabled={submitting}
-                    className="bg-[#266DF0] text-white px-6 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-blue-600 transition-colors"
-                  >
-                    {submitting ? 'Pushing...' : 'Push Revision'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
+          <h1 className="type-h2">{prData.title}</h1>
+          <p className="type-body max-w-3xl whitespace-pre-wrap text-muted-foreground">{prData.description}</p>
         </div>
 
-        {/* Sidebar Info */}
-        <div className="w-full md:w-1/3 shrink-0">
-          <div className="bg-gray-50 border border-gray-100 rounded-xl p-5 space-y-4">
-            <div>
-              <span className="block text-[9px] font-bold uppercase tracking-widest text-gray-400">Current Commit</span>
-              <span className="font-mono text-sm">{prData.commitReference}</span>
-            </div>
-            
-            {prData.status === 'APPROVED' ? (
-              <div className="pt-6 border-t border-gray-200">
-                <button 
-                  onClick={() => router.push('/timeline')}
-                  className="w-full bg-green-500 text-white px-4 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-green-600 transition-colors"
-                >
-                  Merge PR & Complete
-                </button>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex flex-col gap-8 md:flex-row">
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
+            {reviews.length > 0 ? (
+              <section className="flex flex-col gap-4">
+                <h2 className="type-h3">Review history</h2>
+                {reviews.map((review, idx) => (
+                  <Card key={review.id} className={cn(idx > 0 && "opacity-75")}>
+                    <CardHeader>
+                      <div className="flex items-center justify-between gap-3">
+                        <CardTitle>{review.reviewer}</CardTitle>
+                        <Badge variant={review.decision === "APPROVED" ? "success" : "alert"}>{humanise(review.decision)}</Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3">
+                      <p className="type-body">{review.summary}</p>
+                      {review.comments && review.comments.length > 0 && (
+                        <ul className="flex flex-col gap-2 border-t pt-3">
+                          {review.comments.map((c: any) => (
+                            <li key={c.id} className="type-small rounded-lg bg-surface p-3">
+                              {c.content}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </section>
+            ) : (
+              <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed p-10 text-center">
+                <p className="type-body text-muted-foreground">No reviews yet. Request a simulated review to get feedback on this pull request.</p>
+                <Button onClick={handleSimulateReview} disabled={submitting}>
+                  {submitting && <Spinner data-icon="inline-start" />}
+                  {submitting ? "Requesting" : "Request simulated review"}
+                </Button>
               </div>
-            ) : prData.status === 'IN_REVIEW' && latestReview ? (
-               <div className="pt-6 border-t border-gray-200">
-                 <button 
-                   onClick={handleSimulateReview}
-                   disabled={submitting}
-                   className="w-full bg-black text-white px-4 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors"
-                 >
-                   Request Review Again
-                 </button>
-               </div>
-            ) : null}
-          </div>
-        </div>
+            )}
 
-      </div>
+            {prData.status === "CHANGES_REQUESTED" && (
+              <Card className="border-l-2 border-l-primary">
+                <CardHeader>
+                  <CardTitle>Push a revision</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleRevision}>
+                    <FieldGroup>
+                      <Field>
+                        <FieldLabel htmlFor="revision-commit">New commit</FieldLabel>
+                        <Input
+                          id="revision-commit"
+                          required
+                          value={revisionData.commitReference}
+                          onChange={(e) => setRevisionData({ ...revisionData, commitReference: e.target.value })}
+                          placeholder="8a9b2c3"
+                          className="font-mono"
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="revision-notes">What changed</FieldLabel>
+                        <Textarea
+                          id="revision-notes"
+                          required
+                          rows={3}
+                          value={revisionData.notes}
+                          onChange={(e) => setRevisionData({ ...revisionData, notes: e.target.value })}
+                          placeholder="Addressed the feedback: moved the TTL to config and added a fallback for a Redis outage."
+                        />
+                      </Field>
+                      <Button type="submit" disabled={submitting} className="self-end">
+                        {submitting && <Spinner data-icon="inline-start" />}
+                        {submitting ? "Pushing" : "Push revision"}
+                      </Button>
+                    </FieldGroup>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          <aside className="flex w-full shrink-0 flex-col gap-4 md:w-64">
+            <Card size="sm">
+              <CardContent className="flex flex-col gap-1">
+                <span className="type-small text-muted-foreground">Current commit</span>
+                <span className="type-code flex items-center gap-1">
+                  <GitCommitHorizontal className="size-3.5" />
+                  {prData.commitReference}
+                </span>
+              </CardContent>
+            </Card>
+            {prData.status === "APPROVED" ? (
+              <Button onClick={() => router.push("/timeline")}>Finish and view activity</Button>
+            ) : prData.status === "IN_REVIEW" && latestReview ? (
+              <Button variant="outline" onClick={handleSimulateReview} disabled={submitting}>
+                Request another review
+              </Button>
+            ) : null}
+          </aside>
+        </div>
+      </PageBody>
     );
   }
 
-  // If NO PR Data, show Creation Form
+  // No pull request yet: creation form
   return (
-    <div className="flex-1 w-full max-w-3xl mx-auto px-8 pt-10 pb-24">
-      <div className="mb-10 border-b border-gray-200 dark:border-gray-800 pb-6">
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          Contribution Workflow
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-1">
-          Create Pull Request
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-          Submit your architectural solution and implementation diff for human peer review.
-        </p>
-      </div>
+    <PageBody className="max-w-3xl">
+      <PageHeader title="Open a pull request" description="Submit your solution and implementation for review." />
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {error && (
-          <div className="text-red-500 text-sm bg-red-50 p-4 rounded-md border border-red-100">
-            {error}
+      <form onSubmit={handleSubmit}>
+        <FieldGroup>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="pr-branch">Branch</FieldLabel>
+              <Input
+                id="pr-branch"
+                required
+                value={formData.branch}
+                onChange={(e) => setFormData({ ...formData, branch: e.target.value })}
+                placeholder="feature/idempotency-fix"
+                className="font-mono"
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="pr-commit">Commit</FieldLabel>
+              <Input
+                id="pr-commit"
+                required
+                value={formData.commitReference}
+                onChange={(e) => setFormData({ ...formData, commitReference: e.target.value })}
+                placeholder="7f8a9b2"
+                className="font-mono"
+              />
+            </Field>
           </div>
-        )}
 
-        <div className="grid grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Branch Name</label>
-            <input 
-              type="text"
+          <Field>
+            <FieldLabel htmlFor="pr-title">Title</FieldLabel>
+            <Input
+              id="pr-title"
               required
-              value={formData.branch}
-              onChange={e => setFormData({...formData, branch: e.target.value})}
-              className="w-full border border-gray-200 p-3 rounded-md text-sm font-mono focus:outline-none focus:border-black"
+              value={formData.pullRequestTitle}
+              onChange={(e) => setFormData({ ...formData, pullRequestTitle: e.target.value })}
+              placeholder="Add a distributed lock for charge idempotency"
             />
-          </div>
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Commit Hash</label>
-            <input 
-              type="text"
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="pr-description">Description</FieldLabel>
+            <Textarea
+              id="pr-description"
               required
-              value={formData.commitReference}
-              onChange={e => setFormData({...formData, commitReference: e.target.value})}
-              className="w-full border border-gray-200 p-3 rounded-md text-sm font-mono text-gray-500 focus:outline-none focus:border-black"
+              rows={8}
+              value={formData.pullRequestDescription}
+              onChange={(e) => setFormData({ ...formData, pullRequestDescription: e.target.value })}
+              placeholder="What does this change do, why, and what trade-offs did you make?"
+              className="resize-y"
             />
-          </div>
-        </div>
+          </Field>
 
-        <div className="space-y-2">
-          <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Pull Request Title</label>
-          <input 
-            type="text"
-            required
-            value={formData.pullRequestTitle}
-            onChange={e => setFormData({...formData, pullRequestTitle: e.target.value})}
-            className="w-full border border-gray-200 p-4 rounded-md text-sm focus:outline-none focus:border-black"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Description</label>
-          <textarea 
-            required
-            rows={8}
-            value={formData.pullRequestDescription}
-            onChange={e => setFormData({...formData, pullRequestDescription: e.target.value})}
-            className="w-full border border-gray-200 p-4 rounded-md text-sm focus:outline-none focus:border-black resize-y"
-          ></textarea>
-        </div>
-
-        <div className="pt-4 border-t border-gray-200 flex justify-end">
-          <button 
-            type="submit" 
-            disabled={submitting}
-            className="bg-black text-white px-8 py-4 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors"
-          >
-            {submitting ? 'Submitting PR...' : 'Submit Pull Request'}
-          </button>
-        </div>
+          <Button type="submit" size="lg" disabled={submitting} className="self-end">
+            {submitting && <Spinner data-icon="inline-start" />}
+            {submitting ? "Submitting" : "Submit pull request"}
+          </Button>
+        </FieldGroup>
       </form>
-    </div>
+    </PageBody>
   );
 }

@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
 import EngineerCompetencySummaryCard from "@/components/competency/EngineerCompetencySummaryCard";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+function humanize(value: string) {
+  const text = value.replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 interface SimulationData {
   company: {
@@ -47,72 +60,69 @@ export default function SimulationPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Initializing Simulation Engine...</div>
-      </div>
+      <PageBody>
+        <Skeleton className="h-16 w-2/3 rounded-xl" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Skeleton className="h-40 w-full rounded-xl" />
+          <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PageBody>
     );
   }
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-red-500 font-medium bg-red-50 p-6 rounded-lg border border-red-100">
-          Simulation Error: {error}
-        </div>
-      </div>
+      <PageBody>
+        <Alert variant="destructive">
+          <AlertDescription>The simulation could not load: {error}</AlertDescription>
+        </Alert>
+      </PageBody>
     );
   }
 
   if (!data) return null;
 
   return (
-    <div className="flex-1 w-full max-w-4xl mx-auto px-8 pt-16 pb-24">
-      <div className="mb-12 space-y-6">
-        <div>
-          <h1 className="text-4xl font-medium tracking-tight mb-2">Welcome to {data.company.name}.</h1>
-          <p className="text-gray-500">{data.company.industry} Simulator</p>
+    <PageBody>
+      <PageHeader title={`Welcome to ${data.company.name}`} description={`${data.company.industry} simulation`} />
+
+      <EngineerCompetencySummaryCard />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardDescription>Your team</CardDescription>
+              <CardTitle>{data.team.name}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardDescription>Current sprint</CardDescription>
+              <CardTitle>{data.sprint.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="type-body text-muted-foreground">{data.sprint.goal}</p>
+            </CardContent>
+          </Card>
         </div>
 
-        <EngineerCompetencySummaryCard />
+        <Card className="border-primary/40">
+          <CardHeader>
+            <CardDescription>Your assignment</CardDescription>
+            <CardTitle className="type-h3">{data.assignment.taskTitle}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1">
+            <Badge variant="secondary">{humanize(data.assignment.difficulty)}</Badge>
+          </CardContent>
+          <CardFooter className="flex flex-col items-start gap-2">
+            <Link href="/journey/workspace" className={cn(buttonVariants())}>
+              Open workspace
+              <ArrowRight data-icon="inline-end" />
+            </Link>
+          </CardFooter>
+        </Card>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-        <div className="space-y-12">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-[#266DF0] mb-3">You Joined</div>
-            <div className="bg-white border border-gray-200 p-6 rounded-xl shadow-sm">
-              <h2 className="text-xl font-medium tracking-tight">{data.team.name}</h2>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-3">Current Sprint</div>
-            <div className="bg-gray-50 border border-gray-100 p-6 rounded-xl">
-              <h3 className="text-lg font-medium tracking-tight mb-2">{data.sprint.title}</h3>
-              <p className="text-sm text-gray-500">{data.sprint.goal}</p>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-widest text-[#266DF0] mb-3">Your Assignment</div>
-          <div className="bg-white border-2 border-[#266DF0] p-8 rounded-xl shadow-md flex flex-col h-full justify-between">
-            <div>
-              <span className="inline-block px-2 py-1 bg-blue-50 text-[#266DF0] text-[10px] font-bold uppercase tracking-widest rounded-md mb-4">
-                {data.assignment.difficulty}
-              </span>
-              <h3 className="text-2xl font-medium tracking-tight mb-4 leading-snug">{data.assignment.taskTitle}</h3>
-            </div>
-            
-            <div className="pt-8 border-t border-gray-200">
-              <Link href="/journey/workspace" className="inline-block bg-black text-white px-8 py-4 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors shadow-md">
-                Enter Workspace
-              </Link>
-              <p className="text-xs text-gray-400 mt-4">Click to begin the assignment.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    </PageBody>
   );
 }

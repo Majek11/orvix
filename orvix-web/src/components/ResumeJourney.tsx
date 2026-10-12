@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchWithAuth } from "@/lib/api";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface ResumeState {
   milestone: string;
@@ -28,12 +31,7 @@ export function ResumeJourney() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="bg-[#FAFAFA] border border-gray-200 rounded-2xl p-6 mb-12 animate-pulse">
-        <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-        <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-      </div>
-    );
+    return <Skeleton className="h-[104px] w-full rounded-xl" />;
   }
 
   if (!resumeState || resumeState.milestone === "unknown") {
@@ -41,23 +39,23 @@ export function ResumeJourney() {
   }
 
   return (
-    <div className="bg-[#266DF0]/5 border border-[#266DF0]/10 rounded-2xl p-8 mb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-      <div>
-        <div className="text-[10px] font-bold uppercase tracking-widest text-[#266DF0] mb-2">Resume Journey</div>
-        <h3 className="text-xl font-medium tracking-tight text-gray-900">{resumeState.description}</h3>
+    <div className="flex flex-col justify-between gap-5 rounded-xl border border-primary/20 bg-accent p-6 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-1">
+        <span className="type-label text-accent-foreground">Pick up where you left off</span>
+        <h3 className="type-h3 text-foreground">{resumeState.description}</h3>
       </div>
-      <Link 
+      <Link
         href={resumeState.url}
-        onClick={(e) => {
+        onClick={() => {
           fetchWithAuth("/journey/milestone", {
             method: "POST",
             body: JSON.stringify({ milestone: "journey_resumed", resourceId: resumeState.resourceId })
           }).catch(() => {});
         }}
-        className="inline-flex items-center justify-center space-x-2 bg-[#266DF0] text-white px-6 py-3 rounded-full text-xs font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors shadow-sm whitespace-nowrap"
+        className={cn(buttonVariants(), "shrink-0")}
       >
-        <span>Continue</span>
-        <ArrowRight className="w-4 h-4" />
+        Continue
+        <ArrowRight data-icon="inline-end" />
       </Link>
     </div>
   );

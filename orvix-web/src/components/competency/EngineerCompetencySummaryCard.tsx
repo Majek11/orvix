@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { fetchProgressionStatus, fetchDevelopmentAreas, ProgressionStatusResponse, DevelopmentAreaResponse } from "@/lib/competencyApi";
 
 export default function EngineerCompetencySummaryCard() {
@@ -21,33 +24,30 @@ export default function EngineerCompetencySummaryCard() {
 
   if (loading || !progression) return null;
 
+  const focus = devAreas?.developmentAreas[0];
+
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div className="flex items-center space-x-4">
-        <div className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center font-bold text-sm">
+    <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs md:flex-row md:items-center md:justify-between">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
           L{progression.rankOrder}
-        </div>
-        <div>
-          <div className="flex items-center space-x-2">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-gray-400">Progression Level</span>
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">ACTIVE</span>
-          </div>
-          <h4 className="font-extrabold text-base text-black">{progression.currentTitle}</h4>
+        </span>
+        <div className="flex flex-col">
+          <span className="type-small text-muted-foreground">Your level</span>
+          <span className="type-h3 text-foreground">{progression.currentTitle}</span>
         </div>
       </div>
 
-      {devAreas && devAreas.developmentAreas.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 max-w-md text-xs">
-          <span className="font-bold text-amber-900 uppercase text-[10px] tracking-wider block">CURRENT DEVELOPMENT FOCUS</span>
-          <p className="text-amber-950 font-medium">{devAreas.developmentAreas[0].competencyName}: {devAreas.developmentAreas[0].reason}</p>
+      {focus && (
+        <div className="max-w-md rounded-lg bg-alert-soft px-3 py-2.5">
+          <span className="type-small font-medium text-alert-foreground">Current focus: {focus.competencyName}</span>
+          <p className="type-small text-alert-foreground">{focus.reason}</p>
         </div>
       )}
 
-      <Link
-        href="/competency"
-        className="px-4 py-2 bg-black text-white text-xs font-bold uppercase tracking-wider rounded hover:bg-gray-800 transition-colors whitespace-nowrap text-center"
-      >
-        View Engineering Profile →
+      <Link href="/competency" className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
+        View competencies
+        <ArrowRight data-icon="inline-end" />
       </Link>
     </div>
   );

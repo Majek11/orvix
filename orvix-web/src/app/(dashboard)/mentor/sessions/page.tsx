@@ -2,7 +2,27 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { CalendarDays, Clock } from "lucide-react";
 import { fetchMentorSessions, BookedSession, TOPIC_LABELS } from "@/lib/mentorshipApi";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
+
+/** "SCHEDULED" → "Scheduled". */
+function humanize(value: string) {
+  const text = value.replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function statusVariant(status: string): "success" | "destructive" | "secondary" {
+  if (status === "SCHEDULED") return "success";
+  if (status === "CANCELLED") return "destructive";
+  return "secondary";
+}
 
 export default function MentorSessionsPage() {
   const [sessions, setSessions] = useState<BookedSession[]>([]);
@@ -37,99 +57,68 @@ export default function MentorSessionsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
-      {/* Live Active Session Highlight Banner */}
-      {upcoming.length > 0 && (
-        <div className="bg-gradient-to-r from-indigo-900/40 via-purple-900/30 to-gray-900 rounded-3xl border border-indigo-500/30 p-6 space-y-4 shadow-xl">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono font-bold tracking-widest text-indigo-400 uppercase bg-indigo-950/80 px-3 py-1 rounded-full border border-indigo-800/50">
-              ⚡ YOUR NEXT MENTORING SESSION
-            </span>
-            <span className="text-xs font-mono text-emerald-400 font-bold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              READY TO JOIN
-            </span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                Student Engineer: {upcoming[0].engineerName}
-              </h2>
-              <p className="text-xs text-gray-300 font-mono mt-1">
-                Topic: {TOPIC_LABELS[upcoming[0].topic] || upcoming[0].topic} · {formatDate(upcoming[0].scheduledStart)} at {formatTime(upcoming[0].scheduledStart)}
-              </p>
-            </div>
-            <Link
-              href={`/meet/${upcoming[0].id}`}
-              className="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/30 transition-all text-center whitespace-nowrap"
-            >
-              JOIN ORVIX MEET ↗
-            </Link>
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-            Mentor Sessions Dashboard
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            Manage your booked 1-on-1 mentoring sessions and student context notes.
-          </p>
-        </div>
-        <Link
-          href="/mentor/scheduling"
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors self-start"
-        >
-          Scheduling Settings
-        </Link>
-      </div>
+    <PageBody className="max-w-5xl">
+      <PageHeader
+        title="Mentor sessions"
+        description="Sessions engineers have booked with you, with the context they chose to share."
+        actions={
+          <Link href="/mentor/scheduling" className={cn(buttonVariants({ variant: "outline" }))}>
+            Scheduling settings
+          </Link>
+        }
+      />
 
       {loading ? (
-        <div className="text-center py-16 text-xs font-mono uppercase tracking-widest text-gray-400 animate-pulse">
-          Loading mentor sessions...
+        <div className="flex flex-col gap-3">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-28 w-full rounded-xl" />
+          ))}
         </div>
       ) : sessions.length === 0 ? (
-        <div className="text-center py-16 bg-gray-50 dark:bg-gray-900/50 rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 p-8 space-y-3">
-          <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">No sessions booked yet.</p>
-          <p className="text-xs text-gray-400 max-w-sm mx-auto">
-            Ensure your scheduling integration is connected and your profile is published to accept bookings.
-          </p>
-        </div>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CalendarDays />
+            </EmptyMedia>
+            <EmptyTitle>No sessions booked yet</EmptyTitle>
+            <EmptyDescription>Connect your calendar and publish your profile so engineers can book you.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/mentor/scheduling" className={cn(buttonVariants({ variant: "outline" }))}>
+              Open mentor hub
+            </Link>
+          </EmptyContent>
+        </Empty>
       ) : (
-        <div className="space-y-8">
-          <div className="space-y-4">
-            <h2 className="text-xs font-mono font-bold text-gray-400 uppercase tracking-widest">
-              Upcoming Mentoring Sessions ({upcoming.length})
-            </h2>
+        <div className="flex flex-col gap-8">
+          <section className="flex flex-col gap-3">
+            <h2 className="type-h3">Upcoming {upcoming.length > 0 && <span className="text-muted-foreground">({upcoming.length})</span>}</h2>
             {upcoming.length === 0 ? (
-              <p className="text-xs text-gray-400 font-mono italic">No upcoming sessions scheduled.</p>
+              <p className="type-body text-muted-foreground">No upcoming sessions scheduled.</p>
             ) : (
-              <div className="space-y-4">
+              <div className="flex flex-col gap-3">
                 {upcoming.map((session) => (
                   <MentorSessionCard key={session.id} session={session} formatDate={formatDate} formatTime={formatTime} />
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
           {past.length > 0 && (
-            <div className="space-y-4 pt-6 border-t border-gray-200 dark:border-gray-800">
-              <h2 className="text-xs font-mono font-bold text-gray-400 uppercase tracking-widest">
-                Past Sessions ({past.length})
+            <section className="flex flex-col gap-3">
+              <h2 className="type-h3">
+                Past <span className="text-muted-foreground">({past.length})</span>
               </h2>
-              <div className="space-y-4">
+              <div className="flex flex-col gap-3">
                 {past.map((session) => (
                   <MentorSessionCard key={session.id} session={session} formatDate={formatDate} formatTime={formatTime} />
                 ))}
               </div>
-            </div>
+            </section>
           )}
         </div>
       )}
-    </div>
+    </PageBody>
   );
 }
 
@@ -143,54 +132,38 @@ function MentorSessionCard({
   formatTime: (s: string) => string;
 }) {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-sm">
-      <div className="space-y-2">
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-mono font-extrabold uppercase px-2.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300">
-            {TOPIC_LABELS[session.topic] || session.topic}
-          </span>
-          <span
-            className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-md ${
-              session.status === "SCHEDULED"
-                ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300"
-                : session.status === "CANCELLED"
-                ? "bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
-            }`}
-          >
-            {session.status}
-          </span>
-        </div>
-
-        <h3 className="text-base font-bold text-gray-900 dark:text-white">
-          Mentoring Student: {session.engineerName}
-        </h3>
-
-        <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-gray-500 dark:text-gray-400">
-          <span>📅 {formatDate(session.scheduledStart)}</span>
-          <span>🕒 {formatTime(session.scheduledStart)} - {formatTime(session.scheduledEnd)} ({session.timezone})</span>
-        </div>
-
-        {session.context && (
-          <div className="mt-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-xs text-gray-700 dark:text-gray-300">
-            <span className="font-bold block text-[11px] font-mono text-gray-400 uppercase">Student Context Note:</span>
-            &ldquo;{session.context}&rdquo;
+    <Card>
+      <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{TOPIC_LABELS[session.topic] || humanize(session.topic)}</Badge>
+            <Badge variant={statusVariant(session.status)}>{humanize(session.status)}</Badge>
           </div>
-        )}
-      </div>
+          <h3 className="type-h3 text-foreground">Session with {session.engineerName}</h3>
+          <div className="type-small flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-3.5" />
+              {formatDate(session.scheduledStart)}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Clock className="size-3.5" />
+              {formatTime(session.scheduledStart)} to {formatTime(session.scheduledEnd)} ({session.timezone})
+            </span>
+          </div>
+          {session.context && (
+            <div className="flex flex-col gap-1 rounded-lg bg-surface p-3">
+              <span className="type-label">Their note</span>
+              <p className="type-small text-muted-foreground">&ldquo;{session.context}&rdquo;</p>
+            </div>
+          )}
+        </div>
 
-      <div>
-        {session.status === "SCHEDULED" ? (
-          <Link
-            href={`/meet/${session.id}`}
-            className="px-5 py-2.5 text-xs font-extrabold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/20 transition-all uppercase tracking-wider block text-center whitespace-nowrap"
-          >
-            JOIN ORVIX MEET ↗
+        {session.status === "SCHEDULED" && (
+          <Link href={`/meet/${session.id}`} className={cn(buttonVariants(), "shrink-0")}>
+            Join session
           </Link>
-        ) : (
-          <span className="text-xs font-mono text-gray-400 font-semibold">{session.status}</span>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

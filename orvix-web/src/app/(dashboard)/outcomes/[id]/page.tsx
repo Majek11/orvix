@@ -2,33 +2,53 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { fetchOutcome, submitReflection, submitFollowUp, EngineeringOutcome, ObservedMetric, SecondaryEffect, SubmitReflectionRequest, SubmitFollowUpRequest } from "@/lib/outcomeApi";
+import { AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Info, TrendingUp } from "lucide-react";
+import { fetchOutcome, submitReflection, submitFollowUp, EngineeringOutcome, ObservedMetric, SecondaryEffect, SubmitReflectionRequest } from "@/lib/outcomeApi";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
-const STATE_COLOR: Record<string, string> = {
-  POSITIVE: "text-emerald-600",
-  NEGATIVE: "text-rose-600",
-  MIXED:    "text-amber-600",
-  NEUTRAL:  "text-gray-500",
-  UNKNOWN:  "text-gray-400",
+type BadgeVariant = "secondary" | "alert" | "success" | "destructive" | "outline";
+
+const STATE_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
+  POSITIVE: { label: "Positive outcome", variant: "success" },
+  NEGATIVE: { label: "Negative outcome", variant: "destructive" },
+  MIXED: { label: "Mixed outcome", variant: "alert" },
+  NEUTRAL: { label: "Neutral outcome", variant: "secondary" },
+  UNKNOWN: { label: "Outcome unknown", variant: "outline" },
 };
 
-const METRIC_STATE: Record<string, { label: string; arrow: string; color: string }> = {
-  SUCCESS:  { label: "Improved",  arrow: "↑", color: "text-emerald-600" },
-  NEGATIVE: { label: "Worsened",  arrow: "↓", color: "text-rose-600" },
-  EXPECTED: { label: "As Expected", arrow: "→", color: "text-gray-500" },
+const METRIC_STATE: Record<string, { label: string; icon: typeof ArrowUp; tone: string; variant: BadgeVariant }> = {
+  SUCCESS: { label: "Improved", icon: ArrowUp, tone: "text-success-foreground", variant: "success" },
+  NEGATIVE: { label: "Worsened", icon: ArrowDown, tone: "text-destructive", variant: "destructive" },
+  EXPECTED: { label: "As expected", icon: ArrowRight, tone: "text-muted-foreground", variant: "secondary" },
 };
 
-const SECONDARY_STATE: Record<string, string> = {
-  POSITIVE: "border-emerald-200 bg-emerald-50",
-  NEGATIVE: "border-rose-200 bg-rose-50",
-  MIXED:    "border-amber-200 bg-amber-50",
+const SECONDARY_STATE: Record<string, { surface: string; dot: string }> = {
+  POSITIVE: { surface: "border-success/30 bg-success-soft", dot: "bg-success" },
+  NEGATIVE: { surface: "border-destructive/30 bg-destructive/10", dot: "bg-destructive" },
+  MIXED: { surface: "border-alert/30 bg-alert-soft", dot: "bg-alert" },
 };
 
-const SECONDARY_DOT: Record<string, string> = {
-  POSITIVE: "bg-emerald-500",
-  NEGATIVE: "bg-rose-500",
-  MIXED:    "bg-amber-500",
-};
+const DECIDE_SAME_LABEL: Record<string, string> = { YES: "Yes", PARTIALLY: "Partially", NO: "No" };
+
+function humanize(value: string) {
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function errorMessage(e: unknown) {
+  return e instanceof Error ? e.message : String(e);
+}
 
 type Tab = "overview" | "metrics" | "reflect" | "followup";
 
@@ -80,19 +100,19 @@ export default function OutcomeDetailPage() {
   const handleReflect = async () => {
     const missing = !form.whatWentAsExpected || !form.whatSurprisedYou ||
                     !form.wrongAssumption || !form.underestimatedTradeOff || !form.whatWouldChange;
-    if (missing) { setError("Please complete all reflection fields."); return; }
+    if (missing) { setError("Answer every reflection question before submitting."); return; }
     setSaving(true); setError("");
     try {
       const updated = await submitReflection(id, form);
       setOutcome(updated);
       setActiveTab("overview");
-    } catch (e: any) { setError(e.message); }
+    } catch (e) { setError(errorMessage(e)); }
     finally { setSaving(false); }
   };
 
   const handleFollowUpSubmit = async () => {
     if (!followUpRationale || !followUpProposedChange) {
-      setError("Please fill out both the rationale and proposed architecture change.");
+      setError("Fill in both the reason and the proposed change.");
       return;
     }
     setSaving(true); setError("");
@@ -103,333 +123,359 @@ export default function OutcomeDetailPage() {
       });
       setOutcome(updated);
       setActiveTab("overview");
-    } catch (e: any) { setError(e.message); }
+    } catch (e) { setError(errorMessage(e)); }
     finally { setSaving(false); }
   };
 
-  if (loading) return (
-    <div className="flex-1 flex items-center justify-center">
-      <div className="text-xs font-mono font-extrabold text-gray-400 uppercase tracking-widest animate-pulse">Loading outcome...</div>
-    </div>
-  );
-  if (!outcome) return null;
+  if (loading) {
+    return (
+      <PageBody>
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </PageBody>
+    );
+  }
+  if (!outcome) {
+    return (
+      <PageBody>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <TrendingUp />
+            </EmptyMedia>
+            <EmptyTitle>This outcome could not be loaded</EmptyTitle>
+            <EmptyDescription>{error || "It may have been removed, or you may not have access to it."}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => router.push("/outcomes")}>
+              Back to outcomes
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </PageBody>
+    );
+  }
 
   const metrics: ObservedMetric[] = outcome.observedMetrics ? JSON.parse(outcome.observedMetrics) : [];
   const effects: SecondaryEffect[] = outcome.secondaryEffects ? JSON.parse(outcome.secondaryEffects) : [];
+  const state = outcome.overallState ? STATE_CONFIG[outcome.overallState] : null;
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "overview",  label: "What Happened" },
-    { id: "metrics",   label: "Expected vs Observed" },
-    { id: "reflect",   label: outcome.reflection ? "Reflection" : "Reflect Now" },
-    { id: "followup",  label: outcome.followUpNote ? "Follow-Up Action" : "Propose Revision" },
-  ];
+  const reflectionQuestions = [
+    { field: "whatWentAsExpected", label: "What went as expected?", hint: "Which outcomes matched your prediction?" },
+    { field: "whatSurprisedYou", label: "What surprised you?", hint: "Which consequence did you not anticipate?" },
+    { field: "wrongAssumption", label: "Which assumption was wrong?", hint: "What did you believe that turned out to be incorrect?" },
+    { field: "underestimatedTradeOff", label: "Which trade-off mattered more than expected?", hint: "What cost or complexity proved larger than you projected?" },
+    { field: "whatWouldChange", label: "What would you change?", hint: "If you could revise the decision, what specifically would differ?" },
+  ] as const;
 
   return (
-    <div className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-8 pt-8 pb-24">
-      {/* Header */}
-      <div className="mb-6 border-b border-gray-200 pb-6">
-        <button onClick={() => router.push("/outcomes")}
-          className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 hover:text-[#266DF0] mb-2 block">
-          ← Engineering Outcomes
-        </button>
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          Consequence Analysis
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-2">{outcome.decisionTitle}</h1>
-        <div className="flex items-center gap-2 flex-wrap">
-          {outcome.overallState && (
-            <span className={`text-sm font-bold font-mono ${STATE_COLOR[outcome.overallState]}`}>
-              {outcome.overallState} outcome
-            </span>
-          )}
-          <span className="text-gray-300">·</span>
-          <span className="text-xs font-mono text-gray-400">{outcome.scenarioTitle}</span>
-          {outcome.status === "COMPLETE" && (
-            <>
-              <span className="text-gray-300">·</span>
-              <span className="text-xs font-mono text-emerald-600 font-bold">Reflection complete</span>
-            </>
-          )}
-        </div>
-      </div>
+    <PageBody>
+      <PageHeader
+        title={outcome.decisionTitle}
+        description={
+          <span className="flex flex-wrap items-center gap-1.5">
+            {state && <Badge variant={state.variant}>{state.label}</Badge>}
+            {outcome.status === "COMPLETE" && <Badge variant="success">Reflection complete</Badge>}
+            <span className="type-small text-muted-foreground">{outcome.scenarioTitle}</span>
+          </span>
+        }
+        actions={
+          <Button variant="ghost" onClick={() => router.push("/outcomes")}>
+            <ArrowLeft data-icon="inline-start" />
+            All outcomes
+          </Button>
+        }
+      />
 
-      {/* Tab Nav */}
-      <div className="flex bg-white border border-gray-200 rounded-xl p-1.5 gap-1 mb-6 font-mono w-fit shadow-xs">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
-              activeTab === t.id ? "bg-[#266DF0] text-white shadow-xs" : "text-gray-500 hover:text-gray-900"
-            }`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Something went wrong</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-      {error && <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg">{error}</div>}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)}>
+        <TabsList className="max-w-full overflow-x-auto">
+          <TabsTrigger value="overview">What happened</TabsTrigger>
+          <TabsTrigger value="metrics">Expected vs observed</TabsTrigger>
+          <TabsTrigger value="reflect">{outcome.reflection ? "Reflection" : "Reflect"}</TabsTrigger>
+          <TabsTrigger value="followup">{outcome.followUpNote ? "Follow-up" : "Propose a revision"}</TabsTrigger>
+        </TabsList>
 
-      {/* ── OVERVIEW ── */}
-      {activeTab === "overview" && (
-        <div className="space-y-6">
-          <div className="bg-white border border-gray-200 rounded-xl p-6">
-            <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">What Was Implemented</p>
-            <p className="text-sm text-gray-800 leading-relaxed">{outcome.implementationDescription}</p>
-          </div>
+        {/* What happened */}
+        <TabsContent value="overview" className="flex flex-col gap-6 pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>What was implemented</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="type-body text-foreground">{outcome.implementationDescription}</p>
+            </CardContent>
+          </Card>
 
-          {/* Metric summary cards */}
           {metrics.length > 0 && (
-            <div>
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">Observed Metrics</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <section className="flex flex-col gap-3">
+              <h2 className="type-label text-muted-foreground">Observed metrics</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {metrics.map((m, i) => {
                   const ms = METRIC_STATE[m.observedState] || METRIC_STATE.EXPECTED;
-                  const isDown = m.expectedDirection === "LOWER";
-                  const improved = (isDown && m.observedState === "SUCCESS") || (!isDown && m.observedState === "SUCCESS");
+                  const Icon = ms.icon;
                   return (
-                    <div key={i} className="bg-white border border-gray-200 rounded-xl p-4">
-                      <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-2">{m.metric}</p>
+                    <div key={i} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
+                      <span className="type-label text-foreground">{m.metric}</span>
                       <div className="flex items-end gap-3">
-                        <div className="text-xs text-gray-400 font-mono">
-                          <div>{m.beforeValue} {m.unit}</div>
-                          <div className="text-[10px]">before</div>
+                        <div className="type-small flex flex-col text-muted-foreground">
+                          <span>
+                            {m.beforeValue} {m.unit}
+                          </span>
+                          <span className="text-[12px]">before</span>
                         </div>
-                        <div className={`text-lg font-bold font-mono ${ms.color}`}>{ms.arrow}</div>
-                        <div className={`font-mono font-extrabold text-xl ${ms.color}`}>
-                          {m.afterValue} <span className="text-sm font-normal">{m.unit}</span>
-                        </div>
+                        <Icon className={cn("mb-1 size-4", ms.tone)} />
+                        <span className={cn("type-h3", ms.tone)}>
+                          {m.afterValue} <span className="type-small">{m.unit}</span>
+                        </span>
                       </div>
-                      <div className={`mt-2 text-[10px] font-mono font-extrabold uppercase tracking-wider ${ms.color}`}>
+                      <Badge variant={ms.variant} className="w-fit">
                         {ms.label}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {effects.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="type-label text-muted-foreground">Unintended consequences</h2>
+              <div className="flex flex-col gap-3">
+                {effects.map((e, i) => {
+                  const se = SECONDARY_STATE[e.state] ?? { surface: "bg-muted", dot: "bg-muted-foreground" };
+                  return (
+                    <div key={i} className={cn("flex items-start gap-3 rounded-xl border p-4", se.surface)}>
+                      <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", se.dot)} />
+                      <div className="flex flex-col gap-1">
+                        <p className="type-label text-foreground">{e.title}</p>
+                        <p className="type-small text-foreground">{e.description}</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
           )}
 
-          {/* Secondary effects */}
-          {effects.length > 0 && (
-            <div>
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">Unintended Consequences</p>
-              <div className="space-y-3">
-                {effects.map((e, i) => (
-                  <div key={i} className={`border rounded-xl p-4 ${SECONDARY_STATE[e.state] || "border-gray-200 bg-gray-50"}`}>
-                    <div className="flex items-start gap-2">
-                      <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${SECONDARY_DOT[e.state] || "bg-gray-400"}`} />
-                      <div>
-                        <p className="text-sm font-bold text-gray-900 mb-1">{e.title}</p>
-                        <p className="text-xs text-gray-700 leading-relaxed">{e.description}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Reflection summary if complete */}
           {outcome.reflection && (
-            <div className="bg-[#266DF0]/5 border border-[#266DF0]/20 rounded-xl p-5">
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-3">Your Reflection</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <section className="flex flex-col gap-4 rounded-xl border border-primary/25 bg-accent p-5">
+              <h2 className="type-label text-accent-foreground">Your reflection</h2>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <ReflField label="What went as expected" value={outcome.reflection.whatWentAsExpected} />
                 <ReflField label="What surprised you" value={outcome.reflection.whatSurprisedYou} />
                 <ReflField label="Wrong assumption" value={outcome.reflection.wrongAssumption} />
                 <ReflField label="Underestimated trade-off" value={outcome.reflection.underestimatedTradeOff} />
-                <ReflField label="Would decide the same?" value={outcome.reflection.wouldDecideSame} />
+                <ReflField
+                  label="Would decide the same?"
+                  value={DECIDE_SAME_LABEL[outcome.reflection.wouldDecideSame] ?? humanize(outcome.reflection.wouldDecideSame)}
+                />
                 <ReflField label="What you would change" value={outcome.reflection.whatWouldChange} />
               </div>
-            </div>
+            </section>
           )}
 
           {outcome.status !== "COMPLETE" && (
-            <button onClick={() => setActiveTab("reflect")}
-              className="w-full bg-[#266DF0] text-white py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors shadow-xs">
-              Submit Your Reflection →
-            </button>
+            <Button size="lg" onClick={() => setActiveTab("reflect")}>
+              Write your reflection
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           )}
-        </div>
-      )}
+        </TabsContent>
 
-      {/* ── EXPECTED vs OBSERVED ── */}
-      {activeTab === "metrics" && (
-        <div className="space-y-4">
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Below are the metrics your decision was expected to influence — and what actually happened. Notice where reality matched and where it diverged.
+        {/* Expected vs observed */}
+        <TabsContent value="metrics" className="flex flex-col gap-4 pt-4">
+          <p className="type-body text-muted-foreground">
+            The metrics your decision was expected to influence, and what actually happened. Notice where reality matched and where
+            it diverged.
           </p>
+          {metrics.length === 0 && (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyTitle>No metrics recorded</EmptyTitle>
+                <EmptyDescription>This outcome has no measured metrics to compare.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
           {metrics.map((m, i) => {
             const ms = METRIC_STATE[m.observedState] || METRIC_STATE.EXPECTED;
-            const direction = m.expectedDirection === "LOWER" ? "Should decrease" : m.expectedDirection === "HIGHER" ? "Should increase" : "Should stay constant";
+            const Icon = ms.icon;
+            const direction =
+              m.expectedDirection === "LOWER" ? "Should decrease" : m.expectedDirection === "HIGHER" ? "Should increase" : "Should stay constant";
             return (
-              <div key={i} className="bg-white border border-gray-200 rounded-xl p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm font-extrabold text-gray-900">{m.metric}</p>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider ${ms.color}`}>
-                    {ms.label}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-4 text-center">
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-1">Before</p>
-                    <p className="text-xl font-extrabold font-mono text-gray-800">{m.beforeValue}</p>
-                    <p className="text-[10px] text-gray-400 font-mono">{m.unit}</p>
+              <Card key={i}>
+                <CardHeader>
+                  <CardTitle>{m.metric}</CardTitle>
+                  {m.outcomeType && <CardDescription>{humanize(m.outcomeType)}</CardDescription>}
+                </CardHeader>
+                <CardContent className="grid grid-cols-3 gap-3 text-center">
+                  <div className="flex flex-col gap-0.5 rounded-lg bg-muted p-3">
+                    <span className="type-small text-muted-foreground">Before</span>
+                    <span className="type-h3 text-foreground">{m.beforeValue}</span>
+                    <span className="type-small text-muted-foreground">{m.unit}</span>
                   </div>
-                  <div className="flex flex-col items-center justify-center">
-                    <p className={`text-2xl font-bold ${ms.color}`}>{ms.arrow}</p>
-                    <p className="text-[10px] text-gray-400 font-mono text-center mt-1">{direction}</p>
+                  <div className="flex flex-col items-center justify-center gap-1">
+                    <Icon className={cn("size-5", ms.tone)} />
+                    <span className="type-small text-muted-foreground">{direction}</span>
                   </div>
-                  <div className={`rounded-lg p-3 ${m.observedState === "SUCCESS" ? "bg-emerald-50" : m.observedState === "NEGATIVE" ? "bg-rose-50" : "bg-gray-50"}`}>
-                    <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-1">After</p>
-                    <p className={`text-xl font-extrabold font-mono ${ms.color}`}>{m.afterValue}</p>
-                    <p className="text-[10px] text-gray-400 font-mono">{m.unit}</p>
+                  <div
+                    className={cn(
+                      "flex flex-col gap-0.5 rounded-lg p-3",
+                      m.observedState === "SUCCESS" ? "bg-success-soft" : m.observedState === "NEGATIVE" ? "bg-destructive/10" : "bg-muted"
+                    )}
+                  >
+                    <span className="type-small text-muted-foreground">After</span>
+                    <span className={cn("type-h3", ms.tone)}>{m.afterValue}</span>
+                    <span className="type-small text-muted-foreground">{m.unit}</span>
                   </div>
-                </div>
-                <p className="text-[10px] font-mono text-gray-400 mt-3 text-center uppercase tracking-widest">{m.outcomeType}</p>
-              </div>
+                  <div className="col-span-3">
+                    <Badge variant={ms.variant}>{ms.label}</Badge>
+                  </div>
+                </CardContent>
+              </Card>
             );
           })}
-        </div>
-      )}
+        </TabsContent>
 
-      {/* ── REFLECTION ── */}
-      {activeTab === "reflect" && (
-        <div className="space-y-6">
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <p className="text-xs text-amber-800 leading-relaxed">
-              <strong>Reflection matters.</strong> The goal is not to judge whether your decision was right. It is to assess whether you can accurately interpret the consequences, identify your wrong assumptions, and think clearly about what you would do differently.
-            </p>
-          </div>
+        {/* Reflection */}
+        <TabsContent value="reflect" className="flex flex-col gap-6 pt-4">
+          <Alert>
+            <Info />
+            <AlertTitle>Reflection matters</AlertTitle>
+            <AlertDescription>
+              The goal is not to judge whether your decision was right. It is to read the consequences accurately, find your wrong
+              assumptions and think clearly about what you would do differently.
+            </AlertDescription>
+          </Alert>
 
-          <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-6">
-            {([
-              { field: "whatWentAsExpected",    label: "1. What went as expected?",                          hint: "Which outcomes matched your prediction?" },
-              { field: "whatSurprisedYou",       label: "2. What surprised you?",                            hint: "Which consequence did you not anticipate?" },
-              { field: "wrongAssumption",        label: "3. Which assumption was wrong?",                    hint: "What did you believe that turned out to be incorrect?" },
-              { field: "underestimatedTradeOff", label: "4. Which trade-off became more important than expected?", hint: "What cost or complexity proved larger than you projected?" },
-              { field: "whatWouldChange",        label: "6. What would you change?",                        hint: "If you could revise the decision, what specifically would differ?" },
-            ] as const).map(q => (
-              <div key={q.field} className="space-y-1.5">
-                <label className="text-xs font-bold text-gray-800">{q.label}</label>
-                <p className="text-[11px] text-gray-400">{q.hint}</p>
-                <textarea
-                  rows={3}
-                  className="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:border-[#266DF0] focus:ring-1 focus:ring-[#266DF0]/20 transition-colors resize-y"
-                  value={form[q.field]}
-                  disabled={!!outcome.reflection}
-                  onChange={e => setForm(f => ({ ...f, [q.field]: e.target.value }))}
-                  placeholder="Keep it concise and specific..."
-                />
-              </div>
-            ))}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-800">5. Would you make the same decision again?</label>
-              <div className="flex gap-3">
-                {(["YES", "PARTIALLY", "NO"] as const).map(v => (
-                  <button
-                    key={v}
-                    disabled={!!outcome.reflection}
-                    onClick={() => setForm(f => ({ ...f, wouldDecideSame: v }))}
-                    className={`flex-1 py-2.5 rounded-lg border text-xs font-mono font-bold uppercase tracking-wider transition-colors ${
-                      form.wouldDecideSame === v
-                        ? v === "YES" ? "bg-emerald-500 text-white border-emerald-500"
-                          : v === "NO" ? "bg-rose-500 text-white border-rose-500"
-                          : "bg-amber-500 text-white border-amber-500"
-                        : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
-                    }`}
-                  >
-                    {v}
-                  </button>
+          <Card>
+            <CardContent>
+              <FieldGroup>
+                {reflectionQuestions.map((q) => (
+                  <Field key={q.field}>
+                    <FieldLabel htmlFor={`refl-${q.field}`}>{q.label}</FieldLabel>
+                    <Textarea
+                      id={`refl-${q.field}`}
+                      rows={3}
+                      value={form[q.field]}
+                      disabled={!!outcome.reflection}
+                      onChange={(e) => setForm((f) => ({ ...f, [q.field]: e.target.value }))}
+                      placeholder="Keep it concise and specific"
+                    />
+                    <FieldDescription>{q.hint}</FieldDescription>
+                  </Field>
                 ))}
-              </div>
-            </div>
-          </div>
+
+                <Field>
+                  <FieldLabel>Would you make the same decision again?</FieldLabel>
+                  <div className="flex gap-2" role="radiogroup" aria-label="Would you make the same decision again?">
+                    {(["YES", "PARTIALLY", "NO"] as const).map((v) => (
+                      <Button
+                        key={v}
+                        role="radio"
+                        aria-checked={form.wouldDecideSame === v}
+                        className="flex-1"
+                        variant={form.wouldDecideSame === v ? "default" : "outline"}
+                        disabled={!!outcome.reflection}
+                        onClick={() => setForm((f) => ({ ...f, wouldDecideSame: v }))}
+                      >
+                        {DECIDE_SAME_LABEL[v]}
+                      </Button>
+                    ))}
+                  </div>
+                </Field>
+              </FieldGroup>
+            </CardContent>
+          </Card>
 
           {!outcome.reflection && (
-            <button onClick={handleReflect} disabled={saving}
-              className="w-full bg-[#266DF0] text-white py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors disabled:opacity-60 shadow-xs">
-              {saving ? "Submitting..." : "Submit Reflection & Complete Outcome"}
-            </button>
+            <Button size="lg" onClick={handleReflect} disabled={saving}>
+              {saving && <Spinner data-icon="inline-start" />}
+              {saving ? "Submitting" : "Submit reflection"}
+            </Button>
           )}
-        </div>
-      )}
+        </TabsContent>
 
-      {/* ── FOLLOW-UP / REVERSAL ── */}
-      {activeTab === "followup" && (
-        <div className="space-y-6">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-            <p className="text-xs text-blue-900 leading-relaxed">
-              <strong>Adaptive Engineering:</strong> If system consequences show that an architecture decision is no longer appropriate or requires refinement, you can propose a follow-up architectural revision or supersede the original decision.
-            </p>
-          </div>
+        {/* Follow-up */}
+        <TabsContent value="followup" className="flex flex-col gap-6 pt-4">
+          <Alert>
+            <Info />
+            <AlertTitle>Adapt the decision</AlertTitle>
+            <AlertDescription>
+              If the consequences show the decision is no longer right or needs refinement, propose a follow-up revision or supersede
+              the original decision.
+            </AlertDescription>
+          </Alert>
 
-          <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-5">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-800">1. Why is a follow-up or reversal necessary?</label>
-              <p className="text-[11px] text-gray-400">Summarize the empirical metrics or unexpected trade-offs that drive this revision.</p>
-              <textarea
-                rows={3}
-                disabled={!!outcome.followUpNote}
-                className="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:border-[#266DF0] focus:ring-1 focus:ring-[#266DF0]/20 transition-colors"
-                value={followUpRationale}
-                onChange={e => setFollowUpRationale(e.target.value)}
-                placeholder="E.g., Operational complexity and eventual consistency lag exceed acceptable thresholds..."
-              />
+          <Card>
+            <CardContent>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="followup-rationale">Why is a follow-up or reversal necessary?</FieldLabel>
+                  <Textarea
+                    id="followup-rationale"
+                    rows={3}
+                    disabled={!!outcome.followUpNote}
+                    value={followUpRationale}
+                    onChange={(e) => setFollowUpRationale(e.target.value)}
+                    placeholder="E.g. operational complexity and eventual consistency lag exceed acceptable thresholds"
+                  />
+                  <FieldDescription>Summarise the metrics or unexpected trade-offs that drive this revision.</FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="followup-change">What is the proposed architectural change?</FieldLabel>
+                  <Textarea
+                    id="followup-change"
+                    rows={3}
+                    disabled={!!outcome.followUpNote}
+                    value={followUpProposedChange}
+                    onChange={(e) => setFollowUpProposedChange(e.target.value)}
+                    placeholder="E.g. introduce a synchronous fallback path with dead-letter queue replay tooling"
+                  />
+                  <FieldDescription>Specify the new decision, rollback strategy or mitigation plan.</FieldDescription>
+                </Field>
+              </FieldGroup>
+            </CardContent>
+          </Card>
+
+          {outcome.followUpNote ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-success/30 bg-success-soft p-4">
+              <p className="type-label text-success-foreground">Follow-up logged</p>
+              <p className="type-small text-foreground">{outcome.followUpNote}</p>
+              <Button variant="link" className="h-auto w-fit px-0" onClick={() => router.push(`/decisions/${outcome.decisionId}`)}>
+                Go to the decision record
+              </Button>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-800">2. What is the proposed architectural change?</label>
-              <p className="text-[11px] text-gray-400">Specify the new architecture decision, rollback strategy, or mitigation plan.</p>
-              <textarea
-                rows={3}
-                disabled={!!outcome.followUpNote}
-                className="w-full border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:border-[#266DF0] focus:ring-1 focus:ring-[#266DF0]/20 transition-colors"
-                value={followUpProposedChange}
-                onChange={e => setFollowUpProposedChange(e.target.value)}
-                placeholder="E.g., Introduce a synchronous fallback path with dead-letter queue replay tooling..."
-              />
+          ) : (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <Button onClick={handleFollowUpSubmit} disabled={saving}>
+                {saving && <Spinner data-icon="inline-start" />}
+                {saving ? "Saving" : "Log follow-up"}
+              </Button>
+              <Button variant="ghost" onClick={() => router.push(`/decisions/${outcome.decisionId}`)}>
+                Draft a superseding decision
+              </Button>
             </div>
-
-            {outcome.followUpNote ? (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
-                <p className="text-xs font-bold text-emerald-800 mb-1">Follow-Up Decision Logged</p>
-                <p className="text-xs text-emerald-700">{outcome.followUpNote}</p>
-                <button
-                  onClick={() => router.push(`/decisions/${outcome.decisionId}`)}
-                  className="mt-3 text-xs font-mono font-bold text-[#266DF0] hover:underline block"
-                >
-                  Go to Architecture Decision Record →
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-4 pt-2">
-                <button
-                  onClick={handleFollowUpSubmit}
-                  disabled={saving}
-                  className="bg-[#266DF0] text-white px-6 py-2.5 rounded-lg text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors disabled:opacity-60"
-                >
-                  {saving ? "Saving..." : "Log Follow-Up Action"}
-                </button>
-                <button
-                  onClick={() => router.push(`/decisions/${outcome.decisionId}`)}
-                  className="text-xs font-mono text-gray-500 hover:text-gray-900 underline"
-                >
-                  Draft ADR Supersession →
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }
 
 function ReflField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="space-y-1">
-      <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0]">{label}</p>
-      <p className="text-sm text-gray-800 leading-relaxed">{value}</p>
+    <div className="flex flex-col gap-1">
+      <span className="type-small font-medium text-accent-foreground">{label}</span>
+      <p className="type-small text-foreground">{value}</p>
     </div>
   );
 }

@@ -2,27 +2,49 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { AlertCircle, ArrowLeft, ArrowRight, FileText, Plus, Scale } from "lucide-react";
 import {
   fetchScenario, fetchMyDecisionForScenario,
   proposeDecision, submitForReview,
   DecisionScenario, ArchitectureDecision, Alternative,
 } from "@/lib/decisionApi";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
-const STATUS_COLOR: Record<string, string> = {
-  PROPOSED:     "bg-gray-100 text-gray-700",
-  UNDER_REVIEW: "bg-amber-100 text-amber-700",
-  ACCEPTED:     "bg-emerald-100 text-emerald-700",
-  REJECTED:     "bg-rose-100 text-rose-700",
-  SUPERSEDED:   "bg-gray-100 text-gray-400",
+type BadgeVariant = "secondary" | "alert" | "success" | "destructive" | "outline";
+
+const STATUS_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
+  PROPOSED: { label: "Draft", variant: "secondary" },
+  UNDER_REVIEW: { label: "Under review", variant: "alert" },
+  ACCEPTED: { label: "Accepted", variant: "success" },
+  REJECTED: { label: "Rejected", variant: "destructive" },
+  SUPERSEDED: { label: "Superseded", variant: "outline" },
 };
 
-const OUTCOME_CONFIG: Record<string, { label: string; color: string }> = {
-  QUESTION:              { label: "Question",               color: "text-blue-600" },
-  CONCERN:               { label: "Concern",                color: "text-amber-600" },
-  APPROVED:              { label: "Approved",               color: "text-emerald-600" },
-  CLARIFICATION_REQUESTED: { label: "Clarification Needed", color: "text-violet-600" },
-  REJECTED:              { label: "Rejected",               color: "text-rose-600" },
+const OUTCOME_CONFIG: Record<string, { label: string; variant: BadgeVariant }> = {
+  QUESTION: { label: "Question", variant: "secondary" },
+  CONCERN: { label: "Concern", variant: "alert" },
+  APPROVED: { label: "Approved", variant: "success" },
+  CLARIFICATION_REQUESTED: { label: "Clarification needed", variant: "alert" },
+  REJECTED: { label: "Rejected", variant: "destructive" },
 };
+
+/** Turns an enum like TRADE_OFF into "Trade off". */
+function humanize(value: string) {
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 type Tab = "context" | "workspace" | "adr";
 
@@ -63,7 +85,7 @@ export default function DecisionWorkspacePage() {
         } else {
           setForm(f => ({ ...f, title: s.title, problem: s.problem }));
         }
-      } catch (e: any) { setError(e.message); }
+      } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
       finally { setLoading(false); }
     }
     load();
@@ -71,7 +93,7 @@ export default function DecisionWorkspacePage() {
 
   const handleSave = async () => {
     if (!form.decision.trim() || !form.rationale.trim()) {
-      setError("Decision and Rationale are required.");
+      setError("Decision and rationale are required.");
       return;
     }
     setSaving(true); setError("");
@@ -82,7 +104,7 @@ export default function DecisionWorkspacePage() {
       });
       setExistingDecision(saved);
       setActiveTab("adr");
-    } catch (e: any) { setError(e.message); }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setSaving(false); }
   };
 
@@ -92,7 +114,7 @@ export default function DecisionWorkspacePage() {
     try {
       const updated = await submitForReview(existingDecision.id);
       setExistingDecision(updated);
-    } catch (e: any) { setError(e.message); }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setSaving(false); }
   };
 
@@ -102,307 +124,386 @@ export default function DecisionWorkspacePage() {
   const updateAlt = (i: number, field: keyof Alternative, val: string) =>
     setAlternatives(a => a.map((alt, idx) => idx === i ? { ...alt, [field]: val } : alt));
 
-  if (loading) return (
-    <div className="flex-1 flex items-center justify-center">
-      <div className="text-xs font-mono font-extrabold text-gray-400 uppercase tracking-widest animate-pulse">Loading scenario...</div>
-    </div>
-  );
-  if (!scenario) return null;
-
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "context", label: "Scenario Context" },
-    { id: "workspace", label: "Decision Workspace" },
-    { id: "adr", label: "ADR View" },
-  ];
+  if (loading) {
+    return (
+      <PageBody>
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
+      </PageBody>
+    );
+  }
+  if (!scenario) {
+    return (
+      <PageBody>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Scale />
+            </EmptyMedia>
+            <EmptyTitle>This scenario could not be loaded</EmptyTitle>
+            <EmptyDescription>{error || "It may have been removed, or you may not have access to it."}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant="outline" onClick={() => router.push("/decisions")}>
+              Back to decisions
+            </Button>
+          </EmptyContent>
+        </Empty>
+      </PageBody>
+    );
+  }
 
   const parsedOptions: { id: string; label: string; summary: string }[] =
     scenario.decisionOptions ? JSON.parse(scenario.decisionOptions) : [];
 
-  return (
-    <div className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 pt-8 pb-24">
-      {/* Header */}
-      <div className="mb-6 border-b border-gray-200 pb-6">
-        <button onClick={() => router.push("/decisions")}
-          className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 hover:text-[#266DF0] mb-2 block">
-          ← Decision Center
-        </button>
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          {scenario.category.replace("_", " ")} · {scenario.difficulty}
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mb-1">{scenario.title}</h1>
-        {existingDecision && (
-          <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider mt-1 ${STATUS_COLOR[existingDecision.status]}`}>
-            {existingDecision.status.replace("_", " ")}
-          </span>
-        )}
-      </div>
+  const statusCfg = existingDecision ? STATUS_CONFIG[existingDecision.status] : null;
 
-      {/* Tab Nav */}
-      <div className="flex bg-white border border-gray-200 rounded-xl p-1.5 gap-1 mb-6 font-mono w-fit shadow-xs">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
-              activeTab === t.id ? "bg-[#266DF0] text-white shadow-xs" : "text-gray-500 hover:text-gray-900"
-            }`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+  return (
+    <PageBody>
+      <PageHeader
+        title={scenario.title}
+        description={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="secondary">{humanize(scenario.category)}</Badge>
+            <Badge variant="outline">{humanize(scenario.difficulty)}</Badge>
+            {statusCfg && <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>}
+          </span>
+        }
+        actions={
+          <Button variant="ghost" onClick={() => router.push("/decisions")}>
+            <ArrowLeft data-icon="inline-start" />
+            All decisions
+          </Button>
+        }
+      />
 
       {error && (
-        <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg">{error}</div>
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Something went wrong</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
-      {/* ── TAB: Context ── */}
-      {activeTab === "context" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <Section title="Business Context">{scenario.businessContext}</Section>
-            <Section title="Engineering Context">{scenario.engineeringContext}</Section>
-            <Section title="The Problem" highlight>{scenario.problem}</Section>
-            {scenario.currentArchitecture && (
-              <div className="bg-slate-900 rounded-xl p-5">
-                <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-slate-400 mb-3">Current Architecture</p>
-                <pre className="text-sm font-mono text-emerald-400 whitespace-pre-wrap leading-relaxed">{scenario.currentArchitecture}</pre>
-              </div>
-            )}
-          </div>
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)}>
+        <TabsList>
+          <TabsTrigger value="context">Scenario</TabsTrigger>
+          <TabsTrigger value="workspace">Your decision</TabsTrigger>
+          <TabsTrigger value="adr">Decision record</TabsTrigger>
+        </TabsList>
 
-          <div className="space-y-4">
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-amber-700 mb-3">Hard Constraints</p>
-              <p className="text-sm text-amber-900 leading-relaxed whitespace-pre-wrap">{scenario.constraints}</p>
-            </div>
-            {scenario.availableEvidence && (
-              <div className="bg-white border border-gray-200 rounded-xl p-5">
-                <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">Available Evidence</p>
-                <p className="text-sm text-gray-700 leading-relaxed font-mono whitespace-pre-wrap">{scenario.availableEvidence}</p>
-              </div>
-            )}
-            {parsedOptions.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
-                <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400">Suggested Options</p>
-                {parsedOptions.map(opt => (
-                  <div key={opt.id} className="p-3 bg-gray-50 rounded-lg border border-gray-100">
-                    <p className="text-xs font-bold text-gray-800">{opt.label}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{opt.summary}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button onClick={() => setActiveTab("workspace")}
-              className="w-full bg-[#266DF0] text-white py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors shadow-xs">
-              Start Decision Workspace →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB: Workspace ── */}
-      {activeTab === "workspace" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-5">
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0]">Your Architecture Decision Record</p>
-
-              <Field label="ADR Title" hint="Concise name for this decision">
-                <input className={inputCls} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="e.g. Introduce Redis idempotency layer" />
-              </Field>
-              <Field label="Your Decision" hint="State clearly what you have decided to do">
-                <textarea rows={3} className={inputCls} value={form.decision} onChange={e => setForm(f => ({ ...f, decision: e.target.value }))} placeholder="We will introduce Redis-based idempotency caching at the API gateway layer..." />
-              </Field>
-              <Field label="Rationale" hint="Why did you make this decision? Cite constraints and evidence.">
-                <textarea rows={4} className={inputCls} value={form.rationale} onChange={e => setForm(f => ({ ...f, rationale: e.target.value }))} placeholder="Current DB lock wait is 280ms. By moving idempotency checks to Redis..." />
-              </Field>
-              <Field label="Trade-Offs" hint="What are you gaining and giving up?">
-                <textarea rows={3} className={inputCls} value={form.tradeOffs} onChange={e => setForm(f => ({ ...f, tradeOffs: e.target.value }))} placeholder="+ Higher throughput at payment acceptance tier&#10;- Redis becomes a dependency; needs HA config&#10;- Operational complexity increases..." />
-              </Field>
-              <Field label="Risks" hint="What could go wrong? How do you mitigate it?">
-                <textarea rows={3} className={inputCls} value={form.risks} onChange={e => setForm(f => ({ ...f, risks: e.target.value }))} placeholder="Redis failure would prevent idempotency checks. Mitigation: fallback to DB check on cache miss..." />
-              </Field>
-              <Field label="Consequences" hint="What must change as a result of this decision?">
-                <textarea rows={2} className={inputCls} value={form.consequences} onChange={e => setForm(f => ({ ...f, consequences: e.target.value }))} placeholder="Settlement worker must read from Redis before processing. Monitoring for Redis hit rate required..." />
-              </Field>
-            </div>
-
-            {/* Alternatives */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-500">Alternatives Considered</p>
-                <button onClick={addAlternative} className="text-xs font-mono font-bold text-[#266DF0] hover:underline">+ Add Alternative</button>
-              </div>
-              {alternatives.map((alt, i) => (
-                <div key={i} className="border border-gray-100 rounded-lg p-4 space-y-3 bg-gray-50">
-                  <input className={inputCls} placeholder="Option name" value={alt.name} onChange={e => updateAlt(i, "name", e.target.value)} />
-                  <textarea rows={2} className={inputCls} placeholder="Brief description" value={alt.description} onChange={e => updateAlt(i, "description", e.target.value)} />
-                  <div className="grid grid-cols-2 gap-3">
-                    <textarea rows={2} className={inputCls} placeholder="Pros" value={alt.pros || ""} onChange={e => updateAlt(i, "pros", e.target.value)} />
-                    <textarea rows={2} className={inputCls} placeholder="Cons" value={alt.cons || ""} onChange={e => updateAlt(i, "cons", e.target.value)} />
-                  </div>
-                  <textarea rows={2} className={inputCls} placeholder="Why rejected?" value={alt.reasonRejected || ""} onChange={e => updateAlt(i, "reasonRejected", e.target.value)} />
+        {/* Scenario context */}
+        <TabsContent value="context" className="pt-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="flex flex-col gap-4 lg:col-span-2">
+              <ContextSection title="Business context">{scenario.businessContext}</ContextSection>
+              <ContextSection title="Engineering context">{scenario.engineeringContext}</ContextSection>
+              <ContextSection title="The problem" highlight>{scenario.problem}</ContextSection>
+              {scenario.currentArchitecture && (
+                <div className="dark flex flex-col gap-3 rounded-xl border bg-card p-5 text-card-foreground">
+                  <span className="type-label text-muted-foreground">Current architecture</span>
+                  <pre className="type-code whitespace-pre-wrap text-success-foreground">{scenario.currentArchitecture}</pre>
                 </div>
-              ))}
+              )}
             </div>
 
-            <div className="flex gap-3">
-              <button onClick={handleSave} disabled={saving}
-                className="flex-1 bg-[#266DF0] text-white py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors disabled:opacity-60 shadow-xs">
-                {saving ? "Saving..." : existingDecision ? "Update ADR" : "Save Draft ADR"}
-              </button>
-              {existingDecision && existingDecision.status === "PROPOSED" && (
-                <button onClick={handleSubmitReview} disabled={saving}
-                  className="px-6 py-3 bg-slate-900 text-white rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-black transition-colors disabled:opacity-60 shadow-xs">
-                  Submit for Review
-                </button>
+            <div className="flex flex-col gap-4">
+              <ConstraintsCard constraints={scenario.constraints} />
+              {scenario.availableEvidence && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Available evidence</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="type-code whitespace-pre-wrap text-foreground">{scenario.availableEvidence}</p>
+                  </CardContent>
+                </Card>
+              )}
+              {parsedOptions.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Suggested options</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-2">
+                    {parsedOptions.map((opt) => (
+                      <div key={opt.id} className="rounded-lg border bg-muted p-3">
+                        <p className="type-label text-foreground">{opt.label}</p>
+                        <p className="type-small mt-0.5 text-muted-foreground">{opt.summary}</p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+              <Button size="lg" onClick={() => setActiveTab("workspace")}>
+                Start your decision
+                <ArrowRight data-icon="inline-end" />
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* Decision workspace */}
+        <TabsContent value="workspace" className="pt-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="flex flex-col gap-6 lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Your architecture decision record</CardTitle>
+                  <CardDescription>Decision and rationale are required. Everything else makes the record stronger.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <FieldGroup>
+                    <FormField id="adr-title" label="Title" hint="A short name for this decision">
+                      <Input id="adr-title" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. Introduce Redis idempotency layer" />
+                    </FormField>
+                    <FormField id="adr-decision" label="Your decision" hint="State clearly what you have decided to do">
+                      <Textarea id="adr-decision" rows={3} value={form.decision} onChange={(e) => setForm((f) => ({ ...f, decision: e.target.value }))} placeholder="We will introduce Redis-based idempotency caching at the API gateway layer..." />
+                    </FormField>
+                    <FormField id="adr-rationale" label="Rationale" hint="Why did you make this decision? Cite constraints and evidence.">
+                      <Textarea id="adr-rationale" rows={4} value={form.rationale} onChange={(e) => setForm((f) => ({ ...f, rationale: e.target.value }))} placeholder="Current DB lock wait is 280ms. By moving idempotency checks to Redis..." />
+                    </FormField>
+                    <FormField id="adr-tradeoffs" label="Trade-offs" hint="What are you gaining and giving up?">
+                      <Textarea id="adr-tradeoffs" rows={3} value={form.tradeOffs} onChange={(e) => setForm((f) => ({ ...f, tradeOffs: e.target.value }))} placeholder={"+ Higher throughput at payment acceptance tier\n- Redis becomes a dependency; needs HA config\n- Operational complexity increases..."} />
+                    </FormField>
+                    <FormField id="adr-risks" label="Risks" hint="What could go wrong? How do you mitigate it?">
+                      <Textarea id="adr-risks" rows={3} value={form.risks} onChange={(e) => setForm((f) => ({ ...f, risks: e.target.value }))} placeholder="Redis failure would prevent idempotency checks. Mitigation: fallback to DB check on cache miss..." />
+                    </FormField>
+                    <FormField id="adr-consequences" label="Consequences" hint="What must change as a result of this decision?">
+                      <Textarea id="adr-consequences" rows={2} value={form.consequences} onChange={(e) => setForm((f) => ({ ...f, consequences: e.target.value }))} placeholder="Settlement worker must read from Redis before processing. Monitoring for Redis hit rate required..." />
+                    </FormField>
+                  </FieldGroup>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Alternatives considered</CardTitle>
+                  <CardDescription>Show the options you weighed and why you rejected them.</CardDescription>
+                  <CardAction>
+                    <Button variant="outline" size="sm" onClick={addAlternative}>
+                      <Plus data-icon="inline-start" />
+                      Add alternative
+                    </Button>
+                  </CardAction>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  {alternatives.map((alt, i) => (
+                    <div key={i} className="flex flex-col gap-3 rounded-lg border bg-muted p-4">
+                      <Input aria-label={`Alternative ${i + 1} name`} placeholder="Option name" value={alt.name} onChange={(e) => updateAlt(i, "name", e.target.value)} />
+                      <Textarea aria-label={`Alternative ${i + 1} description`} rows={2} placeholder="Brief description" value={alt.description} onChange={(e) => updateAlt(i, "description", e.target.value)} />
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Textarea aria-label={`Alternative ${i + 1} pros`} rows={2} placeholder="Pros" value={alt.pros || ""} onChange={(e) => updateAlt(i, "pros", e.target.value)} />
+                        <Textarea aria-label={`Alternative ${i + 1} cons`} rows={2} placeholder="Cons" value={alt.cons || ""} onChange={(e) => updateAlt(i, "cons", e.target.value)} />
+                      </div>
+                      <Textarea aria-label={`Alternative ${i + 1} reason rejected`} rows={2} placeholder="Why rejected?" value={alt.reasonRejected || ""} onChange={(e) => updateAlt(i, "reasonRejected", e.target.value)} />
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button size="lg" className="flex-1" onClick={handleSave} disabled={saving}>
+                  {saving && <Spinner data-icon="inline-start" />}
+                  {saving ? "Saving" : existingDecision ? "Update record" : "Save draft"}
+                </Button>
+                {existingDecision && existingDecision.status === "PROPOSED" && (
+                  <Button size="lg" variant="outline" onClick={handleSubmitReview} disabled={saving}>
+                    Submit for review
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <ConstraintsCard constraints={scenario.constraints} />
+              {scenario.availableEvidence && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Evidence</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="type-code whitespace-pre-wrap text-foreground">{scenario.availableEvidence}</p>
+                  </CardContent>
+                </Card>
               )}
             </div>
           </div>
+        </TabsContent>
 
-          <div className="space-y-4">
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-amber-700 mb-2">Hard Constraints</p>
-              <p className="text-xs text-amber-900 leading-relaxed whitespace-pre-wrap">{scenario.constraints}</p>
-            </div>
-            {scenario.availableEvidence && (
-              <div className="bg-white border border-gray-200 rounded-xl p-4">
-                <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-2">Evidence</p>
-                <p className="text-xs text-gray-700 font-mono leading-relaxed whitespace-pre-wrap">{scenario.availableEvidence}</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB: ADR View ── */}
-      {activeTab === "adr" && existingDecision && (
-        <AdrView decision={existingDecision} onSubmitReview={handleSubmitReview} saving={saving} />
-      )}
-      {activeTab === "adr" && !existingDecision && (
-        <div className="text-center py-16 bg-white border border-dashed border-gray-200 rounded-xl">
-          <p className="text-gray-700 font-medium mb-1">No ADR filed yet.</p>
-          <button onClick={() => setActiveTab("workspace")} className="text-sm text-[#266DF0] font-bold hover:underline">
-            Open Decision Workspace →
-          </button>
-        </div>
-      )}
-    </div>
+        {/* Decision record */}
+        <TabsContent value="adr" className="pt-4">
+          {existingDecision ? (
+            <AdrView decision={existingDecision} onSubmitReview={handleSubmitReview} saving={saving} />
+          ) : (
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FileText />
+                </EmptyMedia>
+                <EmptyTitle>No decision record yet</EmptyTitle>
+                <EmptyDescription>Write your decision and save a draft to see the record here.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button onClick={() => setActiveTab("workspace")}>Write your decision</Button>
+              </EmptyContent>
+            </Empty>
+          )}
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }
 
-function Section({ title, children, highlight }: { title: string; children: React.ReactNode; highlight?: boolean }) {
+function ContextSection({ title, children, highlight }: { title: string; children: React.ReactNode; highlight?: boolean }) {
   return (
-    <div className={`rounded-xl p-5 ${highlight ? "bg-[#266DF0]/5 border border-[#266DF0]/20" : "bg-white border border-gray-200"}`}>
-      <p className={`text-[10px] font-mono font-extrabold uppercase tracking-widest mb-2 ${highlight ? "text-[#266DF0]" : "text-gray-400"}`}>{title}</p>
-      <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{children as string}</p>
-    </div>
+    <section className={cn("flex flex-col gap-2 rounded-xl border p-5", highlight ? "border-primary/25 bg-accent" : "bg-card")}>
+      <h2 className={cn("type-label", highlight ? "text-accent-foreground" : "text-muted-foreground")}>{title}</h2>
+      <p className="type-body whitespace-pre-wrap text-foreground">{children}</p>
+    </section>
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function ConstraintsCard({ constraints }: { constraints: string }) {
   return (
-    <div className="space-y-1.5">
-      <label className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-500">{label}</label>
-      {hint && <p className="text-[11px] text-gray-400">{hint}</p>}
+    <section className="flex flex-col gap-2 rounded-xl border border-alert/30 bg-alert-soft p-5">
+      <h2 className="type-label text-alert-foreground">Hard constraints</h2>
+      <p className="type-small whitespace-pre-wrap text-foreground">{constraints}</p>
+    </section>
+  );
+}
+
+function FormField({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
-    </div>
+      {hint && <FieldDescription>{hint}</FieldDescription>}
+    </Field>
   );
 }
-
-const inputCls = "w-full border border-gray-200 rounded-lg p-3 text-sm font-sans focus:outline-none focus:border-[#266DF0] focus:ring-1 focus:ring-[#266DF0]/20 transition-colors resize-y bg-white";
 
 function AdrView({ decision, onSubmitReview, saving }: {
   decision: ArchitectureDecision;
   onSubmitReview: () => void;
   saving: boolean;
 }) {
-  const st = { PROPOSED: "Draft", UNDER_REVIEW: "Under Review", ACCEPTED: "Accepted", REJECTED: "Rejected", SUPERSEDED: "Superseded" };
+  const st = STATUS_CONFIG[decision.status];
+
+  const sections = [
+    { label: "Context", val: decision.context },
+    { label: "Problem statement", val: decision.problem },
+    { label: "Decision", val: decision.decision, highlight: true },
+    { label: "Rationale", val: decision.rationale },
+    { label: "Trade-offs", val: decision.tradeOffs },
+    { label: "Risks", val: decision.risks },
+    { label: "Consequences", val: decision.consequences },
+  ].filter((x) => x.val);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 space-y-5">
-        <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-5">
-          <div className="flex items-start justify-between">
-            <div>
-              {decision.adrNumber && (
-                <p className="text-[10px] font-mono font-extrabold text-[#266DF0] mb-1">
-                  ADR-{String(decision.adrNumber).padStart(3, "0")}
-                </p>
-              )}
-              <h2 className="text-xl font-extrabold text-gray-900">{decision.title}</h2>
-            </div>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider ${STATUS_COLOR[decision.status]}`}>
-              {st[decision.status]}
-            </span>
-          </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="flex flex-col gap-4 lg:col-span-2">
+        <Card>
+          <CardHeader>
+            {decision.adrNumber && (
+              <span className="type-code text-muted-foreground">ADR-{String(decision.adrNumber).padStart(3, "0")}</span>
+            )}
+            <CardTitle className="type-h3">{decision.title}</CardTitle>
+            {st && (
+              <CardAction>
+                <Badge variant={st.variant}>{st.label}</Badge>
+              </CardAction>
+            )}
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {sections.map((x) => (
+              <div key={x.label} className={cn("flex flex-col gap-1.5 rounded-lg border p-4", x.highlight ? "border-primary/25 bg-accent" : "bg-muted")}>
+                <span className={cn("type-label", x.highlight ? "text-accent-foreground" : "text-muted-foreground")}>{x.label}</span>
+                <p className="type-body whitespace-pre-wrap text-foreground">{x.val}</p>
+              </div>
+            ))}
 
-          {[
-            { label: "Context", val: decision.context },
-            { label: "Problem Statement", val: decision.problem },
-            { label: "Decision", val: decision.decision, highlight: true },
-            { label: "Rationale", val: decision.rationale },
-            { label: "Trade-Offs", val: decision.tradeOffs },
-            { label: "Risks", val: decision.risks },
-            { label: "Consequences", val: decision.consequences },
-          ].filter(x => x.val).map(x => (
-            <div key={x.label} className={`rounded-lg p-4 ${x.highlight ? "bg-[#266DF0]/5 border border-[#266DF0]/20" : "bg-gray-50 border border-gray-100"}`}>
-              <p className={`text-[10px] font-mono font-extrabold uppercase tracking-widest mb-1.5 ${x.highlight ? "text-[#266DF0]" : "text-gray-400"}`}>{x.label}</p>
-              <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">{x.val}</p>
-            </div>
-          ))}
-
-          {decision.alternatives.length > 0 && (
-            <div>
-              <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">Alternatives Considered</p>
-              <div className="space-y-3">
-                {decision.alternatives.map(alt => (
-                  <div key={alt.id} className="border border-gray-200 rounded-lg p-4 bg-white">
-                    <p className="text-sm font-bold text-gray-800 mb-1">{alt.name}</p>
-                    <p className="text-xs text-gray-600 mb-2">{alt.description}</p>
-                    {alt.pros && <p className="text-xs text-emerald-700"><span className="font-bold">+ </span>{alt.pros}</p>}
-                    {alt.cons && <p className="text-xs text-rose-700"><span className="font-bold">− </span>{alt.cons}</p>}
-                    {alt.reasonRejected && <p className="text-xs text-gray-400 mt-1 italic">Rejected: {alt.reasonRejected}</p>}
+            {decision.alternatives.length > 0 && (
+              <div className="flex flex-col gap-3 pt-2">
+                <span className="type-label text-muted-foreground">Alternatives considered</span>
+                {decision.alternatives.map((alt) => (
+                  <div key={alt.id} className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
+                    <p className="type-label text-foreground">{alt.name}</p>
+                    <p className="type-small text-muted-foreground">{alt.description}</p>
+                    {alt.pros && (
+                      <p className="type-small text-success-foreground">
+                        <span className="font-medium">Pros: </span>
+                        {alt.pros}
+                      </p>
+                    )}
+                    {alt.cons && (
+                      <p className="type-small text-destructive">
+                        <span className="font-medium">Cons: </span>
+                        {alt.cons}
+                      </p>
+                    )}
+                    {alt.reasonRejected && <p className="type-small text-muted-foreground">Rejected because: {alt.reasonRejected}</p>}
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </CardContent>
+        </Card>
 
         {decision.status === "PROPOSED" && (
-          <button onClick={onSubmitReview} disabled={saving}
-            className="w-full bg-[#266DF0] text-white py-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider hover:bg-blue-600 transition-colors disabled:opacity-60 shadow-xs">
-            {saving ? "Submitting..." : "Submit ADR for Peer Review →"}
-          </button>
+          <Button size="lg" onClick={onSubmitReview} disabled={saving}>
+            {saving && <Spinner data-icon="inline-start" />}
+            {saving ? "Submitting" : "Submit for review"}
+          </Button>
         )}
       </div>
 
-      <div className="space-y-4">
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
-          <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-gray-400 mb-3">Review Thread</p>
-          {decision.reviews.length === 0 ? (
-            <p className="text-sm text-gray-400 italic">No reviews yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {decision.reviews.map(r => {
-                const cfg = OUTCOME_CONFIG[r.outcome] || { label: r.outcome, color: "text-gray-600" };
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Review thread</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {decision.reviews.length === 0 ? (
+              <p className="type-small text-muted-foreground">
+                {decision.status === "PROPOSED" ? "Submit the record to start the review." : "No reviews yet."}
+              </p>
+            ) : (
+              decision.reviews.map((r) => {
+                const cfg = OUTCOME_CONFIG[r.outcome] ?? { label: humanize(r.outcome), variant: "secondary" as BadgeVariant };
                 return (
-                  <div key={r.id} className="border border-gray-100 rounded-lg p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className={`text-[10px] font-mono font-extrabold uppercase ${cfg.color}`}>{cfg.label}</span>
-                      <span className="text-[10px] text-gray-400 font-mono">{new Date(r.createdAt).toLocaleDateString()}</span>
+                  <div key={r.id} className="flex flex-col gap-1.5 rounded-lg border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant={cfg.variant}>{cfg.label}</Badge>
+                      <span className="type-small text-muted-foreground">{new Date(r.createdAt).toLocaleDateString()}</span>
                     </div>
-                    <p className="text-xs text-gray-700 leading-relaxed">{r.comment}</p>
+                    <p className="type-small text-foreground">{r.comment}</p>
                   </div>
                 );
-              })}
+              })
+            )}
+          </CardContent>
+        </Card>
+        <Card size="sm">
+          <CardContent className="type-small flex flex-col gap-1.5">
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Submitted</span>
+              <span>{new Date(decision.submittedAt).toLocaleDateString()}</span>
             </div>
-          )}
-        </div>
-        <div className="bg-white border border-gray-200 rounded-xl p-4 text-xs text-gray-500 space-y-1 font-mono">
-          <div className="flex justify-between"><span className="text-gray-400">Submitted</span><span>{new Date(decision.submittedAt).toLocaleDateString()}</span></div>
-          <div className="flex justify-between"><span className="text-gray-400">Updated</span><span>{new Date(decision.updatedAt).toLocaleDateString()}</span></div>
-          {decision.resolvedAt && <div className="flex justify-between"><span className="text-gray-400">Resolved</span><span>{new Date(decision.resolvedAt).toLocaleDateString()}</span></div>}
-        </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-muted-foreground">Updated</span>
+              <span>{new Date(decision.updatedAt).toLocaleDateString()}</span>
+            </div>
+            {decision.resolvedAt && (
+              <div className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Resolved</span>
+                <span>{new Date(decision.resolvedAt).toLocaleDateString()}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { ChevronDown, Clock, PartyPopper } from "lucide-react";
 import { getReviewHistory, resubmitWork, type EngineeringReviewDTO } from "@/lib/reviewApi";
 import { getWorkState } from "@/lib/api";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
 
 interface Props {
   assignmentId: string;
@@ -12,50 +19,38 @@ interface Props {
 const DIMENSION_LABELS: Record<string, string> = {
   CORRECTNESS: "Correctness",
   ARCHITECTURE: "Architecture",
-  API_DESIGN: "API Design",
-  ERROR_HANDLING: "Error Handling",
+  API_DESIGN: "API design",
+  ERROR_HANDLING: "Error handling",
   SECURITY: "Security",
   TESTING: "Testing",
   PERFORMANCE: "Performance",
   MAINTAINABILITY: "Maintainability",
-  ENGINEERING_DECISIONS: "Engineering Decisions",
-  EDGE_CASES: "Edge Cases",
+  ENGINEERING_DECISIONS: "Engineering decisions",
+  EDGE_CASES: "Edge cases",
+};
+
+const DIMENSION_STATUS: Record<string, { label: string; variant: "success" | "alert" | "destructive" | "secondary" }> = {
+  SATISFIED: { label: "Satisfied", variant: "success" },
+  NEEDS_IMPROVEMENT: { label: "Needs work", variant: "alert" },
+  CRITICAL: { label: "Critical", variant: "destructive" },
+  NOT_EVALUATED: { label: "Not evaluated", variant: "secondary" },
 };
 
 function DecisionBadge({ decision }: { decision: string }) {
-  const cfg: Record<string, string> = {
-    APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    CHANGES_REQUESTED: "bg-amber-50 text-amber-700 border-amber-200",
-    COMMENT: "bg-gray-50 text-gray-700 border-gray-200",
-  };
-  return (
-    <span className={`px-3 py-1 rounded border text-xs font-bold uppercase tracking-widest ${cfg[decision] || cfg.COMMENT}`}>
-      {decision === "CHANGES_REQUESTED" ? "Changes Requested" : decision === "APPROVED" ? "✓ Approved" : "Comment"}
-    </span>
-  );
+  if (decision === "APPROVED") return <Badge variant="success">Approved</Badge>;
+  if (decision === "CHANGES_REQUESTED") return <Badge variant="alert">Changes requested</Badge>;
+  return <Badge variant="secondary">Comment</Badge>;
 }
 
-function DimensionStatusDot({ status }: { status: string }) {
-  const cfg: Record<string, string> = {
-    SATISFIED: "bg-emerald-400",
-    NEEDS_IMPROVEMENT: "bg-amber-400",
-    CRITICAL: "bg-red-400",
-    NOT_EVALUATED: "bg-gray-300",
-  };
-  return <span className={`w-2 h-2 rounded-full inline-block ${cfg[status] || "bg-gray-300"}`} />;
-}
-
-function FeedbackList({ label, items, accent }: { label: string; items: string[]; accent?: string }) {
+function FeedbackList({ label, items, className }: { label: string; items: string[]; className?: string }) {
   if (!items || items.length === 0) return null;
   return (
-    <div>
-      <h4 className={`text-[10px] font-bold uppercase tracking-widest mb-2 ${accent || "text-gray-500"}`}>
-        {label}
-      </h4>
-      <ul className="space-y-1.5">
+    <div className="flex flex-col gap-2">
+      <h4 className={cn("type-label", className)}>{label}</h4>
+      <ul className="flex flex-col gap-1.5">
         {items.map((item, i) => (
-          <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-            <span className="mt-1 shrink-0 text-gray-400">—</span>
+          <li key={i} className="type-small flex items-start gap-2">
+            <span className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground" aria-hidden="true" />
             <span>{item}</span>
           </li>
         ))}
@@ -68,56 +63,46 @@ function ReviewCard({ review, isLatest }: { review: EngineeringReviewDTO; isLate
   const [expanded, setExpanded] = useState(isLatest);
 
   return (
-    <div className={`rounded-xl border ${isLatest ? "border-gray-200 bg-white shadow-sm" : "border-gray-100 bg-gray-50"}`}>
-      {/* Review Header */}
-      <div
-        className="flex items-center justify-between p-5 cursor-pointer"
+    <div className={cn("rounded-xl border", isLatest ? "bg-card shadow-xs" : "bg-surface")}>
+      <button
+        type="button"
         onClick={() => setExpanded((e) => !e)}
+        aria-expanded={expanded}
+        className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
       >
-        <div className="flex items-center gap-4">
-          <div className="text-sm font-semibold text-gray-400">
-            Review #{review.iterationNumber}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="type-label">Review {review.iterationNumber}</span>
           <DecisionBadge decision={review.decision} />
-          {isLatest && (
-            <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-500">Latest</span>
-          )}
+          {isLatest && <Badge variant="outline">Latest</Badge>}
         </div>
-        <div className="flex items-center gap-4 text-xs text-gray-400">
-          <span>by {review.reviewerName}</span>
+        <div className="type-small flex items-center gap-3 text-muted-foreground">
+          <span>{review.reviewerName}</span>
           <span>{new Date(review.createdAt).toLocaleDateString()}</span>
-          <span className="text-gray-300">{expanded ? "▲" : "▼"}</span>
+          <ChevronDown className={cn("size-4 transition-transform duration-150 ease-snappy", expanded && "rotate-180")} />
         </div>
-      </div>
+      </button>
 
       {expanded && (
-        <div className="px-5 pb-6 space-y-6 border-t border-gray-100">
-          {/* Overall Assessment */}
-          <div className="pt-5">
-            <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
-              Overall Assessment
-            </h4>
-            <p className="text-sm text-gray-800 leading-relaxed">{review.overallAssessment}</p>
+        <div className="flex flex-col gap-6 border-t p-4 pb-6">
+          <div className="flex flex-col gap-2">
+            <h4 className="type-label">Overall assessment</h4>
+            <p className="type-body">{review.overallAssessment}</p>
           </div>
 
-          {/* Strengths / Concerns / Questions */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <FeedbackList label="Strengths" items={review.strengths} accent="text-emerald-600" />
-            <FeedbackList label="Concerns" items={review.concerns} accent="text-amber-600" />
-            <FeedbackList label="Questions" items={review.questions} accent="text-indigo-600" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <FeedbackList label="Strengths" items={review.strengths} className="text-success-foreground" />
+            <FeedbackList label="Concerns" items={review.concerns} className="text-alert-foreground" />
+            <FeedbackList label="Questions" items={review.questions} className="text-link" />
             <FeedbackList label="Suggestions" items={review.suggestions} />
           </div>
 
-          {/* Required Changes */}
           {review.requiredChanges && review.requiredChanges.length > 0 && (
-            <div className="p-4 rounded-lg border border-red-100 bg-red-50">
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-red-500 mb-2">
-                Required Changes
-              </h4>
-              <ul className="space-y-1.5">
+            <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+              <h4 className="type-label text-destructive">Required changes</h4>
+              <ul className="flex flex-col gap-1.5">
                 {review.requiredChanges.map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-red-800">
-                    <span className="mt-1 shrink-0 text-red-400">✗</span>
+                  <li key={i} className="type-small flex items-start gap-2">
+                    <span className="mt-2 size-1 shrink-0 rounded-full bg-destructive" aria-hidden="true" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -125,83 +110,58 @@ function ReviewCard({ review, isLatest }: { review: EngineeringReviewDTO; isLate
             </div>
           )}
 
-          {/* Optional Improvements */}
-          <FeedbackList
-            label="Optional Improvements"
-            items={review.optionalImprovements}
-            accent="text-gray-400"
-          />
+          <FeedbackList label="Optional improvements" items={review.optionalImprovements} className="text-muted-foreground" />
 
-          {/* Dimensions */}
           {review.dimensions && review.dimensions.length > 0 && (
-            <div>
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3">
-                Engineering Dimensions
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {review.dimensions.map((dim) => (
-                  <div
-                    key={dim.dimension}
-                    className="flex items-start gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100"
-                  >
-                    <div className="mt-1">
-                      <DimensionStatusDot status={dim.status} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-gray-800">
-                        {DIMENSION_LABELS[dim.dimension] || dim.dimension}
+            <div className="flex flex-col gap-3">
+              <h4 className="type-label">Engineering dimensions</h4>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {review.dimensions.map((dim) => {
+                  const status = DIMENSION_STATUS[dim.status] ?? DIMENSION_STATUS.NOT_EVALUATED;
+                  return (
+                    <div key={dim.dimension} className="flex items-start justify-between gap-3 rounded-lg border bg-surface p-3">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span className="type-small font-medium">{DIMENSION_LABELS[dim.dimension] || dim.dimension}</span>
+                        {dim.notes && <span className="type-small text-muted-foreground">{dim.notes}</span>}
                       </div>
-                      {dim.notes && (
-                        <div className="text-xs text-gray-500 mt-0.5">{dim.notes}</div>
-                      )}
+                      <Badge variant={status.variant} className="shrink-0">
+                        {status.label}
+                      </Badge>
                     </div>
-                    <div className="ml-auto text-[10px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
-                      {dim.status.replace(/_/g, " ")}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* File Comments */}
           {review.fileComments && review.fileComments.length > 0 && (
-            <div>
-              <h4 className="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-3">
-                Code Comments
-              </h4>
-              <div className="space-y-3">
+            <div className="flex flex-col gap-3">
+              <h4 className="type-label">Code comments</h4>
+              <ul className="flex flex-col gap-3">
                 {review.fileComments.map((c) => (
-                  <div
-                    key={c.id}
-                    className="p-4 rounded-lg border border-gray-200 bg-white text-sm"
-                  >
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="font-mono text-xs text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
-                        {c.filePath}
-                      </span>
-                      {c.lineRange && (
-                        <span className="font-mono text-xs text-gray-400">Lines {c.lineRange}</span>
-                      )}
+                  <li key={c.id} className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="type-code rounded-sm bg-muted px-1.5 py-0.5">{c.filePath}</span>
+                      {c.lineRange && <span className="type-code text-muted-foreground">Lines {c.lineRange}</span>}
                     </div>
                     {c.concern && (
-                      <p className="text-amber-700 mb-1">
-                        <span className="font-semibold">Concern:</span> {c.concern}
+                      <p className="type-small">
+                        <span className="font-medium text-alert-foreground">Concern:</span> {c.concern}
                       </p>
                     )}
                     {c.question && (
-                      <p className="text-indigo-700 mb-1">
-                        <span className="font-semibold">Question:</span> {c.question}
+                      <p className="type-small">
+                        <span className="font-medium text-link">Question:</span> {c.question}
                       </p>
                     )}
                     {c.suggestion && (
-                      <p className="text-gray-600">
-                        <span className="font-semibold">Suggestion:</span> {c.suggestion}
+                      <p className="type-small">
+                        <span className="font-medium">Suggestion:</span> {c.suggestion}
                       </p>
                     )}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </div>
@@ -211,7 +171,6 @@ function ReviewCard({ review, isLatest }: { review: EngineeringReviewDTO; isLate
 }
 
 export function EngineerReviewPanel({ assignmentId }: Props) {
-  const router = useRouter();
   const [reviews, setReviews] = useState<EngineeringReviewDTO[]>([]);
   const [workState, setWorkState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -239,9 +198,9 @@ export function EngineerReviewPanel({ assignmentId }: Props) {
     try {
       await resubmitWork(assignmentId);
       setWorkState("UPDATED");
-      setSuccess("Your work has been marked as updated. It will re-enter the review queue.");
-    } catch (e: any) {
-      setError(e.message);
+      setSuccess("Your work is marked as updated and is back in the review queue.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Couldn't mark your work as updated.");
     } finally {
       setResubmitting(false);
     }
@@ -249,21 +208,24 @@ export function EngineerReviewPanel({ assignmentId }: Props) {
 
   if (loading) {
     return (
-      <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse py-8 text-center">
-        Loading review feedback...
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-14 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-xl" />
       </div>
     );
   }
 
   if (reviews.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <div className="text-4xl mb-3">⏳</div>
-        <p className="text-gray-500 font-medium">Your PR is in the review queue.</p>
-        <p className="text-sm text-gray-400 mt-1">
-          A senior engineer will review your work and provide structured feedback.
-        </p>
-      </div>
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Clock />
+          </EmptyMedia>
+          <EmptyTitle>Waiting for review</EmptyTitle>
+          <EmptyDescription>A reviewer will go through your pull request and leave structured feedback here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 
@@ -273,63 +235,56 @@ export function EngineerReviewPanel({ assignmentId }: Props) {
   const hasResubmitted = workState === "UPDATED";
 
   return (
-    <div className="space-y-6">
-      {/* Status Banner */}
+    <div className="flex flex-col gap-6">
       {isApproved && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-          <span className="text-2xl">🎉</span>
-          <div>
-            <p className="font-semibold text-emerald-800">Work Approved!</p>
-            <p className="text-sm text-emerald-600">Your implementation has been approved. Check your timeline.</p>
-          </div>
-        </div>
+        <Alert className="border-success/30 bg-success-soft">
+          <PartyPopper className="text-success-foreground" />
+          <AlertTitle className="text-success-foreground">Approved</AlertTitle>
+          <AlertDescription>Your implementation was approved. You can see it in your activity.</AlertDescription>
+        </Alert>
       )}
 
       {changesRequested && !hasResubmitted && !isApproved && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
-          <p className="font-semibold text-amber-800 mb-1">Changes Requested</p>
-          <p className="text-sm text-amber-700 mb-4">
-            Review the feedback below, update your implementation in GitHub, then resubmit.
-          </p>
-          <button
-            onClick={handleResubmit}
-            disabled={resubmitting}
-            className="bg-amber-600 text-white px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest hover:bg-amber-700 transition-colors disabled:opacity-60"
-          >
-            {resubmitting ? "Marking as Updated..." : "Mark PR as Updated →"}
-          </button>
-        </div>
+        <Alert className="border-alert/40 bg-alert-soft">
+          <AlertTitle className="text-alert-foreground">Changes requested</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-3">
+            <span>Read the feedback below, update your implementation on GitHub, then mark it as updated.</span>
+            <Button size="sm" onClick={handleResubmit} disabled={resubmitting}>
+              {resubmitting && <Spinner data-icon="inline-start" />}
+              {resubmitting ? "Marking as updated" : "Mark as updated"}
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
       {hasResubmitted && !isApproved && (
-        <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200">
-          <p className="font-semibold text-indigo-800">Updated — Back in Review Queue</p>
-          <p className="text-sm text-indigo-600">Your work has been marked as updated and is awaiting re-review.</p>
-        </div>
+        <Alert>
+          <AlertTitle>Back in the review queue</AlertTitle>
+          <AlertDescription>Your work is marked as updated and is waiting for another review.</AlertDescription>
+        </Alert>
       )}
 
       {error && (
-        <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">{error}</div>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {success && (
-        <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{success}</div>
+        <Alert className="border-success/30 bg-success-soft">
+          <AlertDescription>{success}</AlertDescription>
+        </Alert>
       )}
 
-      {/* Review History */}
-      <div>
-        <h3 className="text-sm font-bold uppercase tracking-widest text-gray-400 mb-4">
-          Review History ({reviews.length} iteration{reviews.length !== 1 ? "s" : ""})
+      <section className="flex flex-col gap-3">
+        <h3 className="type-h3">
+          Review history <span className="type-small font-normal text-muted-foreground">({reviews.length} {reviews.length === 1 ? "round" : "rounds"})</span>
         </h3>
-        <div className="space-y-4">
+        <div className="flex flex-col gap-3">
           {[...reviews].reverse().map((review, idx) => (
-            <ReviewCard
-              key={review.id}
-              review={review}
-              isLatest={idx === 0}
-            />
+            <ReviewCard key={review.id} review={review} isLatest={idx === 0} />
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

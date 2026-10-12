@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft, ChevronRight, Users } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
 
 interface TeamDetail {
   id: string;
@@ -20,6 +28,12 @@ interface Initiative {
   status: string;
 }
 
+/** "IN_PROGRESS" → "In progress". */
+function humanize(value: string) {
+  const text = value.replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export default function TeamPage() {
   const [team, setTeam] = useState<TeamDetail | null>(null);
   const [allTeams, setAllTeams] = useState<TeamDetail[]>([]);
@@ -29,11 +43,7 @@ export default function TeamPage() {
   const router = useRouter();
 
   useEffect(() => {
-    Promise.all([
-      fetchWithAuth("/company/team"),
-      fetchWithAuth("/company/teams"),
-      fetchWithAuth("/company/initiatives"),
-    ])
+    Promise.all([fetchWithAuth("/company/team"), fetchWithAuth("/company/teams"), fetchWithAuth("/company/initiatives")])
       .then(([myTeam, teams, inits]) => {
         setTeam(myTeam);
         setAllTeams(teams);
@@ -50,143 +60,131 @@ export default function TeamPage() {
       });
   }, [router]);
 
+  const backLink = (
+    <Link href="/journey/company" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
+      <ArrowLeft data-icon="inline-start" />
+      Company
+    </Link>
+  );
+
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-gray-200 border-t-black rounded-full animate-spin" />
-      </div>
+      <PageBody>
+        <div className="flex flex-col gap-3 border-b pb-6">
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-4 w-full max-w-xl" />
+        </div>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <Skeleton className="h-48 w-full rounded-xl lg:col-span-2" />
+          <Skeleton className="h-48 w-full rounded-xl" />
+        </div>
+      </PageBody>
     );
   }
 
   if (error || !team) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-red-500">{error || "Team not found"}</p>
-      </div>
+      <PageBody>
+        <PageHeader title="Team" description="Your team inside the simulated company." actions={backLink} />
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Users />
+            </EmptyMedia>
+            <EmptyTitle>No team yet</EmptyTitle>
+            <EmptyDescription>
+              {error && error !== "Team not found" ? error : "You'll be placed on a team when you join a company."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/journey/catalog" className={cn(buttonVariants())}>
+              Browse tracks
+            </Link>
+          </EmptyContent>
+        </Empty>
+      </PageBody>
     );
   }
 
-  const myInitiatives = initiatives.filter(
-    (i) => team.currentInitiative && i.title.includes(team.currentInitiative)
-  );
+  const myInitiatives = initiatives.filter((i) => team.currentInitiative && i.title.includes(team.currentInitiative));
 
   return (
-    <div className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 pt-8 pb-24">
-      <div className="mb-8 flex items-center gap-3">
-        <Link
-          href="/journey/company"
-          className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-black"
-        >
-          ← Company
-        </Link>
-        <span className="text-gray-300">/</span>
-        <span className="text-[10px] font-bold uppercase tracking-widest text-black">Team</span>
-      </div>
+    <PageBody>
+      <PageHeader title={team.name} description={team.description} actions={backLink} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-8">
-          {/* Team Header */}
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">{team.name}</h1>
-            <p className="text-gray-500 text-lg leading-relaxed">{team.description}</p>
-            {team.currentInitiative && (
-              <div className="mt-4 inline-flex items-center gap-2 bg-black text-white rounded-xl px-4 py-2">
-                <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                <span className="text-xs font-bold uppercase tracking-widest">Current Initiative:</span>
-                <span className="text-sm font-medium">{team.currentInitiative}</span>
-              </div>
-            )}
-          </div>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="flex flex-col gap-8 lg:col-span-2">
+          {team.currentInitiative && (
+            <div className="flex flex-wrap items-center gap-2 self-start rounded-lg bg-accent px-3 py-2">
+              <span className="size-2 shrink-0 rounded-full bg-success" />
+              <span className="type-label text-accent-foreground">Current initiative</span>
+              <span className="type-small text-foreground">{team.currentInitiative}</span>
+            </div>
+          )}
 
-          {/* Responsibilities */}
           {team.responsibilities && (
-            <section>
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-                What This Team Owns
-              </h2>
-              <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-                <p className="text-gray-800 leading-relaxed">{team.responsibilities}</p>
-              </div>
+            <section className="flex flex-col gap-3">
+              <h2 className="type-h3">What this team owns</h2>
+              <Card>
+                <CardContent>
+                  <p className="type-body text-foreground">{team.responsibilities}</p>
+                </CardContent>
+              </Card>
             </section>
           )}
 
-          {/* Active Initiatives */}
           {myInitiatives.length > 0 && (
-            <section>
-              <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-                Initiative Detail
-              </h2>
+            <section className="flex flex-col gap-3">
+              <h2 className="type-h3">Initiative detail</h2>
               {myInitiatives.map((init) => (
-                <div
-                  key={init.id}
-                  className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm"
-                >
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="w-2 h-2 bg-green-400 rounded-full" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-green-600">
-                      {init.status}
-                    </span>
-                  </div>
-                  <h3 className="text-xl font-bold mb-3">{init.title}</h3>
-                  <p className="text-gray-700 leading-relaxed">{init.description}</p>
-                </div>
+                <Card key={init.id}>
+                  <CardHeader>
+                    <CardTitle>{init.title}</CardTitle>
+                    <CardDescription>{init.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Badge variant="success">{humanize(init.status)}</Badge>
+                  </CardContent>
+                </Card>
               ))}
             </section>
           )}
         </div>
 
-        {/* Right Column */}
-        <div className="space-y-6">
-          {/* All Teams */}
-          <section>
-            <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-              All Teams
-            </h2>
-            <div className="space-y-2">
-              {allTeams.map((t) => (
-                <div
-                  key={t.id}
-                  className={`rounded-xl px-4 py-3 border text-sm transition-colors ${
-                    t.id === team.id
-                      ? "bg-black text-white border-black font-bold"
-                      : "bg-white border-gray-200 text-gray-700 hover:border-gray-300"
-                  }`}
-                >
-                  <p className="font-medium">{t.name}</p>
-                  {t.currentInitiative && (
-                    <p className={`text-xs mt-0.5 ${t.id === team.id ? "text-gray-300" : "text-gray-400"}`}>
-                      ↳ {t.currentInitiative}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
+        <aside className="flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <h2 className="type-h3">All teams</h2>
+            <ul className="flex flex-col gap-2">
+              {allTeams.map((t) => {
+                const mine = t.id === team.id;
+                return (
+                  <li
+                    key={t.id}
+                    className={cn("flex flex-col gap-0.5 rounded-xl border bg-card px-4 py-3", mine && "border-primary bg-accent")}
+                  >
+                    <span className="type-label flex items-center gap-2 text-foreground">
+                      {t.name}
+                      {mine && <Badge>Your team</Badge>}
+                    </span>
+                    {t.currentInitiative && <span className="type-small text-muted-foreground">{t.currentInitiative}</span>}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
-          {/* Quick Actions */}
-          <section>
-            <h2 className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">
-              Actions
-            </h2>
-            <div className="space-y-2">
-              <Link
-                href="/journey/workspace"
-                className="flex items-center justify-between w-full bg-black text-white rounded-xl px-4 py-3 text-sm font-bold hover:bg-gray-900 transition-colors"
-              >
-                <span>Active Assignment</span>
-                <span>→</span>
-              </Link>
-              <Link
-                href="/journey/company/architecture"
-                className="flex items-center justify-between w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm font-medium hover:border-gray-300 transition-colors"
-              >
-                <span>Team Architecture</span>
-                <span className="text-gray-400">→</span>
-              </Link>
-            </div>
-          </section>
-        </div>
+          <div className="flex flex-col divide-y rounded-xl border bg-card">
+            <Link href="/journey/workspace" className="type-small flex items-center justify-between px-4 py-3 text-foreground transition-colors hover:bg-muted">
+              Your assignment
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+            <Link href="/journey/company/architecture" className="type-small flex items-center justify-between px-4 py-3 text-foreground transition-colors hover:bg-muted">
+              Architecture
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+          </div>
+        </aside>
       </div>
-    </div>
+    </PageBody>
   );
 }

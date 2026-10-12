@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import { History } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
 import { ResumeJourney } from "@/components/ResumeJourney";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
 interface TimelineEvent {
   id: string;
   eventType: string;
@@ -32,68 +38,73 @@ export default function TimelinePage() {
       });
   }, [router]);
 
+  const header = (
+    <PageHeader
+      title="Activity"
+      description="Everything you have worked on, in order: decisions, code contributions and reviews."
+    />
+  );
+
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Fetching engineering notes...</div>
-      </div>
+      <PageBody>
+        {header}
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-20 w-full rounded-xl" />
+          ))}
+        </div>
+      </PageBody>
     );
   }
 
   return (
-    <div className="flex-1 w-full max-w-4xl mx-auto px-4 md:px-8 pt-6 md:pt-10 pb-24">
-      <div className="mb-10 border-b border-gray-200 dark:border-gray-800 pb-6">
-        <p className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#266DF0] mb-1">
-          Activity Stream & Portfolio
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-1">
-          Timeline & Activity
-        </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-          A chronological narrative of your architectural decisions, code contributions, and peer reviews.
-        </p>
-      </div>
+    <PageBody className="max-w-4xl">
+      {header}
 
       <ResumeJourney />
 
-      <div className="relative border-l border-gray-200 ml-4 space-y-12 pb-8">
-        {events.length === 0 ? (
-          <div className="pl-8 text-gray-500 font-medium max-w-sm">
-            Finish your first sprint to begin building your engineering portfolio.
-          </div>
-        ) : (
-          events.map((event, index) => {
-            const date = new Date(event.createdAt).toLocaleDateString(undefined, { 
-              month: 'long', 
-              day: 'numeric', 
-              year: 'numeric' 
+      {events.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <History />
+            </EmptyMedia>
+            <EmptyTitle>No activity yet</EmptyTitle>
+            <EmptyDescription>Finish your first sprint and your work will start appearing here.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ol className="relative ml-1.5 flex flex-col gap-10 border-l pb-2">
+          {events.map((event) => {
+            const date = new Date(event.createdAt).toLocaleDateString(undefined, {
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric'
             });
 
             return (
-              <div key={event.id} className="relative pl-8 group">
-                {/* Node */}
-                <div className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full border-2 border-white transition-colors
-                  ${event.eventType === 'RECEIVED_REVIEW' ? 'bg-[#266DF0]' : 'bg-black'}
-                `} />
-
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">{date}</span>
-                  <h3 className="text-xl font-medium tracking-tight mb-2 text-gray-900 group-hover:text-[#266DF0] transition-colors">{event.title}</h3>
-                  <p className="text-sm text-gray-500 leading-relaxed max-w-prose">{event.description}</p>
+              <li key={event.id} className="relative pl-7">
+                <span
+                  className={cn(
+                    "absolute -left-[5px] top-1.5 size-2.5 rounded-full ring-4 ring-background",
+                    event.eventType === 'RECEIVED_REVIEW' ? "bg-primary" : "bg-foreground"
+                  )}
+                />
+                <div className="flex flex-col gap-1">
+                  <span className="type-small text-muted-foreground">{date}</span>
+                  <h3 className="type-h3 text-foreground">{event.title}</h3>
+                  <p className="type-body max-w-prose text-muted-foreground">{event.description}</p>
                 </div>
-              </div>
+              </li>
             );
-          })
-        )}
-      </div>
-      
-      {events.length > 0 && (
-        <div className="ml-4 pl-8 pt-8">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
-            Journey Began
-          </div>
-        </div>
+          })}
+          <li className="relative pl-7">
+            <span className="absolute -left-[5px] top-1.5 size-2.5 rounded-full border bg-background ring-4 ring-background" />
+            <span className="type-small text-muted-foreground">Your journey began</span>
+          </li>
+        </ol>
       )}
-    </div>
+    </PageBody>
   );
 }

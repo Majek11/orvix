@@ -2,6 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
+import { AlertCircle, ArrowLeft, Check, ExternalLink, MessageSquare, Plus, RotateCcw, X } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
 import {
   submitReview,
   getReviewQueue,
@@ -27,12 +37,18 @@ interface FileComment {
   suggestion: string;
 }
 
+/** Native select styled like the Input component (no Select primitive is installed). */
+const selectCls =
+  "h-9 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:bg-input/30";
+
 function TextListInput({
+  id,
   label,
   placeholder,
   values,
   onChange,
 }: {
+  id: string;
   label: string;
   placeholder: string;
   values: string[];
@@ -40,21 +56,25 @@ function TextListInput({
 }) {
   const raw = values.join("\n");
   return (
-    <div>
-      <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5">
-        {label}
-      </label>
-      <textarea
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Textarea
+        id={id}
         rows={3}
         placeholder={placeholder}
         value={raw}
         onChange={(e) => onChange(e.target.value.split("\n").filter(Boolean))}
-        className="w-full px-4 py-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-indigo-500 bg-gray-50 resize-none"
       />
-      <p className="text-[10px] text-gray-400 mt-1">One item per line</p>
-    </div>
+      <FieldDescription>One item per line</FieldDescription>
+    </Field>
   );
 }
+
+const DECISION_OPTIONS: { value: ReviewDecision; label: string; icon: typeof Check }[] = [
+  { value: "APPROVED", label: "Approve", icon: Check },
+  { value: "CHANGES_REQUESTED", label: "Request changes", icon: RotateCcw },
+  { value: "COMMENT", label: "Comment only", icon: MessageSquare },
+];
 
 export default function SubmitReviewPage() {
   const router = useRouter();
@@ -111,7 +131,7 @@ export default function SubmitReviewPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!overallAssessment.trim()) {
-      setError("Overall assessment is required.");
+      setError("Write an overall assessment before submitting.");
       return;
     }
     setSubmitting(true);
@@ -137,303 +157,212 @@ export default function SubmitReviewPage() {
     try {
       await submitReview(linkId, request);
       router.push("/reviewer?submitted=1");
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex-1 w-full max-w-5xl mx-auto px-8 pt-10 pb-32">
-      {/* Header */}
-      <div className="mb-8">
-        <button
-          onClick={() => router.push("/reviewer")}
-          className="text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-black transition-colors flex items-center gap-2 mb-4"
-        >
-          ← Back to Queue
-        </button>
+    <PageBody>
+      <PageHeader
+        title={queueItem?.workTitle ?? "Engineering review"}
+        description="Review the pull request like an experienced colleague: what works, what concerns you and what must change before it ships."
+        actions={
+          <Button variant="ghost" onClick={() => router.push("/reviewer")}>
+            <ArrowLeft data-icon="inline-start" />
+            Review queue
+          </Button>
+        }
+      />
 
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-amber-500">
-            Peer Review Active
-          </span>
-        </div>
-
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-          Engineering Review Form
-        </h1>
-      </div>
-
-      {/* Context Card */}
-      {queueItem && (
-        <div className="mb-8 p-5 rounded-xl bg-gray-50 border border-gray-200 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Company</div>
-            <div className="font-medium text-gray-800">{queueItem.companyName}</div>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Sprint</div>
-            <div className="font-medium text-gray-800">{queueItem.sprintTitle}</div>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Engineer</div>
-            <div className="font-medium text-gray-800">{queueItem.engineerName}</div>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Iteration</div>
-            <div className="font-medium text-indigo-600">#{queueItem.iterationNumber}</div>
-          </div>
-          <div className="col-span-2 md:col-span-4">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">Task</div>
-            <div className="font-semibold text-gray-900">{queueItem.workTitle}</div>
-          </div>
-          <div className="col-span-2 md:col-span-4">
-            <a
-              href={queueItem.prUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 text-indigo-500 hover:text-indigo-700 font-medium text-xs"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-              PR #{queueItem.prNumber}: {queueItem.prTitle} ↗
-            </a>
-          </div>
-        </div>
+      {loadingContext ? (
+        <Skeleton className="h-28 w-full rounded-xl" />
+      ) : (
+        queueItem && (
+          <Card size="sm">
+            <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              {[
+                { label: "Company", value: queueItem.companyName },
+                { label: "Sprint", value: queueItem.sprintTitle },
+                { label: "Engineer", value: queueItem.engineerName },
+                { label: "Iteration", value: String(queueItem.iterationNumber) },
+              ].map((f) => (
+                <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="type-small text-muted-foreground">{f.label}</span>
+                  <span className="type-small truncate font-medium text-foreground">{f.value}</span>
+                </div>
+              ))}
+              <a
+                href={queueItem.prUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="type-small col-span-2 flex min-w-0 items-center gap-1.5 font-medium text-link hover:underline md:col-span-4"
+              >
+                <ExternalLink className="size-3.5 shrink-0" />
+                <span className="truncate">
+                  PR #{queueItem.prNumber}: {queueItem.prTitle}
+                </span>
+              </a>
+            </CardContent>
+          </Card>
+        )
       )}
 
       {error && (
-        <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
-          {error}
-        </div>
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertTitle>Review not submitted</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-10">
-        {/* Overall Assessment */}
-        <section>
-          <h2 className="text-base font-bold tracking-tight text-gray-900 mb-4 pb-2 border-b border-gray-100">
-            Overall Assessment
-          </h2>
-          <textarea
-            rows={5}
-            required
-            placeholder="Describe your overall impression of this implementation. What is working well? What are the main concerns? Think like an experienced engineer reviewing a colleague's PR..."
-            value={overallAssessment}
-            onChange={(e) => setOverallAssessment(e.target.value)}
-            className="w-full px-4 py-3 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-indigo-500 bg-gray-50 resize-none"
-          />
-        </section>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Overall assessment</CardTitle>
+            <CardDescription>Required. Your overall impression of this implementation.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              aria-label="Overall assessment"
+              rows={5}
+              required
+              placeholder="What is working well? What are the main concerns? Think like an experienced engineer reviewing a colleague's pull request."
+              value={overallAssessment}
+              onChange={(e) => setOverallAssessment(e.target.value)}
+            />
+          </CardContent>
+        </Card>
 
-        {/* Strengths, Concerns, Questions */}
-        <section>
-          <h2 className="text-base font-bold tracking-tight text-gray-900 mb-4 pb-2 border-b border-gray-100">
-            Qualitative Feedback
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <TextListInput
-              label="Strengths"
-              placeholder={"Clean service boundary\nGood use of transactions\nClear method names"}
-              values={strengths}
-              onChange={setStrengths}
-            />
-            <TextListInput
-              label="Concerns"
-              placeholder={"Retry catches all exceptions\nNo timeout configuration\nMissing null checks"}
-              values={concerns}
-              onChange={setConcerns}
-            />
-            <TextListInput
-              label="Questions"
-              placeholder={"Should validation errors be retried?\nWhat happens when the DB is down?\nIs the cache TTL intentional?"}
-              values={questions}
-              onChange={setQuestions}
-            />
-            <TextListInput
-              label="Suggestions"
-              placeholder={"Distinguish transient from permanent errors\nExtract TTL to configuration\nAdd circuit breaker"}
-              values={suggestions}
-              onChange={setSuggestions}
-            />
-            <TextListInput
-              label="Required Changes"
-              placeholder={"Scope retry to PaymentProviderException only\nAdd integration test for timeout scenario"}
-              values={requiredChanges}
-              onChange={setRequiredChanges}
-            />
-            <TextListInput
-              label="Optional Improvements"
-              placeholder={"Consider adding retry metrics\nJavadoc on public API methods"}
-              values={optionalImprovements}
-              onChange={setOptionalImprovements}
-            />
-          </div>
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Detailed feedback</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <TextListInput id="rv-strengths" label="Strengths" placeholder={"Clean service boundary\nGood use of transactions\nClear method names"} values={strengths} onChange={setStrengths} />
+            <TextListInput id="rv-concerns" label="Concerns" placeholder={"Retry catches all exceptions\nNo timeout configuration\nMissing null checks"} values={concerns} onChange={setConcerns} />
+            <TextListInput id="rv-questions" label="Questions" placeholder={"Should validation errors be retried?\nWhat happens when the DB is down?\nIs the cache TTL intentional?"} values={questions} onChange={setQuestions} />
+            <TextListInput id="rv-suggestions" label="Suggestions" placeholder={"Distinguish transient from permanent errors\nExtract TTL to configuration\nAdd circuit breaker"} values={suggestions} onChange={setSuggestions} />
+            <TextListInput id="rv-required" label="Required changes" placeholder={"Scope retry to PaymentProviderException only\nAdd integration test for timeout scenario"} values={requiredChanges} onChange={setRequiredChanges} />
+            <TextListInput id="rv-optional" label="Optional improvements" placeholder={"Consider adding retry metrics\nJavadoc on public API methods"} values={optionalImprovements} onChange={setOptionalImprovements} />
+          </CardContent>
+        </Card>
 
-        {/* Dimensions */}
-        <section>
-          <h2 className="text-base font-bold tracking-tight text-gray-900 mb-1 pb-2 border-b border-gray-100">
-            Engineering Dimensions
-          </h2>
-          <p className="text-xs text-gray-500 mb-4">Evaluate each dimension. Leave at "Not Evaluated" if not applicable.</p>
-          <div className="space-y-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Engineering dimensions</CardTitle>
+            <CardDescription>Evaluate each dimension. Leave it as not evaluated if it doesn&apos;t apply.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
             {ALL_DIMENSIONS.map((dim) => (
-              <div
-                key={dim.key}
-                className="p-4 rounded-lg border border-gray-200 bg-white grid grid-cols-1 md:grid-cols-3 gap-4 items-start"
-              >
-                <div>
-                  <div className="font-semibold text-sm text-gray-900">{dim.label}</div>
-                  <div className="text-xs text-gray-400 mt-0.5">{dim.description}</div>
+              <div key={dim.key} className="grid grid-cols-1 items-start gap-3 rounded-lg border p-4 md:grid-cols-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="type-label text-foreground">{dim.label}</span>
+                  <span className="type-small text-muted-foreground">{dim.description}</span>
                 </div>
-                <div>
-                  <select
-                    value={dimensions[dim.key].status}
-                    onChange={(e) =>
-                      setDimensions((prev) => ({
-                        ...prev,
-                        [dim.key]: { ...prev[dim.key], status: e.target.value as DimensionStatus },
-                      }))
-                    }
-                    className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-gray-50"
-                  >
-                    {DIMENSION_STATUS_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <input
-                    type="text"
-                    placeholder="Notes (optional)"
-                    value={dimensions[dim.key].notes}
-                    onChange={(e) =>
-                      setDimensions((prev) => ({
-                        ...prev,
-                        [dim.key]: { ...prev[dim.key], notes: e.target.value },
-                      }))
-                    }
-                    className="w-full border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-gray-50"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* File Comments */}
-        <section>
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-100">
-            <div>
-              <h2 className="text-base font-bold tracking-tight text-gray-900">File Comments</h2>
-              <p className="text-xs text-gray-500 mt-0.5">Attach concerns to specific files or code locations.</p>
-            </div>
-            <button
-              type="button"
-              onClick={addFileComment}
-              className="text-xs font-bold uppercase tracking-widest text-indigo-600 hover:text-indigo-800 transition-colors border border-indigo-200 px-3 py-1.5 rounded-md"
-            >
-              + Add Comment
-            </button>
-          </div>
-
-          {fileComments.length === 0 && (
-            <div className="text-center py-8 text-gray-400 border border-dashed border-gray-200 rounded-lg text-sm">
-              No file comments yet. Click "Add Comment" to attach concerns to specific code locations.
-            </div>
-          )}
-
-          <div className="space-y-4">
-            {fileComments.map((comment, idx) => (
-              <div key={idx} className="p-4 rounded-lg border border-gray-200 bg-gray-50 relative">
-                <button
-                  type="button"
-                  onClick={() => removeFileComment(idx)}
-                  className="absolute top-3 right-3 text-gray-300 hover:text-red-400 text-lg leading-none"
+                <select
+                  aria-label={`${dim.label} status`}
+                  value={dimensions[dim.key].status}
+                  onChange={(e) =>
+                    setDimensions((prev) => ({
+                      ...prev,
+                      [dim.key]: { ...prev[dim.key], status: e.target.value as DimensionStatus },
+                    }))
+                  }
+                  className={selectCls}
                 >
-                  ×
-                </button>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="File: e.g. PaymentService.java"
-                    value={comment.filePath}
-                    onChange={(e) => updateFileComment(idx, "filePath", e.target.value)}
-                    className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-white font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Line range: e.g. 40-48"
-                    value={comment.lineRange}
-                    onChange={(e) => updateFileComment(idx, "lineRange", e.target.value)}
-                    className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-white font-mono"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Concern: What's the issue?"
-                    value={comment.concern}
-                    onChange={(e) => updateFileComment(idx, "concern", e.target.value)}
-                    className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Question: What to think about?"
-                    value={comment.question}
-                    onChange={(e) => updateFileComment(idx, "question", e.target.value)}
-                    className="border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Suggestion: What to do instead?"
-                    value={comment.suggestion}
-                    onChange={(e) => updateFileComment(idx, "suggestion", e.target.value)}
-                    className="col-span-1 md:col-span-2 border border-gray-200 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 bg-white"
-                  />
+                  {DIMENSION_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  aria-label={`${dim.label} notes`}
+                  placeholder="Notes (optional)"
+                  value={dimensions[dim.key].notes}
+                  onChange={(e) =>
+                    setDimensions((prev) => ({
+                      ...prev,
+                      [dim.key]: { ...prev[dim.key], notes: e.target.value },
+                    }))
+                  }
+                />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>File comments</CardTitle>
+            <CardDescription>Attach concerns to specific files or code locations.</CardDescription>
+            <CardAction>
+              <Button type="button" variant="outline" size="sm" onClick={addFileComment}>
+                <Plus data-icon="inline-start" />
+                Add comment
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {fileComments.length === 0 && (
+              <p className="type-small rounded-lg border border-dashed p-6 text-center text-muted-foreground">
+                No file comments yet. Add one to point at a specific file and line range.
+              </p>
+            )}
+            {fileComments.map((comment, idx) => (
+              <div key={idx} className="flex flex-col gap-3 rounded-lg border bg-muted p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="type-label text-foreground">Comment {idx + 1}</span>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => removeFileComment(idx)} aria-label={`Remove comment ${idx + 1}`}>
+                    <X />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <Input aria-label="File path" className="font-mono" placeholder="File, e.g. PaymentService.java" value={comment.filePath} onChange={(e) => updateFileComment(idx, "filePath", e.target.value)} />
+                  <Input aria-label="Line range" className="font-mono" placeholder="Line range, e.g. 40-48" value={comment.lineRange} onChange={(e) => updateFileComment(idx, "lineRange", e.target.value)} />
+                  <Input aria-label="Concern" placeholder="Concern: what is the issue?" value={comment.concern} onChange={(e) => updateFileComment(idx, "concern", e.target.value)} />
+                  <Input aria-label="Question" placeholder="Question: what should they think about?" value={comment.question} onChange={(e) => updateFileComment(idx, "question", e.target.value)} />
+                  <Input aria-label="Suggestion" className="md:col-span-2" placeholder="Suggestion: what to do instead?" value={comment.suggestion} onChange={(e) => updateFileComment(idx, "suggestion", e.target.value)} />
                 </div>
               </div>
             ))}
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
-        {/* Decision & Submit */}
-        <section className="bg-white rounded-xl border border-gray-200 p-6">
-          <h2 className="text-base font-bold tracking-tight text-gray-900 mb-4">Final Decision</h2>
-          <div className="grid grid-cols-3 gap-3 mb-6">
-            {(
-              [
-                { value: "APPROVED", label: "✓ Approved", cls: "border-emerald-300 bg-emerald-50 text-emerald-700" },
-                { value: "CHANGES_REQUESTED", label: "↺ Changes Requested", cls: "border-amber-300 bg-amber-50 text-amber-700" },
-                { value: "COMMENT", label: "● Comment Only", cls: "border-gray-300 bg-gray-50 text-gray-700" },
-              ] as { value: ReviewDecision; label: string; cls: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setDecision(opt.value)}
-                className={`py-3 rounded-lg border-2 text-xs font-bold uppercase tracking-widest transition-all ${
-                  decision === opt.value
-                    ? opt.cls + " ring-2 ring-offset-1 ring-current"
-                    : "border-gray-200 text-gray-400 hover:border-gray-300"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting || !overallAssessment.trim()}
-            className="w-full py-4 rounded-lg bg-black text-white text-sm font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {submitting ? "Submitting Review..." : "Submit Engineering Review"}
-          </button>
-        </section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Decision</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Review decision">
+              {DECISION_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const selected = decision === opt.value;
+                return (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    variant={selected ? "default" : "outline"}
+                    className="h-11"
+                    onClick={() => setDecision(opt.value)}
+                  >
+                    <Icon data-icon="inline-start" />
+                    {opt.label}
+                  </Button>
+                );
+              })}
+            </div>
+            <Button type="submit" size="lg" disabled={submitting || !overallAssessment.trim()}>
+              {submitting && <Spinner data-icon="inline-start" />}
+              {submitting ? "Submitting review" : "Submit review"}
+            </Button>
+          </CardContent>
+        </Card>
       </form>
-    </div>
+    </PageBody>
   );
 }

@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { fetchWithAuth } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Inbox, MessageSquareText } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface PendingReview {
   submissionId: string;
@@ -26,7 +35,8 @@ export default function ReviewsPage() {
   const [pending, setPending] = useState<PendingReview[]>([]);
   const [received, setReceived] = useState<ReceivedReview[]>([]);
   const [loading, setLoading] = useState(true);
-  const [hasTrackedReview, setHasTrackedReview] = useState(false);
+  // Record the "review received" milestone once per visit.
+  const hasTrackedReview = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -49,95 +59,122 @@ export default function ReviewsPage() {
   }, [router]);
 
   useEffect(() => {
-    if (activeTab === 'received' && received.length > 0 && !hasTrackedReview) {
+    if (activeTab === 'received' && received.length > 0 && !hasTrackedReview.current) {
       fetchWithAuth("/journey/milestone", {
         method: "POST",
         body: JSON.stringify({ milestone: "review_received", resourceId: received[0].reviewId })
       }).catch(() => {});
-      setHasTrackedReview(true);
+      hasTrackedReview.current = true;
     }
-  }, [activeTab, received, hasTrackedReview]);
+  }, [activeTab, received]);
+
+  const header = (
+    <PageHeader
+      title="Reviews"
+      description="Feedback on your own submissions, and submissions from other engineers waiting for your review."
+    />
+  );
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest animate-pulse">Fetching engineering feedback...</div>
-      </div>
+      <PageBody>
+        {header}
+        <Skeleton className="h-8 w-64 rounded-lg" />
+        <div className="flex flex-col gap-3">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-[120px] rounded-xl" />
+          ))}
+        </div>
+      </PageBody>
     );
   }
 
   return (
-    <div className="flex-1 w-full max-w-5xl mx-auto px-8 pt-16 pb-24">
-      <div className="flex items-end justify-between mb-12 border-b border-gray-200 pb-4">
-        <h1 className="text-4xl font-medium tracking-tight">Engineering Feedback</h1>
-        
-        <div className="flex items-center space-x-8">
-          <button 
-            onClick={() => setActiveTab('pending')}
-            className={`text-xs font-bold tracking-widest uppercase transition-colors ${activeTab === 'pending' ? 'text-[#266DF0]' : 'text-gray-400 hover:text-black'}`}
-          >
-            Pending Reviews {pending.length > 0 && `(${pending.length})`}
-          </button>
-          <button 
-            onClick={() => setActiveTab('received')}
-            className={`text-xs font-bold tracking-widest uppercase transition-colors ${activeTab === 'received' ? 'text-[#266DF0]' : 'text-gray-400 hover:text-black'}`}
-          >
-            Received Feedback
-          </button>
-        </div>
-      </div>
+    <PageBody>
+      {header}
 
-      {activeTab === 'pending' && (
-        <div className="space-y-6">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "pending" | "received")}>
+        <TabsList>
+          <TabsTrigger value="pending">
+            Waiting for your review
+            {pending.length > 0 && (
+              <Badge variant="secondary" className="ml-1">
+                {pending.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="received">Feedback you received</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pending" className="flex flex-col gap-3 pt-4">
           {pending.length === 0 ? (
-            <div className="p-12 text-center border border-gray-200 text-gray-500 bg-gray-50 rounded-lg">
-              No submissions are currently awaiting your review.
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Inbox />
+                </EmptyMedia>
+                <EmptyTitle>Nothing to review right now</EmptyTitle>
+                <EmptyDescription>Submissions from other engineers appear here when they need a review.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
-            pending.map(p => (
-              <div key={p.submissionId} className="border border-gray-200 p-8 hover:border-[#266DF0] transition-colors bg-white rounded-xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#266DF0] mb-2">Needs Review</div>
-                  <h2 className="text-2xl font-medium tracking-tight mb-2">{p.experienceTitle}</h2>
-                  <p className="text-sm text-gray-500 line-clamp-2 max-w-2xl">{p.submissionContent}</p>
+            pending.map((p) => (
+              <div
+                key={p.submissionId}
+                className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-5 shadow-xs md:flex-row md:items-center"
+              >
+                <div className="flex min-w-0 flex-col gap-2">
+                  <Badge variant="alert" className="w-fit">
+                    Needs review
+                  </Badge>
+                  <h2 className="type-h3 text-foreground">{p.experienceTitle}</h2>
+                  <p className="type-small line-clamp-2 max-w-2xl text-muted-foreground">{p.submissionContent}</p>
                 </div>
-                <Link 
-                  href={`/reviews/${p.submissionId}`}
-                  className="shrink-0 bg-black text-white px-6 py-3 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors"
-                >
-                  REVIEW ARCHITECTURE
+                <Link href={`/reviews/${p.submissionId}`} className={cn(buttonVariants(), "shrink-0")}>
+                  Review submission
                 </Link>
               </div>
             ))
           )}
-        </div>
-      )}
+        </TabsContent>
 
-      {activeTab === 'received' && (
-        <div className="space-y-12">
+        <TabsContent value="received" className="flex flex-col gap-4 pt-4">
           {received.length === 0 ? (
-            <div className="p-12 text-center border border-gray-200 text-gray-500 font-medium bg-gray-50 rounded-lg max-w-2xl mx-auto">
-              Complete engineering work to receive your first review.
-            </div>
+            <Empty className="border">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MessageSquareText />
+                </EmptyMedia>
+                <EmptyTitle>No feedback yet</EmptyTitle>
+                <EmptyDescription>Complete a scenario and your first review will appear here.</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Link href="/experiences" className={cn(buttonVariants({ variant: "outline" }))}>
+                  Browse scenarios
+                </Link>
+              </EmptyContent>
+            </Empty>
           ) : (
-            received.map(r => (
-              <div key={r.reviewId} className="border-l-4 border-[#266DF0] pl-8 py-2">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">
-                  Feedback on: {r.experienceTitle}
-                </div>
-                <div className="bg-gray-50 p-6 rounded-lg mb-6 border border-gray-100">
-                  <div className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4">Your Submission</div>
-                  <p className="text-sm text-gray-600 whitespace-pre-wrap font-mono leading-relaxed">{r.submissionContent}</p>
-                </div>
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-widest text-[#266DF0] mb-4">Engineer Feedback</div>
-                  <p className="text-lg text-gray-800 leading-relaxed whitespace-pre-wrap">{r.feedback}</p>
-                </div>
-              </div>
+            received.map((r) => (
+              <Card key={r.reviewId}>
+                <CardHeader>
+                  <CardTitle>{r.experienceTitle}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-2 rounded-lg border bg-muted p-4">
+                    <span className="type-label text-muted-foreground">Your submission</span>
+                    <p className="type-code whitespace-pre-wrap text-foreground">{r.submissionContent}</p>
+                  </div>
+                  <div className="flex flex-col gap-2 border-l-2 border-primary pl-4">
+                    <span className="type-label text-link">Reviewer feedback</span>
+                    <p className="type-body whitespace-pre-wrap text-foreground">{r.feedback}</p>
+                  </div>
+                </CardContent>
+              </Card>
             ))
           )}
-        </div>
-      )}
-    </div>
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }

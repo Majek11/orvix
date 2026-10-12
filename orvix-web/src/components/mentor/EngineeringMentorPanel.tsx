@@ -1,7 +1,36 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { Lightbulb, Lock, Send, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { fetchWithAuth } from '@/lib/api';
+import { cn } from '@/lib/utils';
+
+const RESPONSE_TYPE_LABEL: Record<MentorResponseType, string> = {
+  QUESTION: 'Question',
+  CHALLENGE: 'Challenge',
+  HINT: 'Hint',
+  EXPLANATION: 'Explanation',
+  CLARIFICATION: 'Clarification',
+  SUMMARY: 'Summary',
+};
+
+const MODES: { id: MentorMode; label: string }[] = [
+  { id: 'BEFORE_WORK', label: 'Before starting' },
+  { id: 'DURING_WORK', label: 'Design' },
+  { id: 'AFTER_SUBMISSION', label: 'After the PR' },
+  { id: 'REVIEW_RESPONSE', label: 'Review feedback' },
+];
+
+const QUICK_PROMPTS = [
+  'How do I handle external service timeouts?',
+  'What are the trade-offs of sync vs async processing?',
+  'How should I structure the tests for this?',
+  'Which logs would confirm connection pool starvation?',
+];
 
 export type MentorMode = 'BEFORE_WORK' | 'DURING_WORK' | 'AFTER_SUBMISSION' | 'REVIEW_RESPONSE';
 export type MentorResponseType = 'QUESTION' | 'HINT' | 'EXPLANATION' | 'CHALLENGE' | 'CLARIFICATION' | 'SUMMARY';
@@ -76,7 +105,7 @@ export default function EngineeringMentorPanel({
       })
       .catch((err) => {
         if (isMounted) {
-          setError(err.message || 'Failed to initialize engineering mentor session');
+          setError((err instanceof Error && err.message) || 'Failed to initialize engineering mentor session');
         }
       })
       .finally(() => {
@@ -113,8 +142,8 @@ export default function EngineeringMentorPanel({
       });
       setSession(updatedSession);
       setMessages(updatedSession.messages || []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to send message to mentor');
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || 'Failed to send message to mentor');
     } finally {
       setLoading(false);
     }
@@ -132,197 +161,134 @@ export default function EngineeringMentorPanel({
       });
       setSession((prev) => (prev ? { ...prev, currentHintLevel: hintRes.hintLevel } : null));
       setMessages((prev) => [...prev, hintRes.hintMessage]);
-    } catch (err: any) {
-      setError(err.message || 'Failed to request hint');
+    } catch (err: unknown) {
+      setError((err instanceof Error && err.message) || 'Failed to request hint');
     } finally {
       setHintLoading(false);
     }
   };
 
-  const getResponseTypeBadge = (type?: MentorResponseType) => {
-    switch (type) {
-      case 'QUESTION':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">SOCRATIC QUESTION</span>;
-      case 'CHALLENGE':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-purple-500/20 text-purple-400 border border-purple-500/30">DESIGN CHALLENGE</span>;
-      case 'HINT':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">SOCRATIC HINT</span>;
-      case 'EXPLANATION':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">CONCEPT EXPLANATION</span>;
-      case 'CLARIFICATION':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">REQUIREMENT CLARIFICATION</span>;
-      case 'SUMMARY':
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">REFLECTION SUMMARY</span>;
-      default:
-        return <span className="px-2 py-0.5 text-xs font-semibold rounded bg-slate-500/20 text-slate-400 border border-slate-500/30">MENTOR GUIDANCE</span>;
-    }
-  };
-
   return (
-    <div className="bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden shadow-2xl flex flex-col h-[650px] backdrop-blur-md">
+    <div className="flex h-[650px] flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
       {/* Header */}
-      <div className="px-5 py-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
-            M
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              Orvix Engineering Mentor
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            </h3>
-            <p className="text-xs text-slate-400">
-              {companyName} • {productName} Context Active
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <div className="flex min-w-0 flex-col">
+          <span className="type-label">AI mentor</span>
+          <span className="type-small truncate text-muted-foreground">
+            Context: {companyName}, {productName}
+          </span>
         </div>
-
-        {/* Progressive Hint Button */}
         {session && (
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleRequestHint}
             disabled={hintLoading || session.currentHintLevel >= 3}
-            className={`px-3 py-1.5 text-xs font-mono font-medium rounded-lg transition flex items-center gap-1.5 border ${
-              session.currentHintLevel >= 3
-                ? 'bg-slate-800/50 text-slate-500 border-slate-700/40 cursor-not-allowed'
-                : 'bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20 shadow-sm'
-            }`}
           >
-            {hintLoading ? 'Generating Hint...' : `Request Hint (${session.currentHintLevel}/3)`}
-          </button>
+            {hintLoading ? <Spinner data-icon="inline-start" /> : <Lightbulb data-icon="inline-start" />}
+            {hintLoading ? 'Getting a hint' : `Hint ${session.currentHintLevel} of 3`}
+          </Button>
         )}
       </div>
 
-      {/* Mode Selector */}
-      <div className="px-5 py-2.5 bg-slate-900/60 border-b border-slate-800/80 flex items-center gap-2 overflow-x-auto scrollbar-none font-mono">
-        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mr-1">Mode:</span>
-        {(
-          [
-            { id: 'BEFORE_WORK', label: '1. Before Starting' },
-            { id: 'DURING_WORK', label: '2. Architecture & Design' },
-            { id: 'AFTER_SUBMISSION', label: '3. Post-PR Reflection' },
-            { id: 'REVIEW_RESPONSE', label: '4. Review Feedback' }
-          ] as { id: MentorMode; label: string }[]
-        ).map((m) => (
-          <button
+      {/* Mode */}
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2" role="group" aria-label="Mentor mode">
+        {MODES.map((m) => (
+          <Button
             key={m.id}
+            size="xs"
+            variant={activeMode === m.id ? 'secondary' : 'ghost'}
+            aria-pressed={activeMode === m.id}
             onClick={() => setActiveMode(m.id)}
-            className={`px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap transition uppercase tracking-wider ${
-              activeMode === m.id
-                ? 'bg-indigo-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-800/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800 font-semibold'
-            }`}
+            className="shrink-0"
           >
             {m.label}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {/* Message Thread */}
-      <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-gradient-to-b from-slate-950/40 to-slate-900/40">
+      {/* Thread */}
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
         {messages.length === 0 && !loading && (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500">
-            <p className="text-sm font-medium text-slate-400">Ask the Senior Mentor about architectural tradeoffs or requirements.</p>
-            <p className="text-xs text-slate-500 max-w-md mt-1">
-              The mentor guides with Socratic questions and challenges, avoiding raw solution code.
+          <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
+            <p className="type-body font-medium">Ask about trade-offs or requirements</p>
+            <p className="type-small max-w-md text-muted-foreground">
+              The mentor guides you with questions and challenges rather than handing over solution code.
             </p>
           </div>
         )}
 
-        {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`flex flex-col ${msg.sender === 'ENGINEER' ? 'items-end' : 'items-start'}`}
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                {msg.sender === 'ENGINEER' ? 'You (Engineer)' : 'Senior Principal Mentor'}
-              </span>
-              {msg.sender === 'MENTOR' && getResponseTypeBadge(msg.responseType)}
-              {msg.hintLevel && (
-                <span className="text-[10px] font-medium px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded">
-                  Level {msg.hintLevel}
-                </span>
-              )}
+        {messages.map((msg) => {
+          const mine = msg.sender === 'ENGINEER';
+          return (
+            <div key={msg.id} className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] text-muted-foreground">{mine ? 'You' : 'Mentor'}</span>
+                {!mine && msg.responseType && <Badge variant="secondary">{RESPONSE_TYPE_LABEL[msg.responseType]}</Badge>}
+                {msg.hintLevel && <Badge variant="alert">Hint {msg.hintLevel}</Badge>}
+              </div>
+              <div
+                className={cn(
+                  'type-small max-w-[85%] whitespace-pre-wrap rounded-xl px-4 py-3',
+                  mine ? 'rounded-br-sm bg-primary text-primary-foreground' : 'rounded-bl-sm border bg-surface text-foreground'
+                )}
+              >
+                {msg.content}
+              </div>
             </div>
-
-            <div
-              className={`max-w-[85%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
-                msg.sender === 'ENGINEER'
-                  ? 'bg-indigo-600 text-white rounded-br-none shadow-md'
-                  : 'bg-slate-800/90 text-slate-200 border border-slate-700/60 rounded-bl-none shadow-md'
-              }`}
-            >
-              <div className="whitespace-pre-wrap">{msg.content}</div>
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         {loading && (
-          <div className="flex items-center gap-3 text-slate-400 text-xs py-2">
-            <div className="flex space-x-1">
-              <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce"></div>
-              <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:0.2s]"></div>
-              <div className="w-2 h-2 bg-indigo-500 rounded-full animate-bounce [animation-delay:0.4s]"></div>
-            </div>
-            <span>Mentor evaluating architecture & context...</span>
-          </div>
+          <span className="type-small flex items-center gap-2 text-muted-foreground">
+            <Spinner /> Mentor is thinking
+          </span>
         )}
 
         {error && (
-          <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-xs flex items-center justify-between">
+          <div className="type-small flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive">
             <span>{error}</span>
-            <button onClick={() => setError(null)} className="text-red-400 hover:text-red-300 ml-2">
-              ✕
-            </button>
+            <Button variant="ghost" size="icon-xs" onClick={() => setError(null)} aria-label="Dismiss error">
+              <X />
+            </Button>
           </div>
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Quick Prompt Chips */}
-      <div className="px-4 py-2 bg-slate-950/70 border-t border-slate-800/60 flex items-center gap-2 overflow-x-auto">
-        <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0">Quick Prompts:</span>
-        {[
-          "How do I handle external service timeouts?",
-          "What trade-offs exist for sync vs async processing?",
-          "How should I structure unit tests for this?",
-          "What logs confirm connection pool starvation?"
-        ].map((chip, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => setInputContent(chip)}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium rounded-full border border-slate-700 whitespace-nowrap transition-colors"
-          >
+      {/* Quick prompts */}
+      <div className="flex items-center gap-2 overflow-x-auto border-t px-4 py-2">
+        <span className="type-small shrink-0 text-muted-foreground">Try:</span>
+        {QUICK_PROMPTS.map((chip) => (
+          <Button key={chip} type="button" size="xs" variant="outline" className="shrink-0 rounded-full" onClick={() => setInputContent(chip)}>
             {chip}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {/* Input Area */}
-      <form onSubmit={handleSendMessage} className="p-4 bg-slate-950/90 border-t border-slate-800">
-        <div className="relative flex items-center">
-          <input
-            type="text"
+      {/* Input */}
+      <form onSubmit={handleSendMessage} className="flex flex-col gap-2 border-t p-3">
+        <div className="flex gap-2">
+          <Input
             value={inputContent}
             onChange={(e) => setInputContent(e.target.value)}
-            placeholder="Ask mentor a Socratic question or propose a design tradeoff..."
+            placeholder="Ask a question or propose a trade-off"
+            aria-label="Message the mentor"
             disabled={loading}
-            className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-4 py-3 pr-24 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+            className="flex-1"
           />
-          <button
-            type="submit"
-            disabled={loading || !inputContent.trim()}
-            className="absolute right-2 px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition shadow-sm"
-          >
-            {loading ? 'Sending...' : 'Ask Mentor'}
-          </button>
+          <Button type="submit" disabled={loading || !inputContent.trim()}>
+            <Send data-icon="inline-start" />
+            Send
+          </Button>
         </div>
-        <div className="flex justify-between items-center mt-2 px-1 text-[11px] text-slate-500">
-          <span>🔒 Secrets & credentials automatically sanitized</span>
-          <span>Max 50 messages / session</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <Lock className="size-3" />
+            Secrets and credentials are removed before sending
+          </span>
+          <span>Up to 50 messages per session</span>
         </div>
       </form>
     </div>

@@ -1,13 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchWithAuth } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check, GitPullRequest, MessageSquare } from "lucide-react";
+import { PageBody } from "@/components/app/PageHeader";
 import { GitHubWorkflowManager } from "@/components/github/GitHubWorkflowManager";
 import { EngineerReviewPanel } from "@/components/review/EngineerReviewPanel";
 import EngineeringMentorPanel from "@/components/mentor/EngineeringMentorPanel";
-import { Skeleton, CardSkeleton } from "@/components/ui/Skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const humanise = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+
+const TABS: { id: WorkspaceTab; label: string }[] = [
+  { id: "spec", label: "Specification" },
+  { id: "repo", label: "Environment" },
+  { id: "workflow", label: "Pull request and review" },
+  { id: "mentor", label: "Mentor" },
+];
 
 interface WorkspaceData {
   id?: string;
@@ -71,28 +88,29 @@ export default function WorkspacePage() {
 
   if (loading) {
     return (
-      <div className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 py-8 space-y-6">
-        <Skeleton className="h-10 w-1/3" />
-        <Skeleton className="h-6 w-2/3" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
+      <PageBody>
+        <Skeleton className="h-8 w-1/3" />
+        <Skeleton className="h-5 w-2/3" />
+        <div className="grid grid-cols-1 gap-6 pt-2 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-40 w-full rounded-xl" />
+          ))}
         </div>
-      </div>
+      </PageBody>
     );
   }
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12 flex-col space-y-4">
-        <div className="text-red-500 font-medium bg-red-50 p-6 rounded-lg border border-red-100">
-          Workspace Error: {error}
-        </div>
-        <Link href="/journey/catalog" className="text-xs font-bold uppercase tracking-widest hover:underline">
-          Return to Catalog
+      <PageBody className="max-w-3xl">
+        <Alert variant="destructive">
+          <AlertTitle>Your workspace couldn&apos;t be loaded</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+        <Link href="/journey/catalog" className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
+          Browse tracks
         </Link>
-      </div>
+      </PageBody>
     );
   }
 
@@ -100,312 +118,271 @@ export default function WorkspacePage() {
 
   const totalCriteria = data.assignment.acceptanceCriteria.length;
   const doneCriteriaCount = Object.values(completedCriteria).filter(Boolean).length;
+  const percentDone = totalCriteria ? Math.round((doneCriteriaCount / totalCriteria) * 100) : 0;
 
   return (
-    <div className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 pt-6 pb-20 flex flex-col space-y-6">
-      
-      {/* 1. Header & Quick Action Bar */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 md:p-8 shadow-xs space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-gray-100">
-          <div className="space-y-1">
-            <div className="flex items-center space-x-3">
-              <span className="px-2.5 py-1 bg-[#266DF0] text-white text-[10px] font-mono font-extrabold uppercase tracking-widest rounded shadow-xs">
-                {data.assignment.category}
-              </span>
-              <span className="px-2.5 py-1 bg-gray-100 text-gray-700 text-[10px] font-mono font-extrabold uppercase tracking-widest rounded border border-gray-200">
-                {data.assignment.difficulty} • ~{data.assignment.estimatedMinutes} MIN
-              </span>
-              <span className="text-xs font-mono text-gray-400">
-                {data.company.name} / {data.company.teamName}
+    <PageBody>
+      {/* Assignment header */}
+      <div className="flex flex-col gap-4 border-b pb-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge>{humanise(data.assignment.category)}</Badge>
+              <Badge variant="secondary">
+                {humanise(data.assignment.difficulty)}, about {data.assignment.estimatedMinutes} min
+              </Badge>
+              <span className="type-small text-muted-foreground">
+                {data.company.name}, {data.company.teamName}
               </span>
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 mt-2">
-              {data.assignment.title}
-            </h1>
+            <h1 className="type-h2">{data.assignment.title}</h1>
           </div>
-
-          {/* Quick Tab Switch Buttons */}
-          <div className="flex items-center space-x-2 shrink-0">
-            <button
-              onClick={() => setActiveTab("workflow")}
-              className="px-4 py-2 bg-[#266DF0] hover:bg-blue-600 text-white rounded-lg text-xs font-mono font-bold uppercase tracking-wider transition-colors shadow-xs"
-            >
-              PR & Review
-            </button>
-            <button
-              onClick={() => setActiveTab("mentor")}
-              className="px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-lg text-xs font-mono font-bold uppercase tracking-wider transition-colors shadow-xs"
-            >
-              Ask Mentor
-            </button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="outline" onClick={() => setActiveTab("mentor")}>
+              <MessageSquare data-icon="inline-start" />
+              Ask the mentor
+            </Button>
+            <Button onClick={() => setActiveTab("workflow")}>
+              <GitPullRequest data-icon="inline-start" />
+              Pull request
+            </Button>
           </div>
         </div>
 
-        <p className="text-sm text-gray-600 leading-relaxed max-w-3xl">
-          {data.assignment.description}
-        </p>
+        <p className="type-body max-w-3xl text-muted-foreground">{data.assignment.description}</p>
 
-        {/* Acceptance Progress Bar */}
         {totalCriteria > 0 && (
-          <div className="pt-2 flex items-center space-x-4">
-            <div className="flex-1 bg-gray-100 h-2 rounded-full overflow-hidden border border-gray-200">
-              <div
-                className="bg-[#266DF0] h-full transition-all duration-300"
-                style={{ width: `${Math.round((doneCriteriaCount / totalCriteria) * 100)}%` }}
-              />
+          <div className="flex items-center gap-3">
+            <div
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuenow={percentDone}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Acceptance criteria met"
+            >
+              <div className="h-full bg-primary transition-[width] duration-300 ease-snappy" style={{ width: `${percentDone}%` }} />
             </div>
-            <span className="text-xs font-mono font-bold text-gray-700">
-              {doneCriteriaCount}/{totalCriteria} Criteria Met
+            <span className="type-small shrink-0 text-muted-foreground">
+              {doneCriteriaCount} of {totalCriteria} criteria met
             </span>
           </div>
         )}
       </div>
 
-      {/* 2. Main Tabbed Navigation Bar */}
-      <div className="flex border-b border-gray-200 space-x-1 overflow-x-auto bg-white rounded-xl p-1.5 border shadow-xs font-mono">
-        {(
-          [
-            { id: "spec", label: "Specification & Criteria" },
-            { id: "repo", label: "Dev Environment" },
-            { id: "workflow", label: "PR & Code Review" },
-            { id: "mentor", label: "Senior AI Mentor" },
-          ] as { id: WorkspaceTab; label: string }[]
-        ).map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 py-2.5 px-4 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all text-center ${
-                isActive
-                  ? "bg-black text-white shadow-xs font-semibold"
-                  : "text-gray-500 hover:text-black hover:bg-gray-50 font-semibold"
-              }`}
-            >
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as WorkspaceTab)} className="gap-6">
+        <TabsList className="h-auto w-full max-w-full justify-start overflow-x-auto sm:w-fit">
+          {TABS.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id} className="flex-none px-3 py-1.5">
               {tab.label}
-            </button>
-          );
-        })}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      {/* 3. Tab Content Panels */}
-      
-      {/* TAB 1: Specification & Criteria */}
-      {activeTab === "spec" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 space-y-6">
-            {/* Acceptance Criteria Checklist */}
-            {data.assignment.acceptanceCriteria.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-4">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">
-                  Acceptance Criteria Checklist
-                </h2>
-                <div className="space-y-2.5">
-                  {data.assignment.acceptanceCriteria.map((ac, idx) => {
-                    const isChecked = !!completedCriteria[idx];
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => toggleCriteria(idx)}
-                        className={`p-3.5 rounded-lg border transition-all cursor-pointer flex items-start space-x-3 ${
-                          isChecked
-                            ? "bg-emerald-50/60 border-emerald-200 text-emerald-950"
-                            : "bg-gray-50/60 border-gray-200 text-gray-800 hover:border-gray-300"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => {}}
-                          className="mt-0.5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                        />
-                        <span className={`text-xs leading-relaxed ${isChecked ? "line-through opacity-80 font-medium" : "font-semibold"}`}>
-                          {ac}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+        {/* Specification */}
+        <TabsContent value="spec">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+              {totalCriteria > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Acceptance criteria</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="flex flex-col gap-2">
+                      {data.assignment.acceptanceCriteria.map((ac, idx) => {
+                        const isChecked = !!completedCriteria[idx];
+                        return (
+                          <li key={idx}>
+                            <label
+                              className={cn(
+                                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors",
+                                isChecked ? "border-success/30 bg-success-soft" : "bg-surface hover:border-foreground/20"
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleCriteria(idx)}
+                                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[var(--primary)]"
+                              />
+                              <span className={cn("type-small", isChecked && "text-muted-foreground line-through")}>{ac}</span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
 
-            {/* Business Context */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Business Context</h2>
-              <p className="text-xs text-gray-800 leading-relaxed whitespace-pre-wrap">
-                {data.assignment.businessContext}
-              </p>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Business context</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="type-body whitespace-pre-wrap">{data.assignment.businessContext}</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Engineering context</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="type-body whitespace-pre-wrap rounded-lg bg-surface p-4">{data.assignment.engineeringContext}</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Requirements</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="type-body whitespace-pre-wrap">{data.assignment.requirements}</p>
+                </CardContent>
+              </Card>
             </div>
 
-            {/* Engineering Context */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-[#266DF0]">Engineering Context</h2>
-              <div className="bg-[#FAFAFA] border border-gray-200 p-4 rounded-lg text-xs text-gray-700 leading-relaxed font-mono whitespace-pre-wrap">
-                {data.assignment.engineeringContext}
-              </div>
-            </div>
+            <div className="flex min-w-0 flex-col gap-6 lg:col-span-4">
+              {data.assignment.completionRequirements.length > 0 && (
+                <Card className="bg-accent">
+                  <CardHeader>
+                    <CardTitle className="text-accent-foreground">Definition of done</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="flex flex-col gap-2">
+                      {data.assignment.completionRequirements.map((cr, idx) => (
+                        <li key={idx} className="type-small flex items-start gap-2 text-accent-foreground">
+                          <Check className="mt-0.5 size-3.5 shrink-0" />
+                          <span>{cr}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              )}
 
-            {/* Detailed Requirements */}
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Detailed Requirements</h2>
-              <div className="text-xs text-gray-800 whitespace-pre-wrap leading-relaxed">
-                {data.assignment.requirements}
-              </div>
-            </div>
-          </div>
-
-          {/* Right Sidebar: Completion Requirements & Team Notes */}
-          <div className="lg:col-span-4 space-y-6">
-            {data.assignment.completionRequirements.length > 0 && (
-              <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-5 space-y-3">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-blue-900">
-                  Definition of Done
-                </h2>
-                <ul className="space-y-2">
-                  {data.assignment.completionRequirements.map((cr, idx) => (
-                    <li key={idx} className="flex items-start text-xs text-blue-900 font-medium">
-                      <span className="mr-2 text-blue-500 font-bold">✓</span>
-                      <span>{cr}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {data.assignment.engineeringNotes.length > 0 && (
-              <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Team Notes</h2>
-                <div className="space-y-3">
-                  {data.assignment.engineeringNotes.map((note, idx) => {
-                    const [role, content] = note.split(": ");
-                    return (
-                      <div key={idx} className="border-l-3 border-gray-300 pl-3 py-1 text-xs">
-                        <span className="font-bold text-gray-900 block uppercase tracking-wider text-[10px] mb-0.5">
-                          {role}
-                        </span>
-                        <span className="text-gray-600 italic whitespace-pre-wrap">{content || role}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: Dev Environment & Repository */}
-      {activeTab === "repo" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-4">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Environment & Product</h2>
-            <div className="space-y-3 divide-y divide-gray-100 text-xs">
-              <div className="pt-2 flex justify-between">
-                <span className="text-gray-400 font-mono">Company</span>
-                <span className="font-bold text-gray-900">{data.company.name}</span>
-              </div>
-              <div className="pt-2 flex justify-between">
-                <span className="text-gray-400 font-mono">Team</span>
-                <span className="font-bold text-gray-800">{data.company.teamName}</span>
-              </div>
-              {data.product && (
-                <div className="pt-2 space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400 font-mono">Product</span>
-                    <span className="font-bold text-gray-800">{data.product.name}</span>
-                  </div>
-                  <p className="text-gray-500 text-[11px] leading-relaxed">{data.product.description}</p>
-                </div>
+              {data.assignment.engineeringNotes.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Team notes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="flex flex-col gap-3">
+                      {data.assignment.engineeringNotes.map((note, idx) => {
+                        const [role, content] = note.split(": ");
+                        return (
+                          <li key={idx} className="flex flex-col gap-0.5 border-l-2 pl-3">
+                            {content && <span className="type-label">{role}</span>}
+                            <span className="type-small whitespace-pre-wrap text-muted-foreground">{content || role}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </CardContent>
+                </Card>
               )}
             </div>
           </div>
+        </TabsContent>
 
-          {data.repository && (
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-xs space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400">Repository Specification</h2>
-              <div className="bg-gray-900 text-gray-100 p-4 rounded-lg font-mono text-xs space-y-3">
-                <div className="flex justify-between border-b border-gray-800 pb-2">
-                  <span className="text-gray-500">repo_name</span>
-                  <span className="text-emerald-400 font-bold">{data.repository.name}</span>
-                </div>
-                <div className="flex justify-between border-b border-gray-800 pb-2">
-                  <span className="text-gray-500">primary_lang</span>
-                  <span className="text-blue-400">{data.repository.language}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">framework</span>
-                  <span className="text-purple-400">{data.repository.framework}</span>
-                </div>
-              </div>
+        {/* Environment */}
+        <TabsContent value="repo">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Company and product</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="flex flex-col divide-y">
+                  <div className="flex justify-between gap-4 py-2">
+                    <dt className="type-small text-muted-foreground">Company</dt>
+                    <dd className="type-small font-medium">{data.company.name}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 py-2">
+                    <dt className="type-small text-muted-foreground">Team</dt>
+                    <dd className="type-small font-medium">{data.company.teamName}</dd>
+                  </div>
+                  {data.product && (
+                    <div className="flex flex-col gap-1 py-2">
+                      <div className="flex justify-between gap-4">
+                        <dt className="type-small text-muted-foreground">Product</dt>
+                        <dd className="type-small font-medium">{data.product.name}</dd>
+                      </div>
+                      <p className="type-small text-muted-foreground">{data.product.description}</p>
+                    </div>
+                  )}
+                </dl>
+              </CardContent>
+            </Card>
 
-              <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 text-xs space-y-2 font-mono">
-                <div className="text-gray-400 font-bold uppercase text-[10px]">Simulated Git Commands</div>
-                <div className="text-gray-800">git clone https://github.com/{data.company.name.toLowerCase()}/{data.repository.name}.git</div>
-                <div className="text-gray-800">git checkout -b feature/{data.assignment.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}</div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: PR & Code Review Workflow */}
-      {activeTab === "workflow" && (
-        <div className="space-y-8">
-          {data.id ? (
-            <>
-              <GitHubWorkflowManager assignmentId={data.id} />
-              <div className="pt-6 border-t border-gray-200">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">
-                  Engineering Review & Iteration Feedback
-                </h2>
-                <EngineerReviewPanel assignmentId={data.id} />
-              </div>
-            </>
-          ) : (
-            <div className="bg-white border border-gray-200 rounded-xl p-8 text-center space-y-4">
-              <h3 className="font-bold text-base text-gray-900">Simulate PR Submission</h3>
-              <p className="text-xs text-gray-500 max-w-md mx-auto">
-                Ready to submit your changes? Click below to generate a simulated Pull Request for reviewer feedback.
-              </p>
-              <Link
-                href="/journey/workspace/pull-request"
-                className="inline-block bg-black text-white px-8 py-3 rounded-lg text-xs font-bold tracking-widest uppercase hover:bg-gray-800 transition-colors shadow-sm"
-              >
-                Submit Contribution →
-              </Link>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 4: Senior AI Mentor */}
-      {activeTab === "mentor" && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xs font-bold uppercase tracking-widest text-purple-900">
-                Senior Engineering Mentor
-              </h2>
-              <p className="text-xs text-gray-500">
-                Socratic coaching tailored to {data.assignment.title}
-              </p>
-            </div>
+            {data.repository && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Repository</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <dl className="flex flex-col divide-y">
+                    <div className="flex justify-between gap-4 py-2">
+                      <dt className="type-small text-muted-foreground">Name</dt>
+                      <dd className="type-code">{data.repository.name}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4 py-2">
+                      <dt className="type-small text-muted-foreground">Language</dt>
+                      <dd className="type-small font-medium">{data.repository.language}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4 py-2">
+                      <dt className="type-small text-muted-foreground">Framework</dt>
+                      <dd className="type-small font-medium">{data.repository.framework}</dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="type-label">Example commands for this simulated repository</span>
+                    <pre className="type-code dark overflow-x-auto rounded-lg border bg-background p-3 text-foreground">
+                      {`git clone https://github.com/${data.company.name.toLowerCase()}/${data.repository.name}.git\ngit checkout -b feature/${data.assignment.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}`}
+                    </pre>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
+        </TabsContent>
 
+        {/* Pull request and review */}
+        <TabsContent value="workflow">
           {data.id ? (
-            <EngineeringMentorPanel
-              assignmentId={data.id}
-              companyName={data.company.name}
-              productName={data.product?.name}
-            />
-          ) : (
-            <div className="p-8 text-center bg-gray-50 rounded-xl text-xs text-gray-500">
-              Mentor context will be attached once an assignment instance is active.
+            <div className="flex flex-col gap-8">
+              <GitHubWorkflowManager assignmentId={data.id} />
+              <section className="flex flex-col gap-4 border-t pt-6">
+                <h2 className="type-h3">Review and feedback</h2>
+                <EngineerReviewPanel assignmentId={data.id} />
+              </section>
             </div>
+          ) : (
+            <Card className="items-center p-8 text-center">
+              <CardTitle>Submit your work</CardTitle>
+              <p className="type-small max-w-md text-muted-foreground">
+                When your changes are ready, open a simulated pull request to get reviewer feedback.
+              </p>
+              <Link href="/journey/workspace/pull-request" className={buttonVariants()}>
+                Open a pull request
+              </Link>
+            </Card>
           )}
-        </div>
-      )}
-    </div>
+        </TabsContent>
+
+        {/* Mentor */}
+        <TabsContent value="mentor">
+          {data.id ? (
+            <EngineeringMentorPanel assignmentId={data.id} companyName={data.company.name} productName={data.product?.name} />
+          ) : (
+            <p className="type-small rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+              The mentor becomes available once this assignment is active.
+            </p>
+          )}
+        </TabsContent>
+      </Tabs>
+    </PageBody>
   );
 }
-

@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, MessageSquareText } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useStoredUserName } from "@/lib/useStoredUserName";
 
 interface ExperienceSummary {
@@ -68,93 +76,110 @@ export default function WelcomePage() {
 
   if (error) {
     return (
-      <div className="flex-1 flex items-center justify-center p-12">
-        <div className="border border-gray-200 p-8 max-w-lg w-full text-center bg-white rounded-md">
-          <div className="text-red-500 font-bold mb-2 text-sm uppercase tracking-widest">Error Loading Profile</div>
-          <p className="text-gray-600 text-sm">{error}</p>
-        </div>
-      </div>
+      <PageBody>
+        <Alert variant="destructive">
+          <AlertTitle>Your overview could not load</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </PageBody>
     );
   }
 
   if (!loaded) {
     return (
-      <div className="flex-1 flex items-center justify-center font-bold text-xs text-gray-300 animate-pulse uppercase tracking-widest">
-        Loading Profile...
-      </div>
+      <PageBody>
+        <Skeleton className="h-10 w-72 rounded-lg" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <Skeleton className="h-52 w-full rounded-xl" />
+          <Skeleton className="h-52 w-full rounded-xl" />
+        </div>
+      </PageBody>
     );
   }
 
+  const progress = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
   return (
-    <div className="flex-1 flex flex-col md:flex-row max-w-6xl mx-auto w-full pt-16 px-8">
-      {/* Left Column: Utility Dashboard */}
-      <div className="flex-1 md:pr-24 flex flex-col">
-        <h1 className="text-3xl font-medium tracking-tight mb-10">
-          {greeting()}{firstName ? `, ${firstName}` : ""}.
-        </h1>
-        
-        <div className="space-y-12">
-          <div>
-            <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4">Your Progress</h3>
-            <div className="flex items-center space-x-4">
-              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center font-bold text-gray-500 text-sm">
-                {completedCount}
-              </div>
-              <div>
-                <div className="font-semibold text-lg">
-                  {completedCount === 0 ? "Just getting started" : "Scenarios completed"}
-                </div>
-                <div className="text-sm text-gray-500">
-                  {completedCount} of {totalCount} scenarios completed
-                </div>
-              </div>
+    <PageBody>
+      <PageHeader
+        title={`${greeting()}${firstName ? `, ${firstName}` : ""}`}
+        description="Here is where you are and what to do next."
+      />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        {/* Up next */}
+        <Card className="border-primary/30">
+          <CardHeader>
+            <CardDescription>Up next</CardDescription>
+            <CardTitle className="type-h2">{nextExperienceTitle}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1">
+            <p className="type-body text-muted-foreground">
+              {nextExperienceId
+                ? "Your next scenario. Read the brief, make your decisions and submit your work for review."
+                : "You have completed every available scenario. New ones appear as you join tracks."}
+            </p>
+          </CardContent>
+          <CardFooter>
+            <Button
+              size="lg"
+              onClick={() => nextExperienceId && router.push(`/experiences/${nextExperienceId}`)}
+              disabled={!nextExperienceId}
+            >
+              {nextExperienceId ? "Open scenario" : "All completed"}
+              {nextExperienceId && <ArrowRight data-icon="inline-end" />}
+            </Button>
+          </CardFooter>
+        </Card>
+
+        {/* Progress */}
+        <Card>
+          <CardHeader>
+            <CardDescription>Your progress</CardDescription>
+            <CardTitle className="type-h2">
+              {completedCount} of {totalCount}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
             </div>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-bold tracking-widest uppercase text-gray-400 mb-4">Recent Feedback</h3>
-            {latestReview ? (
-              <div className="border-l-2 border-gray-200 pl-4 py-1">
-                <div className="text-xs font-semibold text-gray-500 mb-1">{latestReview.experienceTitle}</div>
-                <p className="text-sm text-gray-600 leading-relaxed italic line-clamp-3">
-                  &ldquo;{latestReview.feedback}&rdquo;
-                </p>
-                <Link href="/reviews" className="mt-2 inline-block text-xs font-bold uppercase tracking-widest text-[#266DF0] hover:underline">
-                  Read Full Review →
-                </Link>
-              </div>
-            ) : (
-              <p className="text-sm text-gray-500 leading-relaxed">
-                No feedback yet. Complete a scenario and your first review will appear here.
-              </p>
-            )}
-          </div>
-        </div>
+            <p className="type-small text-muted-foreground">
+              {completedCount === 0 ? "Just getting started. Complete a scenario to see it here." : "Scenarios completed"}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Right Column: Up Next */}
-      <div className="flex-1 flex flex-col pt-12 md:pt-0">
-        <div className="text-xs font-bold tracking-widest uppercase mb-4 text-gray-400">Up Next</div>
-        
-        <div className="bg-white border border-gray-200 p-10 rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center space-x-3 mb-6">
-            <span className="w-2 h-2 bg-[#266DF0] rounded-full"></span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-500">Active Module</span>
-          </div>
-          
-          <h2 className="text-2xl font-medium tracking-tight mb-8">{nextExperienceTitle}</h2>
-          
-          <div className="mb-12" />
-
-          <button 
-            onClick={() => nextExperienceId && router.push(`/experiences/${nextExperienceId}`)}
-            disabled={!nextExperienceId}
-            className="w-full bg-[#266DF0] text-white py-4 rounded-lg text-xs font-bold tracking-widest uppercase hover:bg-blue-700 transition-colors shadow-[0_4px_14px_0_rgb(38,109,240,0.39)] disabled:opacity-50 disabled:shadow-none flex justify-center items-center space-x-2"
-          >
-            <span>{nextExperienceId ? "ENTER SCENARIO" : "ALL COMPLETED"}</span>
-          </button>
-        </div>
-      </div>
-    </div>
+      {/* Recent feedback */}
+      <section className="flex flex-col gap-3">
+        <h2 className="type-h3">Recent feedback</h2>
+        {latestReview ? (
+          <Card>
+            <CardHeader>
+              <CardDescription>{latestReview.experienceTitle}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="type-body line-clamp-3 text-foreground">&ldquo;{latestReview.feedback}&rdquo;</p>
+            </CardContent>
+            <CardFooter>
+              <Link href="/reviews" className={cn(buttonVariants({ variant: "link" }), "px-0")}>
+                Read the full review
+              </Link>
+            </CardFooter>
+          </Card>
+        ) : (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <MessageSquareText />
+              </EmptyMedia>
+              <EmptyTitle>No feedback yet</EmptyTitle>
+              <EmptyDescription>Complete a scenario and your first review will appear here.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </section>
+    </PageBody>
   );
 }

@@ -2,7 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ArrowLeft, Sparkles } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { fetchWithAuth } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+const QUESTIONS: Record<number, string> = {
+  1: "Which technologies excite you?",
+  2: "What kind of engineering problems do you enjoy solving?",
+  3: "Which industries interest you most?",
+  4: "What best describes your backend experience?",
+};
 
 const TECHNOLOGIES = ["Java", "NodeJS", "Python", "Go", "Kotlin", "TypeScript", "Rust", "C++"];
 const INTERESTS = [
@@ -16,6 +29,13 @@ const INDUSTRIES = [
 ];
 const EXPERIENCES = ["Beginner", "Intermediate", "Advanced"];
 
+interface OnboardingResult {
+  companyName?: string;
+  role?: string;
+  teamName?: string;
+  sprintTitle?: string;
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   
@@ -26,7 +46,7 @@ export default function OnboardingPage() {
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
   const [experienceLevel, setExperienceLevel] = useState<string>("");
   
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<OnboardingResult | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -47,7 +67,7 @@ export default function OnboardingPage() {
       });
   }, [router]);
 
-  const toggleSelection = (setter: any, current: string[], item: string) => {
+  const toggleSelection = (setter: React.Dispatch<React.SetStateAction<string[]>>, current: string[], item: string) => {
     if (current.includes(item)) {
       setter(current.filter((i) => i !== item));
     } else {
@@ -78,150 +98,150 @@ export default function OnboardingPage() {
       
       // Simulate "Finding your Engineering World..." immersion delay
       setTimeout(() => setStep(6), 2500);
-    } catch (e: any) {
-      setError(e.message || "Failed to build profile");
+    } catch (e) {
+      setError((e instanceof Error && e.message) || "Failed to build profile");
       setStep(4); // Back to last step
     }
   };
 
   if (error) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 text-center">
-        <div className="text-red-500 bg-red-50 p-6 rounded border border-red-100 mb-4">{error}</div>
-        <button onClick={() => window.location.reload()} className="text-xs font-bold uppercase tracking-widest hover:underline">Retry</button>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+        <Button variant="outline" onClick={() => window.location.reload()}>
+          Try again
+        </Button>
       </div>
     );
   }
 
   if (step === 0) {
-    return <div className="flex-1 bg-[#F9FAFB]"></div>;
+    return <div className="flex-1" />;
   }
 
   if (step === 5) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 bg-white">
-        <div className="relative w-16 h-16 mb-8">
-          <div className="absolute inset-0 border-4 border-gray-100 rounded-full"></div>
-          <div className="absolute inset-0 border-4 border-transparent border-t-[#266DF0] border-r-red-500 rounded-full animate-spin"></div>
-        </div>
-        <h2 className="text-xl font-medium tracking-tight mb-2 animate-pulse">Finding your Engineering World...</h2>
-        <p className="text-gray-500 text-sm">Matching your profile with Orvix organizations.</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+        <Spinner className="size-6 text-primary" />
+        <h2 className="type-h3">Finding your engineering world</h2>
+        <p className="type-body text-muted-foreground">Matching your profile with Orvix companies.</p>
       </div>
     );
   }
 
   if (step === 6) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 bg-white">
-        <div className="max-w-md w-full bg-[#FAFAFA] border border-gray-200 rounded-2xl p-10 text-center shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#266DF0] via-purple-500 to-red-500"></div>
-          <div className="w-16 h-16 bg-gradient-to-tr from-[#266DF0] to-red-500 text-white rounded-full flex items-center justify-center mx-auto mb-6 text-2xl shadow-md">✨</div>
-          <h2 className="text-2xl font-medium mb-2">Congratulations Engineer.</h2>
-          <p className="text-gray-600 mb-8">You've joined <span className="font-bold text-black">{result?.companyName}</span>.</p>
-          
-          <div className="space-y-4 mb-10 text-left bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Role</div>
-              <div className="font-medium">{result?.role}</div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Team</div>
-              <div className="font-medium">{result?.teamName}</div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400">First Sprint</div>
-              <div className="font-medium text-[#266DF0]">{result?.sprintTitle}</div>
-            </div>
-          </div>
-          
-          <button 
-            onClick={() => router.push("/journey/workspace")}
-            className="w-full bg-black text-white py-4 rounded-lg text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors shadow-md"
-          >
-            Begin Your Journey
-          </button>
-        </div>
+      <div className="flex flex-1 items-center justify-center px-4 py-16">
+        <Card className="w-full max-w-md">
+          <CardHeader className="items-start">
+            <span className="mb-2 grid size-10 place-items-center rounded-full bg-accent text-accent-foreground">
+              <Sparkles className="size-5" />
+            </span>
+            <CardTitle className="type-h2">You&apos;re in</CardTitle>
+            <CardDescription className="type-body">
+              You&apos;ve joined <span className="font-medium text-foreground">{result?.companyName}</span>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="flex flex-col divide-y rounded-lg border">
+              {[
+                { label: "Role", value: result?.role },
+                { label: "Team", value: result?.teamName },
+                { label: "First sprint", value: result?.sprintTitle },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="type-small text-muted-foreground">{row.label}</dt>
+                  <dd className="type-small text-right font-medium text-foreground">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+          <CardFooter>
+            <Button size="lg" className="w-full" onClick={() => router.push("/journey/workspace")}>
+              Start your first sprint
+            </Button>
+          </CardFooter>
+        </Card>
       </div>
     );
   }
 
+  const options =
+    step === 1 ? TECHNOLOGIES : step === 2 ? INTERESTS : step === 3 ? INDUSTRIES : EXPERIENCES;
+  const isSelected = (item: string) =>
+    step === 1
+      ? selectedTechs.includes(item)
+      : step === 2
+        ? selectedInterests.includes(item)
+        : step === 3
+          ? selectedIndustries.includes(item)
+          : experienceLevel === item;
+  const toggle = (item: string) => {
+    if (step === 1) toggleSelection(setSelectedTechs, selectedTechs, item);
+    else if (step === 2) toggleSelection(setSelectedInterests, selectedInterests, item);
+    else if (step === 3) toggleSelection(setSelectedIndustries, selectedIndustries, item);
+    else setExperienceLevel(item);
+  };
+  const canContinue = !(
+    (step === 1 && selectedTechs.length === 0) ||
+    (step === 2 && selectedInterests.length === 0) ||
+    (step === 3 && selectedIndustries.length === 0) ||
+    (step === 4 && !experienceLevel)
+  );
+
   // The Steps UI
   return (
-    <div className="flex-1 flex flex-col items-center pt-24 px-8 bg-white min-h-screen">
-      <div className="w-full max-w-2xl">
-        <div className="text-center mb-16">
-          <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Step {step} of 4</div>
-          <h1 className="text-3xl font-medium tracking-tight">
-            {step === 1 && "Tell us which technologies excite you."}
-            {step === 2 && "What kind of engineering problems do you enjoy solving?"}
-            {step === 3 && "Which industries interest you the most?"}
-            {step === 4 && "What best describes your backend experience level?"}
-          </h1>
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-10 px-4 py-12 sm:py-20">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
+          <span className="type-small text-muted-foreground">Step {step} of 4</span>
+          <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+            {[1, 2, 3, 4].map((n) => (
+              <span key={n} className={cn("h-1 rounded-full", n <= step ? "bg-primary" : "bg-border")} />
+            ))}
+          </div>
         </div>
+        <h1 className="type-h1">{QUESTIONS[step]}</h1>
+        <p className="type-body text-muted-foreground">
+          {step === 4 ? "Pick one." : "Pick as many as you like. You can change these later."}
+        </p>
+      </div>
 
-        <div className="flex flex-wrap gap-4 justify-center mb-16">
-          {step === 1 && TECHNOLOGIES.map(t => (
-            <button
-              key={t}
-              onClick={() => toggleSelection(setSelectedTechs, selectedTechs, t)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedTechs.includes(t) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+      <div className={cn("flex gap-2.5", step === 4 ? "flex-col" : "flex-wrap")}>
+        {options.map((item) => {
+          const selected = isSelected(item);
+          return (
+            <Button
+              key={item}
+              variant={selected ? "default" : "outline"}
+              size={step === 4 ? "xl" : "lg"}
+              aria-pressed={selected}
+              onClick={() => toggle(item)}
+              className={cn(step === 4 && "w-full justify-start")}
             >
-              {t}
-            </button>
-          ))}
-          {step === 2 && INTERESTS.map(i => (
-            <button
-              key={i}
-              onClick={() => toggleSelection(setSelectedInterests, selectedInterests, i)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedInterests.includes(i) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-            >
-              {i}
-            </button>
-          ))}
-          {step === 3 && INDUSTRIES.map(i => (
-            <button
-              key={i}
-              onClick={() => toggleSelection(setSelectedIndustries, selectedIndustries, i)}
-              className={`px-6 py-3 rounded-full text-sm font-medium transition-all border ${selectedIndustries.includes(i) ? 'bg-blue-50 border-[#266DF0] text-[#266DF0] shadow-sm' : 'border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-            >
-              {i}
-            </button>
-          ))}
-          {step === 4 && EXPERIENCES.map(e => (
-            <button
-              key={e}
-              onClick={() => setExperienceLevel(e)}
-              className={`px-8 py-4 rounded-xl text-lg font-medium transition-all w-full text-center border-2 ${experienceLevel === e ? 'border-[#266DF0] bg-blue-50 text-[#266DF0]' : 'border-gray-100 hover:border-gray-300 text-gray-700'}`}
-            >
-              {e}
-            </button>
-          ))}
-        </div>
+              {item}
+            </Button>
+          );
+        })}
+      </div>
 
-        <div className="flex justify-between items-center border-t border-gray-100 pt-8">
-          <button 
-            onClick={() => setStep(step - 1)}
-            disabled={step === 1}
-            className="text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-black disabled:opacity-0 transition-colors"
-          >
-            ← Back
-          </button>
-          <button 
-            onClick={() => {
-              if (step === 4) submitProfile();
-              else setStep(step + 1);
-            }}
-            disabled={
-              (step === 1 && selectedTechs.length === 0) ||
-              (step === 2 && selectedInterests.length === 0) ||
-              (step === 3 && selectedIndustries.length === 0) ||
-              (step === 4 && !experienceLevel)
-            }
-            className="bg-black text-white px-8 py-3 rounded-lg text-xs font-bold tracking-widest uppercase hover:bg-gray-800 disabled:bg-gray-200 disabled:text-gray-400 transition-colors"
-          >
-            {step === 4 ? "Build Profile" : "Continue"}
-          </button>
-        </div>
+      <div className="flex items-center justify-between border-t pt-6">
+        <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={step === 1} className={cn(step === 1 && "invisible")}>
+          <ArrowLeft data-icon="inline-start" />
+          Back
+        </Button>
+        <Button
+          size="lg"
+          onClick={() => {
+            if (step === 4) submitProfile();
+            else setStep(step + 1);
+          }}
+          disabled={!canContinue}
+        >
+          {step === 4 ? "Build my profile" : "Continue"}
+        </Button>
       </div>
     </div>
   );
