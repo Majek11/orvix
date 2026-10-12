@@ -30,7 +30,7 @@ export function AuthStatusCard({
       <Link href="/" className="text-lg font-semibold tracking-tight">
         <span className="text-primary">{"//"}</span> Orvix
       </Link>
-      <main className="mx-auto flex w-full max-w-md flex-1 items-center py-12">
+      <main id="main" className="mx-auto flex w-full max-w-md flex-1 items-center py-12">
         <div className="flex w-full flex-col gap-6 rounded-2xl border bg-card p-8 shadow-sm">
           <span className={cn("grid size-12 place-items-center rounded-xl", TONES[tone])}>
             <Icon className={cn("size-6", spin && "animate-spin motion-reduce:animate-none")} />

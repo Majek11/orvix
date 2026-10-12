@@ -31,9 +31,9 @@ function Illustration() {
       <div className="flex flex-col gap-1.5 rounded-[10px] border border-border bg-popover p-2.5">
         <span className="px-1 text-[11px] text-muted-foreground">Shared before the call</span>
         {SHARED.map(({ icon: Icon, label }) => (
-          <div key={label} data-shared className="flex items-center gap-2 rounded-md px-1 py-1 opacity-30">
+          <div key={label} data-shared className="flex items-center gap-2 rounded-md px-1 py-1 text-muted-foreground">
             <Icon className="size-3.5 shrink-0 text-link" />
-            <span className="truncate text-[12px] text-foreground">{label}</span>
+            <span className="truncate text-[12px]">{label}</span>
           </div>
         ))}
       </div>
@@ -50,7 +50,7 @@ export function MentorCard({ className }: { className?: string }) {
       illustration={<Illustration />}
       buildTimeline={(tl, q) => {
         q("[data-shared]").forEach((row, i) => {
-          tl.fromTo(row, { opacity: 0.3, x: -4 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, 0.1 + i * 0.25);
+          tl.fromTo(row, { color: "#8b93a1", x: -4 }, { color: "#e8ebf0", x: 0, duration: 0.35, ease: "power3.out" }, 0.1 + i * 0.25);
         });
       }}
     />

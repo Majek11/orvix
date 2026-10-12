@@ -12,6 +12,23 @@ function setCookie(name: string, value: string, days: number = 7) {
   document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/;SameSite=Strict${secure}`;
 }
 
+/**
+ * End the local session and send the user to log in. Cookies must be cleared with the same
+ * path they were set with (path=/), otherwise the browser keeps them and the middleware keeps
+ * treating the user as logged in, bouncing /login back into the app.
+ */
+function clearSessionAndRedirect(expired: boolean) {
+  document.cookie = 'orvix_token=; path=/; max-age=0';
+  document.cookie = 'orvix_refresh_token=; path=/; max-age=0';
+  try {
+    localStorage.removeItem('orvix_user_name');
+  } catch {
+    // Storage unavailable; nothing to clear.
+  }
+  const from = encodeURIComponent(location.pathname + location.search);
+  window.location.href = `/login?${expired ? 'expired=true&' : ''}from=${from}`;
+}
+
 let isRefreshing = false;
 let refreshSubscribers: ((token: string) => void)[] = [];
 
@@ -55,10 +72,8 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {})
             isRefreshing = false;
             onRefreshed(data.token);
           } else {
-            // Refresh failed, clear session
-            document.cookie = 'orvix_token=; Max-Age=-99999999;';
-            document.cookie = 'orvix_refresh_token=; Max-Age=-99999999;';
-            window.location.href = '/login?expired=true';
+            // Refresh failed: the session is over.
+            clearSessionAndRedirect(true);
             throw new Error('Session expired');
           }
         } catch (e) {
@@ -78,7 +93,8 @@ export async function fetchWithAuth(endpoint: string, options: RequestInit = {})
         headers,
       });
     } else {
-      window.location.href = '/login';
+      clearSessionAndRedirect(true);
+      throw new Error('Session expired');
     }
   }
 

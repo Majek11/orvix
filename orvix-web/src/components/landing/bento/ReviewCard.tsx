@@ -11,8 +11,8 @@ function DiffLine({ n, sign, children, attr }: { n: number; sign?: "+" | "-"; ch
         : "text-[var(--bento-mist)]";
   return (
     <div {...attr} className={`relative flex items-center gap-3 px-3 py-[3px] font-mono text-[12px] leading-5 ${tone}`}>
-      <span className="w-5 shrink-0 text-right text-[11px] text-[#5B6270]">{n}</span>
-      <span className="w-2 shrink-0 text-[#5B6270]">{sign ?? ""}</span>
+      <span className="w-5 shrink-0 text-right text-[11px] text-[var(--bento-mist)]">{n}</span>
+      <span className="w-2 shrink-0 text-[var(--bento-mist)]">{sign ?? ""}</span>
       <span className="truncate">{children}</span>
     </div>
   );
@@ -79,7 +79,7 @@ export function ReviewCard({ className }: { className?: string }) {
         tl.fromTo(q("[data-reveal]"), { height: 0 }, { height: "auto", duration: 0.45, ease: "power3.out" }, 0)
           .fromTo(q("[data-comment]"), { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1)
           .to(q("[data-strike]"), { scaleX: 1, duration: 0.35, ease: "power2.inOut" }, 0.7)
-          .to(q("[data-old-line]"), { opacity: 0.45, duration: 0.3 }, 0.75)
+          .to(q("[data-old-line]"), { color: "#8b93a1", duration: 0.3 }, 0.75)
           .fromTo(q("[data-new-line]"), { opacity: 0, y: -4 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.95)
           .to(q("[data-verdict-pending]"), { opacity: 0, y: -4, duration: 0.2 }, 1.35)
           .fromTo(q("[data-verdict-ok]"), { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.4);

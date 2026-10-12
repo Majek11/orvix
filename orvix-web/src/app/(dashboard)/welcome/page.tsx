@@ -141,7 +141,7 @@ export default function WelcomePage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Scenarios completed" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
             </div>
             <p className="type-small text-muted-foreground">

@@ -21,7 +21,7 @@ export default function LandingPage() {
       <MarketingNav />
 
       {/* 1. The promise */}
-      <section className="overflow-hidden">
+      <section id="main" className="overflow-hidden">
         <div className="mx-auto max-w-[1160px] px-4 pb-24 pt-20 sm:px-8 md:pt-28">
           <h1 className="type-display max-w-[14ch]">Engineering is more than writing code</h1>
           <div className="mt-8 flex flex-col gap-8 md:flex-row md:items-end md:justify-between">

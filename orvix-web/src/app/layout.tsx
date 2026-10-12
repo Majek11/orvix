@@ -100,6 +100,13 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <TooltipProvider delay={200}>
+            {/* Lets keyboard users jump past the navigation; visible only when focused. */}
+            <a
+              href="#main"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+            >
+              Skip to content
+            </a>
             {children}
             <Toaster position="bottom-center" richColors closeButton />
           </TooltipProvider>

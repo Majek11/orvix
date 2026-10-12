@@ -39,7 +39,7 @@ function Illustration() {
                 data-node
                 className="absolute -left-[5px] bottom-[5px] size-[11px] rounded-full border border-[#3a404c] bg-[var(--bento-panel)]"
               />
-              <span data-step-text className="flex w-full items-baseline justify-between gap-3 opacity-30">
+              <span data-step-text className="flex w-full items-baseline justify-between gap-3 [&>span:first-child]:text-[var(--bento-mist)]">
                 <span className="text-[13px] text-[var(--bento-paper)]">{step.label}</span>
                 <span className="font-mono text-[11px] text-[var(--bento-mist)]">{step.time}</span>
               </span>
@@ -98,7 +98,8 @@ export function IncidentCard({ className }: { className?: string }) {
           const at = i * 0.4;
           tl.to(node, { backgroundColor: "#266DF0", borderColor: "#266DF0", scale: 1.15, duration: 0.2, ease: "power3.out" }, at)
             .to(node, { scale: 1, duration: 0.25, ease: "power2.out" }, at + 0.2)
-            .fromTo(texts[i], { opacity: 0.3, x: -4 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, at + 0.05);
+            .fromTo(texts[i].firstElementChild, { color: "#8b93a1" }, { color: "#e8ebf0", duration: 0.35, ease: "power3.out" }, at + 0.05)
+            .fromTo(texts[i], { x: -4 }, { x: 0, duration: 0.35, ease: "power3.out" }, at + 0.05);
         });
         tl.to(q("[data-recovery]"), { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }, 0.9)
           .to(q("[data-alert-dot], [data-alert-label], [data-rate-high]"), { opacity: 0, duration: 0.2 }, 1.2)

@@ -142,7 +142,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="Account menu" />}
+                render={<Button variant="ghost" size="icon-sm" className="rounded-full" aria-label={`Account menu, ${initialsOf(userName)}`} />}
               >
                 <Avatar className="size-7">
                   <AvatarFallback className="bg-primary text-[11px] font-medium text-primary-foreground">
@@ -170,7 +170,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="flex w-full flex-1 flex-col">{children}</main>
+        <main id="main" tabIndex={-1} className="flex w-full flex-1 flex-col outline-none">{children}</main>
       </div>
 
       <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} />

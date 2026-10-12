@@ -222,7 +222,7 @@ export function DesignSystemShowcase() {
         </div>
         <p className="type-body max-w-[68ch]">
           Running text sits at 15px with generous leading so long scenario briefs stay readable. Links use the{" "}
-          <a href="#color" className="text-link underline-offset-4 hover:underline">
+          <a href="#color" className="text-link underline underline-offset-4">
             link colour
           </a>
           , which is a deeper blue than the button fill, and inline code looks like <code className="type-code rounded-sm bg-muted px-1 py-0.5">idempotencyKey</code>.

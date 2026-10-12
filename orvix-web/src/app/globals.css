@@ -118,7 +118,7 @@
   --accent: #edf3fe;
   --accent-foreground: #1a4fb8;
 
-  --destructive: #d33a3a;
+  --destructive: #c43030;  /* AA on its 10% tint, the page, and as white-on-red */
   --destructive-foreground: #ffffff;
   --alert: #c27a06;
   --alert-soft: #fef3dc;
@@ -162,7 +162,7 @@
 
   --primary: #266df0;
   --primary-foreground: #ffffff;
-  --primary-active: #3a7cf3;
+  --primary-active: #2a65e0;  /* hover darkens in both themes: white stays AA */
   --link: #6ea0fa;
 
   --secondary: #22262e;
@@ -172,7 +172,7 @@
   --accent: #1f2633;
   --accent-foreground: #e8ebf0;
 
-  --destructive: #f26b65;
+  --destructive: #f58782;  /* AA on its 20% tint over every graphite surface */
   --destructive-foreground: #121418;
   --alert: #f5a524;
   --alert-soft: #2e2921;   /* 10% alert over card, opaque */

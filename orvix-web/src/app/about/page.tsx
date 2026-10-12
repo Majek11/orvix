@@ -6,7 +6,7 @@ export default function AboutPage() {
     <div className="flex min-h-screen flex-col bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
       <MarketingNav active="/about" />
 
-      <main className="flex-1">
+      <main id="main" className="flex-1">
         <section className="mx-auto w-full max-w-[1160px] px-4 pb-16 pt-20 sm:px-8 md:pt-28">
           <h1 className="type-display max-w-[14ch]">Engineering is intent</h1>
           <p className="type-lead mt-8 max-w-[56ch] text-muted-foreground">

@@ -67,11 +67,19 @@ function BrandPanel() {
   );
 }
 
-function AuthPage() {
+function ExpiredSessionNotice() {
+  if (useSearchParams().get("expired") !== "true") return null;
+  return (
+    <Alert>
+      <Info />
+      <AlertDescription>Your session expired. Log in again to pick up where you left off.</AlertDescription>
+    </Alert>
+  );
+}
+
+export default function AuthPage() {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const sessionExpired = searchParams.get("expired") === "true";
 
   // /signup opens on the sign-up form; /login on the log-in form.
   const [isLogin, setIsLogin] = useState(pathname !== "/signup");
@@ -103,9 +111,10 @@ function AuthPage() {
   const hasNumber = /\d/.test(password);
   const score = [hasMinLength, hasUpper, hasLower, hasNumber].filter(Boolean).length;
 
-  /** Return to the page that sent the user here (same-site paths only), else onboarding. */
+  /** Return to the page that sent the user here (same-site paths only), else onboarding.
+   * Read at call time so the page itself can render on the server without search params. */
   const afterLoginPath = () => {
-    const from = searchParams.get("from");
+    const from = new URLSearchParams(window.location.search).get("from");
     return from && from.startsWith("/") && !from.startsWith("//") ? from : "/onboarding";
   };
 
@@ -248,7 +257,7 @@ function AuthPage() {
 
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_minmax(0,560px)]">
-      <main className="flex flex-col px-4 py-8 sm:px-8">
+      <main id="main" className="flex flex-col px-4 py-8 sm:px-8">
         <Link href="/" className="text-lg font-semibold tracking-tight">
           <span className="text-primary">{"//"}</span> Orvix
         </Link>
@@ -261,11 +270,10 @@ function AuthPage() {
             </p>
           </div>
 
-          {sessionExpired && isLogin && (
-            <Alert>
-              <Info />
-              <AlertDescription>Your session expired. Log in again to pick up where you left off.</AlertDescription>
-            </Alert>
+          {isLogin && (
+            <Suspense fallback={null}>
+              <ExpiredSessionNotice />
+            </Suspense>
           )}
 
           {showUnverifiedBanner && (
@@ -485,11 +493,3 @@ function AuthPage() {
   );
 }
 
-/** useSearchParams needs a Suspense boundary for static rendering. */
-export default function AuthPageRoute() {
-  return (
-    <Suspense fallback={null}>
-      <AuthPage />
-    </Suspense>
-  );
-}
