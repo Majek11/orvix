@@ -5,7 +5,7 @@ const NOINDEX_PATHS = [
   "/today", "/welcome", "/journey", "/experiences", "/incidents", "/decisions", "/outcomes",
   "/reviews", "/reviewer", "/record", "/competency", "/timeline", "/mentors", "/mentor",
   "/sessions", "/onboarding", "/meet", "/preview",
-  "/verify-email", "/verify-email-sent", "/reset-password", "/github",
+  "/verify-email", "/verify-email-sent", "/forgot-password", "/reset-password", "/github",
 ];
 
 const nextConfig: NextConfig = {

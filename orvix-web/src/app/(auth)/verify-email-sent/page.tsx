@@ -38,7 +38,7 @@ function VerifyEmailSentContent() {
   };
 
   return (
-    <AuthStatusCard
+    <AuthStatusCard panel="verify"
       icon={Mail}
       title="Check your inbox"
       description={

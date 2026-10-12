@@ -3,15 +3,14 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, Eye, EyeOff, Info, MailCheck, ShieldAlert } from "lucide-react";
+import { Check, Eye, EyeOff, Info, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { AuthShell } from "@/components/app/AuthShell";
 import { API_BASE_URL } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -29,41 +28,6 @@ function PasswordRule({ met, label }: { met: boolean; label: string }) {
       <Check className={cn("size-3.5", met ? "opacity-100" : "opacity-30")} />
       {label}
     </li>
-  );
-}
-
-/** Graphite panel beside the form: what Orvix is, with a small honest product preview. */
-function BrandPanel() {
-  return (
-    <aside className="dark relative hidden overflow-hidden bg-background text-foreground lg:flex lg:flex-col lg:justify-between lg:p-12">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[360px] bg-[radial-gradient(70%_100%_at_30%_0%,rgba(38,109,240,0.16),transparent_70%)]"
-      />
-      <div className="relative flex flex-col gap-4">
-        <h2 className="type-h1 max-w-[16ch]">Engineering is more than writing code</h2>
-        <p className="type-lead max-w-[42ch] text-muted-foreground">
-          Practise the decisions backend engineers make: work through realistic challenges, submit your solution and get
-          reviewed on how you think.
-        </p>
-      </div>
-
-      <div className="relative flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-lg" aria-hidden="true">
-        <span className="type-small text-muted-foreground">Review · Cascading failure postmortem</span>
-        {[
-          { label: "Root cause", verdict: "Satisfied" },
-          { label: "Timeline", verdict: "Satisfied" },
-          { label: "Action items", verdict: "Needs work" },
-        ].map((row) => (
-          <div key={row.label} className="flex items-center justify-between rounded-lg border bg-popover px-3 py-2">
-            <span className="type-small">{row.label}</span>
-            <Badge variant={row.verdict === "Satisfied" ? "success" : "alert"}>{row.verdict}</Badge>
-          </div>
-        ))}
-      </div>
-
-      <p className="type-small relative text-muted-foreground">© 2026 Orvix</p>
-    </aside>
   );
 }
 
@@ -100,10 +64,6 @@ export default function AuthPage() {
   const [unverifiedEmail, setUnverifiedEmail] = useState("");
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent">("idle");
 
-  const [showForgotModal, setShowForgotModal] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotStatus, setForgotStatus] = useState<"idle" | "sending" | "sent">("idle");
-  const [forgotError, setForgotError] = useState("");
 
   const hasMinLength = password.length >= 8;
   const hasUpper = /[A-Z]/.test(password);
@@ -235,34 +195,8 @@ export default function AuthPage() {
     }
   };
 
-  const handleForgotSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setForgotError("");
-    setForgotStatus("sending");
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/auth/password-reset/request`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to send reset link.");
-      setForgotStatus("sent");
-    } catch (err) {
-      setForgotError(err instanceof Error ? err.message : "Failed to send reset link.");
-      setForgotStatus("idle");
-    }
-  };
-
   return (
-    <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_minmax(0,560px)]">
-      <main id="main" className="flex flex-col px-4 py-8 sm:px-8">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          <span className="text-primary">{"//"}</span> Orvix
-        </Link>
-
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-12">
+    <AuthShell>
           <div className="flex flex-col gap-2">
             <h1 className="type-h2">{isLogin ? "Welcome back" : "Create your account"}</h1>
             <p className="type-body text-muted-foreground">
@@ -346,18 +280,9 @@ export default function AuthPage() {
                 <div className="flex items-center justify-between">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   {isLogin && (
-                    <button
-                      type="button"
-                      className="type-small text-link hover:underline"
-                      onClick={() => {
-                        setForgotEmail(email);
-                        setForgotStatus("idle");
-                        setForgotError("");
-                        setShowForgotModal(true);
-                      }}
-                    >
+                    <Link href="/forgot-password" className="type-small text-link hover:underline">
                       Forgot password?
-                    </button>
+                    </Link>
                   )}
                 </div>
                 <div className="relative">
@@ -438,65 +363,7 @@ export default function AuthPage() {
               {isLogin ? "Create an account" : "Log in"}
             </button>
           </p>
-        </div>
-      </main>
-
-      <BrandPanel />
-
-      <Dialog open={showForgotModal} onOpenChange={setShowForgotModal}>
-        <DialogContent>
-          {forgotStatus === "sent" ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <MailCheck className="size-5 text-success" />
-                  Check your email
-                </DialogTitle>
-                <DialogDescription>
-                  If an account exists for <span className="font-medium text-foreground">{forgotEmail}</span>, we&apos;ve
-                  sent a link to reset your password. It expires in an hour.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button onClick={() => setShowForgotModal(false)}>Done</Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4">
-              <DialogHeader>
-                <DialogTitle>Reset your password</DialogTitle>
-                <DialogDescription>Enter your account email and we&apos;ll send you a reset link.</DialogDescription>
-              </DialogHeader>
-              {forgotError && (
-                <Alert variant="destructive">
-                  <AlertDescription>{forgotError}</AlertDescription>
-                </Alert>
-              )}
-              <Field>
-                <FieldLabel htmlFor="forgotEmail">Email address</FieldLabel>
-                <Input
-                  id="forgotEmail"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={forgotEmail}
-                  onChange={(e) => setForgotEmail(e.target.value)}
-                />
-              </Field>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setShowForgotModal(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={forgotStatus === "sending"}>
-                  {forgotStatus === "sending" && <Spinner data-icon="inline-start" />}
-                  Send reset link
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
+    </AuthShell>
   );
 }
 

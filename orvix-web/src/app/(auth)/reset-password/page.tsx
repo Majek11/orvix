@@ -48,7 +48,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <AuthStatusCard
+      <AuthStatusCard panel="password"
         icon={XCircle}
         tone="danger"
         title="This reset link is incomplete"
@@ -63,7 +63,7 @@ function ResetPasswordForm() {
 
   if (status === "success") {
     return (
-      <AuthStatusCard
+      <AuthStatusCard panel="password"
         icon={CheckCircle2}
         tone="success"
         title="Password updated"
@@ -77,7 +77,7 @@ function ResetPasswordForm() {
   }
 
   return (
-    <AuthStatusCard icon={KeyRound} title="Choose a new password">
+    <AuthStatusCard panel="password" icon={KeyRound} title="Choose a new password">
       <form onSubmit={handleSubmit} noValidate>
         <FieldGroup>
           {errorMsg && (

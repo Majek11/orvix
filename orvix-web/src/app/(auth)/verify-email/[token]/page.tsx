@@ -40,12 +40,12 @@ export default function VerifyEmailConfirmPage({ params }: { params: Promise<{ t
   }, [token]);
 
   if (status === "verifying") {
-    return <AuthStatusCard icon={Loader2} spin title="Verifying your email" description="This only takes a moment." />;
+    return <AuthStatusCard panel="verify" icon={Loader2} spin title="Verifying your email" description="This only takes a moment." />;
   }
 
   if (status === "success") {
     return (
-      <AuthStatusCard icon={CheckCircle2} tone="success" title="Email verified" description="Your account is confirmed.">
+      <AuthStatusCard panel="verify" icon={CheckCircle2} tone="success" title="Email verified" description="Your account is confirmed.">
         <Link href="/onboarding" className={cn(buttonVariants({ size: "lg" }))}>
           Continue
         </Link>
@@ -54,7 +54,7 @@ export default function VerifyEmailConfirmPage({ params }: { params: Promise<{ t
   }
 
   return (
-    <AuthStatusCard icon={XCircle} tone="danger" title="This link didn't work" description={errorMsg}>
+    <AuthStatusCard panel="verify" icon={XCircle} tone="danger" title="This link didn't work" description={errorMsg}>
       <Link href="/login" className={cn(buttonVariants({ size: "lg" }))}>
         Back to log in
       </Link>
