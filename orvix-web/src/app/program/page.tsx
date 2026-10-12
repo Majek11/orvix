@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import Link from "next/link";
@@ -21,6 +22,13 @@ const PHASES = [
     body: "High-pressure mitigation. The database is locked, memory is leaking, latency is spiking — diagnose and stop the bleeding under a clock.",
   },
 ];
+
+export const metadata: Metadata = {
+  title: "How it works",
+  description:
+    "The Orvix curriculum: system fundamentals, event-driven architecture and incident response, practised inside simulated engineering teams and reviewed like real work.",
+  alternates: { canonical: "/program" },
+};
 
 export default function ProgramPage() {
   return (

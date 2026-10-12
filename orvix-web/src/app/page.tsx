@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { EngineeringWork } from "@/components/landing/EngineeringWork";
+import { SoftwareApplicationJsonLd } from "@/components/seo/StructuredData";
 import { HeroWorkspace } from "@/components/landing/HeroWorkspace";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { MarketingNav } from "@/components/landing/MarketingNav";
@@ -15,9 +17,17 @@ const LOOP = [
   { title: "Build your journey", body: "A record of the work you've done, the feedback you've had and how you've grown." },
 ];
 
+export const metadata: Metadata = {
+  title: { absolute: "Orvix — Engineering is more than writing code" },
+  description:
+    "Orvix helps backend engineers build the practical skills tutorials can't teach: realistic challenges, engineering decisions, code reviews and mentorship. Free during early access.",
+  alternates: { canonical: "/" },
+};
+
 export default function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
+      <SoftwareApplicationJsonLd />
       <MarketingNav />
 
       {/* 1. The promise */}

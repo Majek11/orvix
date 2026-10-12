@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
+
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "Why we built Orvix: the gap between a mid-level and a staff engineer isn't syntax, it's judgment about systems, trade-offs and people.",
+  alternates: { canonical: "/about" },
+};
 
 export default function AboutPage() {
   return (

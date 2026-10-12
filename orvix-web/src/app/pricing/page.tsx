@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,12 @@ const EARLY_ACCESS_FEATURES = [
   "GitHub-connected pull-request workflow",
   "Book sessions with mentors as they join",
 ];
+
+export const metadata: Metadata = {
+  title: "Pricing",
+  description: "Orvix is free during early access. Every scenario, review and mentor booking feature, no card required.",
+  alternates: { canonical: "/pricing" },
+};
 
 export default function PricingPage() {
   return (

@@ -21,6 +21,8 @@ const PUBLIC_PATHS = [
   '/reset-password',
   // Design prototypes (noindex) for review without an account.
   '/preview',
+  // Generated share image: crawlers and link unfurlers must fetch it without a session.
+  '/opengraph-image',
 ];
 
 const AUTH_PATHS = ['/login'];

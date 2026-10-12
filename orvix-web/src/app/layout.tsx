@@ -4,85 +4,54 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { OrganizationJsonLd, SITE_URL } from "@/components/seo/StructuredData";
 
 // Previously these were stub objects, so the fonts referenced by the CSS variables were never
 // actually loaded. Load them properly via next/font.
 const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
-export const metadata: Metadata = {
-  metadataBase: new URL("https://useorvix.site"),
+const SITE_DESCRIPTION =
+  "Orvix helps backend engineers build the practical skills tutorials can't teach: realistic engineering challenges, architecture decisions, code reviews and mentorship. Free during early access.";
 
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  applicationName: "Orvix",
   title: {
-    default: "Orvix — Engineering Simulation Platform",
+    default: "Orvix — Engineering is more than writing code",
     template: "%s | Orvix",
   },
-  description:
-    "Orvix is an engineering simulation platform that teaches you how great engineers think, decide, and work — through realistic production incidents, architecture reviews, and system design challenges.",
-  keywords: [
-    "engineering simulation",
-    "system design practice",
-    "backend engineer training",
-    "software architecture",
-    "production incidents",
-    "engineering career",
-    "trade-off analysis",
-    "staff engineer mindset",
-  ],
+  description: SITE_DESCRIPTION,
   authors: [{ name: "Orvix" }],
   creator: "Orvix",
   publisher: "Orvix",
-
+  // No site-wide canonical: each page declares its own. A root canonical would mark every page
+  // as a duplicate of the homepage.
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    shortcut: "/icon.png",
-    apple: "/icon.png",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
-
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://useorvix.site",
+    url: SITE_URL,
     siteName: "Orvix",
-    title: "Orvix — Engineering Simulation Platform",
-    description:
-      "Stop solving coding questions. Start thinking like a senior engineer. Realistic production scenarios, architecture decisions, and team dynamics.",
-    images: [
-      {
-        url: "/icon.png",
-        width: 512,
-        height: 512,
-        alt: "Orvix // logo",
-      },
-    ],
+    title: "Orvix — Engineering is more than writing code",
+    description: SITE_DESCRIPTION,
   },
-
   twitter: {
-    card: "summary",
-    title: "Orvix — Engineering Simulation Platform",
-    description:
-      "Stop solving coding questions. Start thinking like a senior engineer.",
-    images: ["/icon.png"],
-    creator: "@orvix",
+    card: "summary_large_image",
+    title: "Orvix — Engineering is more than writing code",
+    description: SITE_DESCRIPTION,
   },
-
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-
-  alternates: {
-    canonical: "https://useorvix.site",
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
   },
 };
 
@@ -98,6 +67,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
+        <OrganizationJsonLd />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <TooltipProvider delay={200}>
             {/* Lets keyboard users jump past the navigation; visible only when focused. */}
