@@ -45,6 +45,8 @@ export interface EngineeringOutcome {
   reflection: ReflectionDTO | null;
   followUpNote?: string | null;
   followUpDecisionId?: string | null;
+  /** Scenario of the decision this outcome came from; the /decisions/[scenarioId] route needs it. */
+  decisionScenarioId?: string | null;
 }
 
 export interface SubmitReflectionRequest {

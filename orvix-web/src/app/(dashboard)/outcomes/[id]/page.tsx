@@ -450,7 +450,7 @@ export default function OutcomeDetailPage() {
             <div className="flex flex-col gap-2 rounded-xl border border-success/30 bg-success-soft p-4">
               <p className="type-label text-success-foreground">Follow-up logged</p>
               <p className="type-small text-foreground">{outcome.followUpNote}</p>
-              <Button variant="link" className="h-auto w-fit px-0" onClick={() => router.push(`/decisions/${outcome.decisionId}`)}>
+              <Button variant="link" className="h-auto w-fit px-0" onClick={() => router.push(outcome.decisionScenarioId ? `/decisions/${outcome.decisionScenarioId}` : "/decisions")}>
                 Go to the decision record
               </Button>
             </div>
@@ -460,7 +460,7 @@ export default function OutcomeDetailPage() {
                 {saving && <Spinner data-icon="inline-start" />}
                 {saving ? "Saving" : "Log follow-up"}
               </Button>
-              <Button variant="ghost" onClick={() => router.push(`/decisions/${outcome.decisionId}`)}>
+              <Button variant="ghost" onClick={() => router.push(outcome.decisionScenarioId ? `/decisions/${outcome.decisionScenarioId}` : "/decisions")}>
                 Draft a superseding decision
               </Button>
             </div>

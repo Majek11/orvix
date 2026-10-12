@@ -241,14 +241,18 @@ public class OutcomeService {
                 ? reflectionRepository.findByOutcomeId(o.getId()).orElse(null)
                 : null;
         String decisionTitle = getDecisionTitle(o.getDecisionId());
-        return OutcomeResponse.from(o, scenario, decisionTitle, reflection);
+        return OutcomeResponse.from(o, scenario, decisionTitle, reflection, getDecisionScenarioId(o.getDecisionId()));
     }
 
     private OutcomeResponse buildResponseWithReflection(EngineeringOutcome o, OutcomeReflection reflection) {
         OutcomeScenario scenario = scenarioRepository.findById(o.getOutcomeScenarioId())
                 .orElseThrow(() -> new IllegalArgumentException("Outcome scenario missing"));
         String decisionTitle = getDecisionTitle(o.getDecisionId());
-        return OutcomeResponse.from(o, scenario, decisionTitle, reflection);
+        return OutcomeResponse.from(o, scenario, decisionTitle, reflection, getDecisionScenarioId(o.getDecisionId()));
+    }
+
+    private UUID getDecisionScenarioId(UUID decisionId) {
+        return decisionRepository.findById(decisionId).map(d -> d.getScenarioId()).orElse(null);
     }
 
     private String getDecisionTitle(UUID decisionId) {

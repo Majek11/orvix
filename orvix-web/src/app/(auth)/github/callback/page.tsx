@@ -3,8 +3,11 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { API_BASE_URL } from "@/lib/api";
-import { RefreshCw, XCircle } from "lucide-react";
 import Link from "next/link";
+import { Loader2, XCircle } from "lucide-react";
+import { AuthStatusCard } from "@/components/app/AuthStatusCard";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 function GitHubCallbackContent() {
   const searchParams = useSearchParams();
@@ -14,12 +17,10 @@ function GitHubCallbackContent() {
   const state = searchParams.get("state");
 
   const [error, setError] = useState("");
+  const missingParams = !code || !state;
 
   useEffect(() => {
-    if (!code || !state) {
-      setError("Missing OAuth code or state parameter.");
-      return;
-    }
+    if (!code || !state) return;
 
     const processGitHubLogin = async () => {
       try {
@@ -45,58 +46,32 @@ function GitHubCallbackContent() {
 
         // Redirect to onboarding/workspace
         router.push("/onboarding");
-      } catch (err: any) {
-        setError(err.message || "Failed to complete GitHub sign in.");
+      } catch (err) {
+        setError((err instanceof Error && err.message) || "Failed to complete GitHub sign in.");
       }
     };
 
     processGitHubLogin();
   }, [code, state, router]);
 
-  if (error) {
+  const failure = missingParams ? "GitHub didn't return the details needed to sign you in. Please try again." : error;
+
+  if (failure) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl border border-gray-100 shadow-xl p-8 text-center space-y-6">
-          <div className="w-16 h-16 bg-red-50 text-red-600 rounded-2xl flex items-center justify-center mx-auto">
-            <XCircle className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <h1 className="text-xl font-bold text-gray-900">GitHub Login Failed</h1>
-            <p className="text-sm text-red-600 font-medium">{error}</p>
-          </div>
-          <Link
-            href="/login"
-            className="w-full h-11 bg-gray-900 text-white rounded-xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-black transition-colors"
-          >
-            Return to Login
-          </Link>
-        </div>
-      </div>
+      <AuthStatusCard icon={XCircle} tone="danger" title="GitHub sign-in didn't complete" description={failure}>
+        <Link href="/login" className={cn(buttonVariants({ size: "lg" }))}>
+          Back to log in
+        </Link>
+      </AuthStatusCard>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-gray-100 shadow-xl p-8 text-center space-y-6">
-        <div className="w-16 h-16 bg-blue-50 text-[#266DF0] rounded-2xl flex items-center justify-center mx-auto animate-bounce">
-          <RefreshCw className="w-8 h-8 animate-spin" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="text-xl font-bold text-gray-900">Signing in with GitHub...</h1>
-          <p className="text-sm text-gray-500">Authenticating your developer profile and setting up your workspace.</p>
-        </div>
-      </div>
-    </div>
-  );
+  return <AuthStatusCard icon={Loader2} spin title="Signing you in with GitHub" description="This only takes a moment." />;
 }
 
 export default function GitHubCallbackPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-sm text-gray-500">Connecting to GitHub...</div>
-      </div>
-    }>
+    <Suspense fallback={null}>
       <GitHubCallbackContent />
     </Suspense>
   );

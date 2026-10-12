@@ -26,7 +26,9 @@ public record OutcomeResponse(
         String decisionTitle,
         ReflectionDTO reflection,
         String followUpNote,
-        UUID followUpDecisionId
+        UUID followUpDecisionId,
+        // The decision's scenario, so the client can link to /decisions/{scenarioId}
+        UUID decisionScenarioId
 ) {
     public record ReflectionDTO(
             UUID id,
@@ -46,7 +48,8 @@ public record OutcomeResponse(
     }
 
     public static OutcomeResponse from(EngineeringOutcome o, OutcomeScenario scenario,
-                                        String decisionTitle, OutcomeReflection reflection) {
+                                        String decisionTitle, OutcomeReflection reflection,
+                                        UUID decisionScenarioId) {
         return new OutcomeResponse(
                 o.getId(), o.getUserId(), o.getDecisionId(), o.getCompanyId(), o.getTeamId(),
                 o.getStatus(), o.getOverallState(),
@@ -56,7 +59,8 @@ public record OutcomeResponse(
                 decisionTitle,
                 reflection != null ? ReflectionDTO.from(reflection) : null,
                 o.getFollowUpNote(),
-                o.getFollowUpDecisionId()
+                o.getFollowUpDecisionId(),
+                decisionScenarioId
         );
     }
 }

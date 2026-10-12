@@ -96,8 +96,8 @@ export default function OnboardingPage() {
         fetchWithAuth("/journey/milestone", { method: "POST", body: JSON.stringify({ milestone: "sprint_started" }) }).catch(() => {})
       ]);
       
-      // Simulate "Finding your Engineering World..." immersion delay
-      setTimeout(() => setStep(6), 2500);
+      // The "finding your world" screen shows only while the requests above are in flight.
+      setStep(6);
     } catch (e) {
       setError((e instanceof Error && e.message) || "Failed to build profile");
       setStep(4); // Back to last step
