@@ -422,6 +422,13 @@ export default function AuthPage() {
                 {isLoading && <Spinner data-icon="inline-start" />}
                 {isLogin ? "Log in" : "Create account"}
               </Button>
+              {!isLogin && (
+                <p className="type-small text-center text-muted-foreground">
+                  By creating an account, you agree to our{" "}
+                  <Link href="/terms" className="text-link underline underline-offset-4">Terms</Link> and{" "}
+                  <Link href="/privacy" className="text-link underline underline-offset-4">Privacy Policy</Link>.
+                </p>
+              )}
             </FieldGroup>
           </form>
 

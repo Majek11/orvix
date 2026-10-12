@@ -1,41 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Server-side route protection middleware.
- * Runs on every request before the page is rendered.
- * Redirects unauthenticated users to /login.
- * Redirects authenticated users away from auth pages.
+ * Route gating for the signed-in app.
+ *
+ * This only checks that a session cookie is present, so it is a UX layer, not security: every API
+ * endpoint independently rejects unauthenticated requests. It redirects logged-out visitors away
+ * from app sections, and logged-in visitors away from the login page. Every other path (marketing,
+ * legal, auth flows, unknown URLs) is passed through so Next.js can render the page or a real 404.
+ *
+ * Add new signed-in app sections here (and to NOINDEX_PATHS in next.config.ts).
  */
-
-const PUBLIC_PATHS = [
-  '/',
-  '/login',
-  '/signup',
-  '/about',
-  '/pricing',
-  '/program',
-  // Unauthenticated onboarding/OAuth flows must be reachable without a session cookie.
-  '/verify-email',
-  '/verify-email-sent',
-  '/github/callback',
-  '/reset-password',
-  // Design prototypes (noindex) for review without an account.
-  '/preview',
-  // Generated share image: crawlers and link unfurlers must fetch it without a session.
-  '/opengraph-image',
+const PROTECTED_PREFIXES = [
+  '/today',
+  '/welcome',
+  '/journey',
+  '/experiences',
+  '/incidents',
+  '/decisions',
+  '/outcomes',
+  '/reviews',
+  '/reviewer',
+  '/record',
+  '/competency',
+  '/timeline',
+  '/mentors',
+  '/mentor',
+  '/sessions',
+  '/onboarding',
+  '/meet',
 ];
 
 const AUTH_PATHS = ['/login'];
 
-function isPublic(pathname: string): boolean {
-  return PUBLIC_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(p + '/')
-  );
-}
-
-function isAuthPage(pathname: string): boolean {
-  return AUTH_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
-}
+const matches = (pathname: string, prefixes: string[]) =>
+  prefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -45,12 +43,12 @@ export function middleware(request: NextRequest) {
   const isAuthenticated = Boolean(token);
 
   // Authenticated users should not see the login page
-  if (isAuthenticated && isAuthPage(pathname)) {
-    return NextResponse.redirect(new URL('/journey', request.url));
+  if (isAuthenticated && matches(pathname, AUTH_PATHS)) {
+    return NextResponse.redirect(new URL('/today', request.url));
   }
 
   // Unauthenticated users cannot access protected routes
-  if (!isAuthenticated && !isPublic(pathname)) {
+  if (!isAuthenticated && matches(pathname, PROTECTED_PREFIXES)) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('from', pathname);
     return NextResponse.redirect(loginUrl);

@@ -6,7 +6,21 @@ const COLUMNS = [
     links: [
       { href: "/program", label: "How it works" },
       { href: "/pricing", label: "Pricing" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
       { href: "/about", label: "About" },
+      { href: "/careers", label: "Careers" },
+      { href: "/contact", label: "Contact" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms" },
     ],
   },
   {
@@ -30,7 +44,7 @@ export function MarketingFooter() {
           <p className="type-body text-foreground">Engineering is more than writing code.</p>
           <p className="type-small text-muted-foreground">A platform for learning, practising and growing as a backend engineer.</p>
         </div>
-        <div className="flex gap-16">
+        <div className="grid grid-cols-2 gap-x-16 gap-y-10 sm:grid-cols-4">
           {COLUMNS.map((column) => (
             <div key={column.title} className="flex flex-col gap-3">
               <span className="type-label">{column.title}</span>

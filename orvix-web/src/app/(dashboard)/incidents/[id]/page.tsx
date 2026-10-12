@@ -157,7 +157,7 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
   // Mentor Chat
   const [mentorQuery, setMentorQuery] = useState("");
   const [mentorMessages, setMentorMessages] = useState<{ role: string; text: string }[]>([
-    { role: "mentor", text: "I'm monitoring the production telemetry alongside you. What anomalies stand out in the logs or metrics?" }
+    { role: "mentor", text: "Start with the evidence: what stands out in the logs or metrics? Mention a topic (latency, retries, timeouts) for a prompt about it." }
   ]);
   const [askingMentor, setAskingMentor] = useState(false);
 
@@ -300,7 +300,7 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
       console.error("Failed to get mentor response:", err);
       setMentorMessages(prev => [
         ...prev,
-        { role: "system", text: "The mentor couldn't respond just now. Try asking again." }
+        { role: "system", text: "Couldn't load a hint just now. Try again." }
       ]);
     } finally {
       setAskingMentor(false);
@@ -673,7 +673,7 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
           <Card className="h-[480px] gap-0 py-0">
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <MessageSquare className="size-4 text-muted-foreground" />
-              <span className="type-label">Engineering mentor</span>
+              <span className="type-label">Guided hints</span>
             </div>
             <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-4">
               {mentorMessages.map((msg, i) => (
@@ -687,14 +687,14 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
                   )}
                 >
                   {msg.role !== "system" && (
-                    <span className="text-[11px] font-medium opacity-70">{msg.role === "user" ? "You" : "Mentor"}</span>
+                    <span className="text-[11px] font-medium opacity-70">{msg.role === "user" ? "You" : "Hint"}</span>
                   )}
                   {msg.text}
                 </div>
               ))}
               {askingMentor && (
                 <span className="type-small flex items-center gap-2 text-muted-foreground">
-                  <Spinner /> Mentor is thinking
+                  <Spinner /> Finding a prompt
                 </span>
               )}
             </div>
@@ -702,8 +702,8 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
               <Input
                 value={mentorQuery}
                 onChange={e => setMentorQuery(e.target.value)}
-                placeholder="Ask about the logs or metrics"
-                aria-label="Ask the mentor"
+                placeholder="What are you looking at? e.g. latency, retries"
+                aria-label="Topic for a hint"
                 className="flex-1"
               />
               <Button type="submit" size="icon" disabled={askingMentor} aria-label="Send">

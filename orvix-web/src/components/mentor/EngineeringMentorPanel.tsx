@@ -105,7 +105,7 @@ export default function EngineeringMentorPanel({
       })
       .catch((err) => {
         if (isMounted) {
-          setError((err instanceof Error && err.message) || 'Failed to initialize engineering mentor session');
+          setError((err instanceof Error && err.message) || 'Failed to load guided hints');
         }
       })
       .finally(() => {
@@ -143,7 +143,7 @@ export default function EngineeringMentorPanel({
       setSession(updatedSession);
       setMessages(updatedSession.messages || []);
     } catch (err: unknown) {
-      setError((err instanceof Error && err.message) || 'Failed to send message to mentor');
+      setError((err instanceof Error && err.message) || 'Failed to get a hint');
     } finally {
       setLoading(false);
     }
@@ -173,7 +173,7 @@ export default function EngineeringMentorPanel({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex min-w-0 flex-col">
-          <span className="type-label">AI mentor</span>
+          <span className="type-label">Guided hints</span>
           <span className="type-small truncate text-muted-foreground">
             Context: {companyName}, {productName}
           </span>
@@ -192,7 +192,7 @@ export default function EngineeringMentorPanel({
       </div>
 
       {/* Mode */}
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2" role="group" aria-label="Mentor mode">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b px-4 py-2" role="group" aria-label="Hint type">
         {MODES.map((m) => (
           <Button
             key={m.id}
@@ -211,9 +211,10 @@ export default function EngineeringMentorPanel({
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
         {messages.length === 0 && !loading && (
           <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
-            <p className="type-body font-medium">Ask about trade-offs or requirements</p>
+            <p className="type-body font-medium">Describe what you&apos;re stuck on</p>
             <p className="type-small max-w-md text-muted-foreground">
-              The mentor guides you with questions and challenges rather than handing over solution code.
+              You&apos;ll get prepared questions and prompts that match the topic you mention. They aren&apos;t AI and don&apos;t
+              read your code; they&apos;re here to point your thinking in a useful direction.
             </p>
           </div>
         )}
@@ -223,7 +224,7 @@ export default function EngineeringMentorPanel({
           return (
             <div key={msg.id} className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] text-muted-foreground">{mine ? 'You' : 'Mentor'}</span>
+                <span className="text-[12px] text-muted-foreground">{mine ? 'You' : 'Hint'}</span>
                 {!mine && msg.responseType && <Badge variant="secondary">{RESPONSE_TYPE_LABEL[msg.responseType]}</Badge>}
                 {msg.hintLevel && <Badge variant="alert">Hint {msg.hintLevel}</Badge>}
               </div>
@@ -241,7 +242,7 @@ export default function EngineeringMentorPanel({
 
         {loading && (
           <span className="type-small flex items-center gap-2 text-muted-foreground">
-            <Spinner /> Mentor is thinking
+            <Spinner /> Finding a prompt
           </span>
         )}
 
@@ -273,8 +274,8 @@ export default function EngineeringMentorPanel({
           <Input
             value={inputContent}
             onChange={(e) => setInputContent(e.target.value)}
-            placeholder="Ask a question or propose a trade-off"
-            aria-label="Message the mentor"
+            placeholder="What are you working on? e.g. retries, caching, idempotency"
+            aria-label="Describe what you are working on"
             disabled={loading}
             className="flex-1"
           />
