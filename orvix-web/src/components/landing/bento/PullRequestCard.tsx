@@ -1,13 +1,15 @@
 "use client";
 
 import { Check, GitPullRequest } from "lucide-react";
-import { BentoCard } from "./BentoCard";
+import { cn } from "@/lib/utils";
+import { BentoCard, type StoryBuilder } from "./BentoCard";
 
 const CHECKS = ["Build", "Tests", "Review"];
 
-function Illustration() {
+/** The pull request with its checks; shared by the landing bento and the auth brand panel. */
+export function PullRequestIllustration({ className }: { className?: string }) {
   return (
-    <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-[12px] border border-border bg-popover">
+    <div className={cn("mx-auto w-full max-w-[320px] overflow-hidden rounded-[12px] border border-border bg-popover", className)}>
       <div className="flex items-start gap-2.5 border-b border-border px-3.5 py-3">
         <GitPullRequest className="mt-0.5 size-4 shrink-0 text-success" />
         <div className="flex min-w-0 flex-col">
@@ -40,22 +42,25 @@ function Illustration() {
   );
 }
 
+/** Build, tests and review tick through, then the PR is ready to merge. */
+export const pullRequestStory: StoryBuilder = (tl, q) => {
+  const pending = q("[data-pending]");
+  const done = q("[data-done]");
+  done.forEach((icon, i) => {
+    const at = 0.15 + i * 0.35;
+    tl.to(pending[i], { opacity: 0, duration: 0.15 }, at).fromTo(icon, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2)" }, at);
+  });
+  tl.to(q("[data-waiting]"), { opacity: 0, duration: 0.15 }, 1.25).fromTo(q("[data-ready]"), { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.3);
+};
+
 export function PullRequestCard({ className }: { className?: string }) {
   return (
     <BentoCard
       className={className}
       title="Real pull requests on GitHub"
       description="Connect GitHub and submit work through your own repository, with checks and review."
-      illustration={<Illustration />}
-      buildTimeline={(tl, q) => {
-        const pending = q("[data-pending]");
-        const done = q("[data-done]");
-        done.forEach((icon, i) => {
-          const at = 0.15 + i * 0.35;
-          tl.to(pending[i], { opacity: 0, duration: 0.15 }, at).fromTo(icon, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2)" }, at);
-        });
-        tl.to(q("[data-waiting]"), { opacity: 0, duration: 0.15 }, 1.25).fromTo(q("[data-ready]"), { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.3);
-      }}
+      illustration={<PullRequestIllustration />}
+      buildTimeline={pullRequestStory}
     />
   );
 }

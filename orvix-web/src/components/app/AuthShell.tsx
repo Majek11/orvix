@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Clock, KeyRound, LogOut, Mail, Map, ShieldCheck, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, Clock, KeyRound, LogOut, Mail, Map, ShieldCheck, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { AuthPanelStory } from "./AuthPanelStory";
 
 /**
  * The one layout for every account page: sign up, log in, forgot/reset password, email
@@ -23,7 +24,11 @@ export function AuthShell({ children, panel = "review" }: { children: ReactNode;
   );
 }
 
-export type PanelKind = "review" | "password" | "verify";
+/**
+ * review / github: animated product story (desktop only).
+ * password: how reset works. verify: next steps with step 1 current. verified: step 1 done.
+ */
+export type PanelKind = "review" | "github" | "password" | "verify" | "verified";
 
 function BrandPanel({ panel }: { panel: PanelKind }) {
   return (
@@ -39,7 +44,15 @@ function BrandPanel({ panel }: { panel: PanelKind }) {
           reviewed on how you think.
         </p>
       </div>
-      <div className="relative">{panel === "password" ? <PasswordFacts /> : panel === "verify" ? <NextSteps /> : <ReviewPreview />}</div>
+      <div className="relative min-h-[260px]">
+        {panel === "password" ? (
+          <PasswordFacts />
+        ) : panel === "verify" || panel === "verified" ? (
+          <NextSteps done={panel === "verified" ? 1 : 0} />
+        ) : (
+          <AuthPanelStory kind={panel} />
+        )}
+      </div>
       <p className="type-small relative text-muted-foreground">© 2026 Orvix</p>
     </aside>
   );
@@ -54,28 +67,13 @@ function PanelCard({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-function ReviewPreview() {
-  return (
-    <div aria-hidden="true">
-      <PanelCard title="Review · Cascading failure postmortem">
-        {[
-          { label: "Root cause", verdict: "Satisfied" },
-          { label: "Timeline", verdict: "Satisfied" },
-          { label: "Action items", verdict: "Needs work" },
-        ].map((row) => (
-          <div key={row.label} className="flex items-center justify-between rounded-lg border bg-popover px-3 py-2">
-            <span className="type-small">{row.label}</span>
-            <Badge variant={row.verdict === "Satisfied" ? "success" : "alert"}>{row.verdict}</Badge>
-          </div>
-        ))}
-      </PanelCard>
-    </div>
-  );
-}
+/** CSS-only staggered entrance (no JS); reduced motion shows rows immediately. */
+const ENTER = "animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-500 ease-snappy motion-reduce:animate-none";
+const delay = (i: number) => ({ animationDelay: `${450 + i * 140}ms` });
 
-function FactRow({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+function FactRow({ icon: Icon, text, index }: { icon: LucideIcon; text: string; index: number }) {
   return (
-    <li className="flex items-start gap-3 rounded-lg border bg-popover px-3 py-2.5">
+    <li className={cn("flex items-start gap-3 rounded-lg border bg-popover px-3 py-2.5", ENTER)} style={delay(index)}>
       <Icon className="mt-0.5 size-4 shrink-0 text-link" />
       <span className="type-small">{text}</span>
     </li>
@@ -87,32 +85,57 @@ function PasswordFacts() {
   return (
     <PanelCard title="How password reset works">
       <ul className="flex flex-col gap-2">
-        <FactRow icon={Clock} text="Reset links expire after one hour." />
-        <FactRow icon={KeyRound} text="Each link works once, then it's used up." />
-        <FactRow icon={LogOut} text="Choosing a new password signs out your other sessions." />
-        <FactRow icon={ShieldCheck} text="We never tell anyone whether an email has an account." />
+        <FactRow index={0} icon={Clock} text="Reset links expire after one hour." />
+        <FactRow index={1} icon={KeyRound} text="Each link works once, then it's used up." />
+        <FactRow index={2} icon={LogOut} text="Choosing a new password signs out your other sessions." />
+        <FactRow index={3} icon={ShieldCheck} text="We never tell anyone whether an email has an account." />
       </ul>
     </PanelCard>
   );
 }
 
-function NextSteps() {
+/** Onboarding steps; `done` = how many are complete. The current step is highlighted. */
+function NextSteps({ done }: { done: number }) {
+  const steps = [
+    { icon: Mail, text: "Confirm your email address" },
+    { icon: Map, text: "Tell us what you want to work on" },
+    { icon: Sparkles, text: "Start your first engineering challenge" },
+  ];
   return (
     <PanelCard title="What happens next">
       <ol className="flex flex-col gap-2">
-        {[
-          { icon: Mail, text: "Confirm your email address" },
-          { icon: Map, text: "Tell us what you want to work on" },
-          { icon: Sparkles, text: "Start your first engineering challenge" },
-        ].map(({ icon: Icon, text }, i) => (
-          <li key={text} className="flex items-center gap-3 rounded-lg border bg-popover px-3 py-2.5">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-medium text-accent-foreground">
-              {i + 1}
-            </span>
-            <Icon className="size-4 shrink-0 text-muted-foreground" />
-            <span className="type-small">{text}</span>
-          </li>
-        ))}
+        {steps.map(({ icon: Icon, text }, i) => {
+          const isDone = i < done;
+          const isCurrent = i === done;
+          return (
+            <li
+              key={text}
+              aria-current={isCurrent ? "step" : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-lg border bg-popover px-3 py-2.5",
+                isCurrent && "border-primary/60",
+                ENTER
+              )}
+              style={delay(i)}
+            >
+              <span
+                className={cn(
+                  "grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-medium",
+                  isDone ? "bg-success text-[#121418]" : isCurrent ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"
+                )}
+              >
+                {isDone ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+              </span>
+              <Icon className="size-4 shrink-0 text-muted-foreground" />
+              <span className="type-small flex-1">{text}</span>
+              {isCurrent && (
+                <span className={cn("rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground", ENTER)} style={delay(steps.length)}>
+                  You are here
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </PanelCard>
   );

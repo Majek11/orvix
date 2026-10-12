@@ -45,7 +45,7 @@ export default function VerifyEmailConfirmPage({ params }: { params: Promise<{ t
 
   if (status === "success") {
     return (
-      <AuthStatusCard panel="verify" icon={CheckCircle2} tone="success" title="Email verified" description="Your account is confirmed.">
+      <AuthStatusCard panel="verified" icon={CheckCircle2} tone="success" title="Email verified" description="Your account is confirmed.">
         <Link href="/onboarding" className={cn(buttonVariants({ size: "lg" }))}>
           Continue
         </Link>

@@ -1,6 +1,6 @@
 "use client";
 
-import { BentoCard } from "./BentoCard";
+import { BentoCard, type StoryBuilder } from "./BentoCard";
 
 function DiffLine({ n, sign, children, attr }: { n: number; sign?: "+" | "-"; children: React.ReactNode; attr?: Record<string, string> }) {
   const tone =
@@ -18,7 +18,8 @@ function DiffLine({ n, sign, children, attr }: { n: number; sign?: "+" | "-"; ch
   );
 }
 
-function Illustration() {
+/** The diff illustration; shared by the landing bento and the auth brand panel. */
+export function ReviewIllustration() {
   return (
     <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-[12px] border border-[var(--bento-rule)] bg-[var(--bento-raised)] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.7)]">
       {/* File header + verdict */}
@@ -68,22 +69,25 @@ function Illustration() {
   );
 }
 
+/** Comment lands on the line, the fix replaces it, the verdict flips to Approved. */
+export const reviewStory: StoryBuilder = (tl, q) => {
+  tl.fromTo(q("[data-reveal]"), { height: 0 }, { height: "auto", duration: 0.45, ease: "power3.out" }, 0)
+    .fromTo(q("[data-comment]"), { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1)
+    .to(q("[data-strike]"), { scaleX: 1, duration: 0.35, ease: "power2.inOut" }, 0.7)
+    .to(q("[data-old-line]"), { color: "#8b93a1", duration: 0.3 }, 0.75)
+    .fromTo(q("[data-new-line]"), { opacity: 0, y: -4 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.95)
+    .to(q("[data-verdict-pending]"), { opacity: 0, y: -4, duration: 0.2 }, 1.35)
+    .fromTo(q("[data-verdict-ok]"), { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.4);
+};
+
 export function ReviewCard({ className }: { className?: string }) {
   return (
     <BentoCard
       className={className}
       title="Feedback on the line that matters"
       description="Submit your solution and learn to judge code beyond whether it simply works: specific comments, a clear verdict and another round when it needs one."
-      illustration={<Illustration />}
-      buildTimeline={(tl, q) => {
-        tl.fromTo(q("[data-reveal]"), { height: 0 }, { height: "auto", duration: 0.45, ease: "power3.out" }, 0)
-          .fromTo(q("[data-comment]"), { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.1)
-          .to(q("[data-strike]"), { scaleX: 1, duration: 0.35, ease: "power2.inOut" }, 0.7)
-          .to(q("[data-old-line]"), { color: "#8b93a1", duration: 0.3 }, 0.75)
-          .fromTo(q("[data-new-line]"), { opacity: 0, y: -4 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.95)
-          .to(q("[data-verdict-pending]"), { opacity: 0, y: -4, duration: 0.2 }, 1.35)
-          .fromTo(q("[data-verdict-ok]"), { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.4);
-      }}
+      illustration={<ReviewIllustration />}
+      buildTimeline={reviewStory}
     />
   );
 }

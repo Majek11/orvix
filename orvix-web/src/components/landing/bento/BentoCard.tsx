@@ -9,7 +9,9 @@ if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
 }
 
-type Select = (selector: string) => Element[];
+export type Select = (selector: string) => Element[];
+/** Adds a card's story to a paused timeline. `q` selects only inside the card. */
+export type StoryBuilder = (tl: gsap.core.Timeline, q: Select) => void;
 
 interface BentoCardProps {
   title: string;
@@ -17,7 +19,7 @@ interface BentoCardProps {
   /** The animated product illustration shown above the copy. */
   illustration: ReactNode;
   /** Adds the story to a paused timeline. `q` selects only inside this card. */
-  buildTimeline: (tl: gsap.core.Timeline, q: Select) => void;
+  buildTimeline: StoryBuilder;
   className?: string;
 }
 

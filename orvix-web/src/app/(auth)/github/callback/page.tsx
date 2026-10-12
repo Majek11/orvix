@@ -58,7 +58,7 @@ function GitHubCallbackContent() {
 
   if (failure) {
     return (
-      <AuthStatusCard icon={XCircle} tone="danger" title="GitHub sign-in didn't complete" description={failure}>
+      <AuthStatusCard panel="github" icon={XCircle} tone="danger" title="GitHub sign-in didn't complete" description={failure}>
         <Link href="/login" className={cn(buttonVariants({ size: "lg" }))}>
           Back to log in
         </Link>
@@ -66,7 +66,7 @@ function GitHubCallbackContent() {
     );
   }
 
-  return <AuthStatusCard icon={Loader2} spin title="Signing you in with GitHub" description="This only takes a moment." />;
+  return <AuthStatusCard panel="github" icon={Loader2} spin title="Signing you in with GitHub" description="This only takes a moment." />;
 }
 
 export default function GitHubCallbackPage() {
