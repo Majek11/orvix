@@ -53,7 +53,7 @@ export default function OnboardingPage() {
     fetchWithAuth("/journey/onboarding/status")
       .then((res) => {
         if (res.completed) {
-          router.push("/journey/workspace");
+          router.push("/today");
         } else {
           setStep(1);
         }

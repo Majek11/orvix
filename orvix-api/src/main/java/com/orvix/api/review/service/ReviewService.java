@@ -28,10 +28,14 @@ public class ReviewService {
     private final ExperienceRepository experienceRepository;
     private final TimelineService timelineService;
 
+    private final org.springframework.context.ApplicationEventPublisher events;
+
     public ReviewService(ReviewRepository reviewRepository, 
                          SubmissionRepository submissionRepository, 
                          ExperienceRepository experienceRepository,
-                         TimelineService timelineService) {
+                         TimelineService timelineService,
+                         org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.reviewRepository = reviewRepository;
         this.submissionRepository = submissionRepository;
         this.experienceRepository = experienceRepository;
@@ -124,5 +128,12 @@ public class ReviewService {
         );
         reviewRepository.save(review);
         timelineService.recordEvent(submission.getUserId(), "RECEIVED_REVIEW", review.getId());
+
+        String experienceTitle = experienceRepository.findById(submission.getExperienceId())
+                .map(e -> e.getTitle()).orElse("your scenario");
+        events.publishEvent(new com.orvix.api.notification.ReviewNotificationEvent(
+                submission.getUserId(), "You have feedback on " + experienceTitle,
+                "Another engineer reviewed your submission for " + experienceTitle + ".",
+                request.feedback(), "/reviews"));
     }
 }

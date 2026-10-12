@@ -91,10 +91,10 @@ export default function ExperienceDetailsPage() {
           notes: feedback.notes
         })
       });
-      router.push('/welcome');
+      router.push('/today');
     } catch {
       // even if feedback fails, proceed
-      router.push('/welcome');
+      router.push('/today');
     }
   };
 

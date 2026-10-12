@@ -60,6 +60,8 @@ public class EngineeringReviewService {
     private final ObjectMapper objectMapper;
     private final com.orvix.api.competency.service.CompetencyService competencyService;
 
+    private final org.springframework.context.ApplicationEventPublisher events;
+
     public EngineeringReviewService(EngineeringReviewRepository reviewRepository,
                                     EngineeringReviewDimensionRepository dimensionRepository,
                                     EngineeringReviewFileCommentRepository fileCommentRepository,
@@ -77,7 +79,9 @@ public class EngineeringReviewService {
                                     TimelineService timelineService,
                                     AuditService auditService,
                                     ObjectMapper objectMapper,
-                                    com.orvix.api.competency.service.CompetencyService competencyService) {
+                                    com.orvix.api.competency.service.CompetencyService competencyService,
+                                    org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.reviewRepository = reviewRepository;
         this.dimensionRepository = dimensionRepository;
         this.fileCommentRepository = fileCommentRepository;
@@ -372,6 +376,21 @@ public class EngineeringReviewService {
         linkRepository.save(link);
 
         auditService.logEvent(reviewerId, "ENGINEERING_REVIEW_SUBMITTED", "Submitted review iteration #" + iterationNumber + " with decision " + request.decision());
+
+        String required = request.requiredChanges() != null
+                ? request.requiredChanges().stream().filter(c -> c != null && !c.isBlank()).findFirst().orElse(null)
+                : null;
+        String subject = switch (request.decision()) {
+            case APPROVED -> "Your pull request was approved";
+            case CHANGES_REQUESTED -> "Changes requested on your pull request";
+            case COMMENT -> "New review comments on your pull request";
+        };
+        events.publishEvent(new com.orvix.api.notification.ReviewNotificationEvent(
+                assignment.getUserId(), subject,
+                reviewerName + " reviewed your pull request" + (request.decision() == com.orvix.api.engineering.review.entity.ReviewDecision.CHANGES_REQUESTED
+                        ? " and asked for changes before it can be approved." : "."),
+                required != null ? required : request.overallAssessment(),
+                "/journey/workspace/pull-request"));
 
         return mapToDTO(review, savedDims, savedComments);
     }

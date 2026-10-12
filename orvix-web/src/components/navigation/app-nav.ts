@@ -23,7 +23,7 @@ export const APP_NAV: AppNavSection[] = [
     label: "Home",
     icon: House,
     items: [
-      { href: "/welcome", label: "Overview", description: "Your progress and what to do next" },
+      { href: "/today", label: "Today", description: "One next step, work in review, and what to improve" },
       { href: "/journey", label: "Journey", description: "Your next experience, picked from your evidence", exact: true },
       { href: "/timeline", label: "Activity", description: "Everything you have worked on, in order" },
     ],

@@ -201,7 +201,7 @@ export function Sidebar({ meta, isCollapsed, onToggleCollapse, onOpenCommandBar 
     >
       <div className={cn("flex h-14 items-center border-b px-3", isCollapsed ? "justify-center" : "justify-between")}>
         {!isCollapsed && (
-          <Link href="/welcome" className="px-1.5 text-base font-semibold tracking-tight text-foreground">
+          <Link href="/today" className="px-1.5 text-base font-semibold tracking-tight text-foreground">
             <span className="text-primary">{"//"}</span> Orvix
           </Link>
         )}

@@ -53,7 +53,7 @@ class DecisionServiceAuthTest {
     @BeforeEach
     void setUp() {
         service = new DecisionService(scenarioRepository, decisionRepository, alternativeRepository,
-                reviewRepository, null, null, userRepository, enrollmentRepository, teamRepository);
+                reviewRepository, null, null, userRepository, enrollmentRepository, teamRepository, event -> {});
 
         ownerId = UUID.randomUUID();
         otherEngineerId = UUID.randomUUID();

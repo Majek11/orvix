@@ -34,6 +34,8 @@ public class DecisionService {
     private final CompanyEnrollmentRepository enrollmentRepository;
     private final TeamRepository teamRepository;
 
+    private final org.springframework.context.ApplicationEventPublisher events;
+
     public DecisionService(DecisionScenarioRepository scenarioRepository,
                             ArchitectureDecisionRepository decisionRepository,
                             DecisionAlternativeRepository alternativeRepository,
@@ -42,7 +44,9 @@ public class DecisionService {
                             @Lazy OutcomeService outcomeService,
                             UserRepository userRepository,
                             CompanyEnrollmentRepository enrollmentRepository,
-                            TeamRepository teamRepository) {
+                            TeamRepository teamRepository,
+                            org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.scenarioRepository = scenarioRepository;
         this.decisionRepository = decisionRepository;
         this.alternativeRepository = alternativeRepository;
@@ -52,6 +56,12 @@ public class DecisionService {
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.teamRepository = teamRepository;
+    }
+
+    private void notifyAuthor(ArchitectureDecision decision, String subject, String headline, String snippet) {
+        if (events == null) return;
+        events.publishEvent(new com.orvix.api.notification.ReviewNotificationEvent(
+                decision.getUserId(), subject, headline, snippet, "/decisions/" + decision.getScenarioId()));
     }
 
     // ----------------------------------------------------------------
@@ -258,6 +268,14 @@ public class DecisionService {
             } catch (Exception ignored) {}
         }
 
+        String subject = switch (outcome) {
+            case APPROVED -> "A reviewer approved your decision record";
+            case REJECTED -> "A reviewer rejected your decision record";
+            case CONCERN -> "A reviewer raised a concern on your decision record";
+            case QUESTION, CLARIFICATION_REQUESTED -> "A reviewer has a question about your decision record";
+        };
+        notifyAuthor(decision, subject, "Your decision record \"" + decision.getTitle() + "\" has a new review.", req.comment());
+
         return buildResponse(decision);
     }
 
@@ -288,6 +306,9 @@ public class DecisionService {
         try { outcomeService.generateOutcomeIfAvailable(decision.getUserId(), saved.getId()); }
         catch (Exception ignored) {}
 
+        notifyAuthor(decision, "Your decision record was accepted",
+                "Your decision record \"" + decision.getTitle() + "\" was accepted.", null);
+
         return buildResponse(saved);
     }
 
@@ -305,6 +326,8 @@ public class DecisionService {
         if (reason != null && !reason.isBlank()) {
             reviewRepository.save(new DecisionReview(decisionId, userId, ReviewOutcome.REJECTED, reason));
         }
+        notifyAuthor(decision, "Your decision record was not accepted",
+                "Your decision record \"" + decision.getTitle() + "\" was not accepted.", reason);
 
         return buildResponse(decisionRepository.save(decision));
     }
