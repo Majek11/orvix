@@ -40,8 +40,8 @@ services:
         sync: false
       - key: GITHUB_WEBHOOK_SECRET
         sync: false
-      - key: GITHUB_REDIRECT_URI
-        sync: false # https://<api-host>/api/v1/github/oauth/callback
+      # The GitHub OAuth App's callback URL must be <APP_FRONTEND_URL>/github/callback
+      # (both "connect" and "sign in with GitHub" return there).
 
       # Public URLs (https, no trailing slash)
       - key: APP_FRONTEND_URL
@@ -61,6 +61,29 @@ services:
       - key: APP_MAIL_FROM
         sync: false # e.g. Orvix <no-reply@yourdomain.com>
 
-      # Orvix Meet stays off until a real LiveKit provider is integrated and verified.
+      # Shared with the web app's server-side proxy (same value there): per-browser rate limits.
+      - key: ORVIX_BFF_SHARED_SECRET
+        sync: false
+
+      # Calendly webhook signing key (unset = scheduling webhook disabled).
+      - key: CALENDLY_WEBHOOK_SIGNING_KEY
+        sync: false
+
+      # Orvix Meet (LiveKit Cloud). Off until LiveKit is set up. To switch it on: set the three
+      # values below, change ORVIX_MEET_PROVIDER to livekit and ORVIX_MEET_ENABLED to true, and point
+      # the LiveKit webhook at https://<api-host>/api/v1/meet/livekit/webhook.
+      # (provider=livekit without keys stops the API from starting, so both stay off until then.)
       - key: ORVIX_MEET_ENABLED
         value: "false"
+      - key: ORVIX_MEET_PROVIDER
+        value: none
+      - key: ORVIX_MEET_SERVER_URL
+        sync: false # wss://<project>.livekit.cloud
+      - key: ORVIX_MEET_API_KEY
+        sync: false
+      - key: ORVIX_MEET_API_SECRET
+        sync: false
+
+      # Error monitoring (optional; unset = off). Sentry → Project Settings → Client Keys (DSN).
+      - key: SENTRY_DSN
+        sync: false

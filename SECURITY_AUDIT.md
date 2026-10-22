@@ -16,6 +16,11 @@ This document has four parts:
 > for per-finding status, root cause, fix, tests, verification and remaining risk. The register in
 > Part 2 reflects the original audit; Part 5 supersedes the "OPEN" status of the items it covers.
 
+> **2026-10-18 update:** the current register is [docs/engineering/SECURITY_REVIEW.md](docs/engineering/SECURITY_REVIEW.md).
+> Since this audit: **F5** resolved (legacy reviews are reviewer-only), **F8** fixed with a real LiveKit
+> provider, **F13** featured-evidence ownership fixed, **F14** partly fixed, and new findings (Calendly
+> webhook, GitHub OAuth account linking, workspace IDOR, booking integrity) were found and fixed.
+
 ---
 
 ## PART 1 — ARCHITECTURE & ATTACK SURFACE

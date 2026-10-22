@@ -1,0 +1,148 @@
+# Credentials checklist: plugging in production services
+
+Every feature is built. What stays off until you add credentials is listed here, one service per
+section. Each section says where the credential comes from, which variables to set, any setting
+outside Orvix, and how to confirm it works.
+
+**Where to confirm everything:** sign in as an administrator and open **Mentor and reviewer tools →
+Integrations** (`/admin/integrations`). Each card shows **Working / Configured / Off / Needs fixing /
+Failing**, the variables involved (names only, never values) and the exact URLs to paste into each
+provider. **Run live check** calls the real service with the credentials. **Send test email to me**
+mails only you. The deploy log prints the same summary at startup (`[Integrations] …` lines).
+
+**The final check:**
+
+```bash
+SMOKE_ADMIN_EMAIL=<you> SMOKE_ADMIN_PASSWORD=<…> \
+  scripts/smoke-prod.sh --web https://<site> --api https://<api-host> --live-checks --send-test-email
+```
+
+It is read-only apart from the one test email to you. It exits non-zero if anything required for
+launch is not ready.
+
+Where the variables go: the **API** runs on Render, with variables listed in `render.yaml`
+(`sync: false` means Render asks for the value). The **web app** runs on Vercel or similar. Variables
+marked *build-time* only take effect after the web app is **rebuilt**, not just restarted.
+
+---
+
+## 0. Generate the Orvix secrets (no account needed)
+
+| API variable | Command | Also on the web app |
+|---|---|---|
+| `JWT_SECRET` | `openssl rand -base64 48` | — |
+| `GITHUB_ENCRYPTION_KEY` | `openssl rand -base64 48` (**never change it later**: stored GitHub connections become unreadable) | — |
+| `GITHUB_WEBHOOK_SECRET` | `openssl rand -hex 32` | — |
+| `ORVIX_BFF_SHARED_SECRET` | `openssl rand -base64 48` | **yes, same value** |
+
+**Confirm:** the API starts. Production refuses to start when any of these is missing, short or a
+public development value. On the integrations page, *Signing and encryption keys* shows Configured.
+*Web app ↔ API link* shows **Working** once you have loaded any page through the web app. If the two
+values differ, it shows **Needs fixing**, with the time of the last rejected request.
+
+## 1. Database: Neon (required)
+
+- **Get:** Neon → project → Connection details (pooled host).
+- **API:** `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`. SSL is enforced by the prod profile.
+- **Before the first deploy:** run the read-only preflight in DEPLOYMENT_RUNBOOK §3.
+- **Confirm:** *Database* → Run live check → **Working**, schema at **V39**, 0 pending migrations.
+
+## 2. Email: any SMTP provider (required; signup needs it)
+
+Email verification is mandatory, so **nobody can finish signing up without this**.
+
+- **Get:** an SMTP provider, e.g. Resend, Postmark, Brevo or SES (several have free tiers). Verify your
+  sending domain with them, adding the SPF/DKIM DNS records they give you.
+- **API:** `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (587), `SPRING_MAIL_USERNAME`,
+  `SPRING_MAIL_PASSWORD`, `APP_MAIL_FROM` (e.g. `Orvix <no-reply@yourdomain>`, on the verified domain).
+  For Resend: host `smtp.resend.com`, user `resend`, password = API key.
+- **Confirm:** *Email* → Run live check → **Working** (SMTP login accepted; nothing sent). Then **Send
+  test email to me** and check it lands in the **inbox, not spam**. If it lands in spam, the domain's
+  SPF/DKIM records are incomplete.
+
+## 3. GitHub: OAuth App and webhook (required)
+
+- **Get:** GitHub → Settings → Developer settings → OAuth Apps → New.
+  - **Authorization callback URL:** copy *callbackUrl* from the GitHub card (`https://<site>/github/callback`).
+    One URL serves both "Sign in with GitHub" and "Connect GitHub".
+- **API:** `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `APP_FRONTEND_URL` (`https://<site>`, no trailing slash),
+  `CORS_ALLOWED_ORIGINS` (`https://<site>`, plus the www origin if used).
+- **Webhook:** on each repository or organisation, Payload URL = *webhookUrl* from the *GitHub webhook*
+  card, content type JSON, secret = `GITHUB_WEBHOOK_SECRET`, events: Pull requests.
+- **Confirm:**
+  - *GitHub sign-in* → Run live check. The check sends GitHub a deliberately invalid code.
+    - **Working:** GitHub accepted the client ID and secret.
+    - **Failing**, "GitHub does not know this client ID": wrong `GITHUB_CLIENT_ID`.
+    - **Failing**, `incorrect_client_credentials`: wrong secret.
+  - The callback URL is not covered by the check. Sign in with GitHub once to prove it.
+  - *GitHub webhook* turns **Working** after the first signed delivery. GitHub sends a "ping" as soon as
+    the webhook is created, and "Redeliver" repeats it. **Needs fixing** means deliveries are arriving
+    with a different secret.
+
+## 4. Web app link (required)
+
+- **Web app:** `ORVIX_API_URL` = `https://<api-host>/api/v1`; `ORVIX_BFF_SHARED_SECRET` (step 0).
+  Leave `ORVIX_ENABLE_HSTS` unset.
+- **Confirm:** the *Web app* section of the integrations page shows *Web server → API* **Working**,
+  *Web proxy shared secret* Configured, and *HTTPS-only (HSTS)* Configured. The smoke test checks the
+  security headers and cookie flags.
+
+## 5. Error monitoring: Sentry (optional, strongly recommended)
+
+Without it, production errors are only in the hosts' logs.
+
+- **Get:** sentry.io (free developer plan) → create a project → Settings → Client Keys → DSN. One
+  project for both sides is fine; two (API, web) is tidier.
+- **API:** `SENTRY_DSN`; optionally `SENTRY_ENVIRONMENT` (default `production`).
+- **Web app:** `NEXT_PUBLIC_SENTRY_DSN` (**build-time**: rebuild). The CSP then allows the DSN's
+  ingest host automatically.
+- **What is sent:** errors only. No performance tracing, request bodies, cookies or headers. Tokens in
+  URLs or messages and email addresses are replaced by `[redacted]`/`[email]` before sending
+  (`SentryScrubber`, `src/lib/monitoring/scrub.ts`), and these redactions are tested. Sentry is listed
+  on the privacy page.
+- **Confirm:** *Error monitoring* → Run live check, and *Web error monitoring* → Send test event. Both
+  events must appear in Sentry within a minute. The page cannot see Sentry's side, so it says
+  "Configured", not "Working".
+
+## 6. Orvix Meet: LiveKit Cloud (optional at launch)
+
+Until then, sessions can be booked and the meeting page says live meetings are unavailable.
+
+- **Get:** cloud.livekit.io → project → Settings → Keys (API key and secret), and the project URL
+  `wss://<project>.livekit.cloud`.
+- **API:** `ORVIX_MEET_SERVER_URL`, `ORVIX_MEET_API_KEY`, `ORVIX_MEET_API_SECRET`, then
+  **`ORVIX_MEET_PROVIDER=livekit`** and **`ORVIX_MEET_ENABLED=true`**. `render.yaml` ships with
+  `none`/`false`. Switching the provider to `livekit` without the keys stops the API from starting.
+- **Web app:** `ORVIX_CSP_CONNECT_SRC="wss://<project>.livekit.cloud https://<project>.livekit.cloud"`
+  (**build-time**). The default already allows `*.livekit.cloud`.
+- **LiveKit webhook:** project → Settings → Webhooks → URL = *webhookUrl* from the *Orvix Meet* card.
+  It is signed with the same API key, so there is no extra secret.
+- **Confirm:**
+  - *Orvix Meet* → Run live check → **Working** (LiveKit accepted the key and secret).
+  - *Browser access to the meeting server* → Configured. "Needs fixing" means this build's CSP would
+    block the room; the card gives the exact value to rebuild with.
+  - After the first real meeting, the Meet card reports webhooks arriving.
+  - Then do the two-device checklist in DEPLOYMENT_RUNBOOK §6.
+
+## 7. Calendly webhook (optional)
+
+Booking works through Orvix without it. With it, Calendly's own booking events (reschedules,
+cancellations) are received.
+
+- **Get:** Calendly API v2 → webhook subscription to *webhookUrl* from the *Calendly webhook* card
+  (`invitee.created`, `invitee.canceled`), with a signing key.
+- **API:** `CALENDLY_WEBHOOK_SIGNING_KEY`.
+- **Confirm:** the card turns **Working** after the first signed delivery.
+
+---
+
+## Month-end order of work
+
+1. Step 0 secrets + Neon preflight (§1) → set the API variables → deploy the API. Watch for
+   `Production configuration validated.` and the `[Integrations]` lines.
+2. Set the web app variables (§4, §5) → build and deploy the web app.
+3. Make yourself an admin (DEPLOYMENT_RUNBOOK §5.6) → `/admin/integrations` → run every live check.
+4. Configure the GitHub OAuth App callback and webhook, and the LiveKit webhook, using the URLs
+   shown on the cards.
+5. `scripts/smoke-prod.sh … --live-checks --send-test-email` → exit 0.
+6. The human checks in DEPLOYMENT_RUNBOOK §5–6 (real signup email, GitHub sign-in, two-device Meet).
