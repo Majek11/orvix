@@ -225,6 +225,8 @@ public class SessionWorkspaceService {
         validateParticipantAccess(currentUserId, sessionId);
 
         SessionDiscussionPoint point = discussionPointRepository.findById(pointId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Discussion point not found"));
 
         point.setContent(content);
@@ -238,6 +240,8 @@ public class SessionWorkspaceService {
         validateParticipantAccess(currentUserId, sessionId);
 
         SessionDiscussionPoint point = discussionPointRepository.findById(pointId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Discussion point not found"));
 
         discussionPointRepository.delete(point);
@@ -265,6 +269,8 @@ public class SessionWorkspaceService {
         validateParticipantAccess(currentUserId, sessionId);
 
         SessionTechnicalDecision decision = decisionRepository.findById(decisionId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technical decision not found"));
 
         decision.setTitle(title);
@@ -279,6 +285,8 @@ public class SessionWorkspaceService {
         validateParticipantAccess(currentUserId, sessionId);
 
         SessionTechnicalDecision decision = decisionRepository.findById(decisionId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Technical decision not found"));
 
         decisionRepository.delete(decision);
@@ -304,6 +312,8 @@ public class SessionWorkspaceService {
         validateAssignee(assigneeId, context);
 
         SessionActionItem actionItem = actionItemRepository.findById(actionId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Action item not found"));
 
         if (title != null) actionItem.setTitle(title);
@@ -328,6 +338,8 @@ public class SessionWorkspaceService {
         validateParticipantAccess(currentUserId, sessionId);
 
         SessionActionItem actionItem = actionItemRepository.findById(actionId)
+                // The item must belong to THIS session's workspace (participant of session A must not edit session B's items).
+                .filter(item -> item.getWorkspaceId().equals(getOrCreateWorkspace(sessionId).getId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Action item not found"));
 
         actionItemRepository.delete(actionItem);

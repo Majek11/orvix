@@ -25,27 +25,54 @@ public class HumanMentorshipService {
     private final HumanMentorProfileRepository mentorProfileRepository;
     private final UserRepository userRepository;
     private final BookedSessionService bookedSessionService;
+    private final com.orvix.api.experience.repository.SubmissionRepository submissionRepository;
+    private final com.orvix.api.experience.repository.ExperienceRepository experienceRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public HumanMentorshipService(HumanMentorProfileRepository mentorProfileRepository,
                                   UserRepository userRepository,
-                                  BookedSessionService bookedSessionService) {
+                                  BookedSessionService bookedSessionService,
+                                  com.orvix.api.experience.repository.SubmissionRepository submissionRepository,
+                                  com.orvix.api.experience.repository.ExperienceRepository experienceRepository) {
         this.mentorProfileRepository = mentorProfileRepository;
         this.userRepository = userRepository;
         this.bookedSessionService = bookedSessionService;
+        this.submissionRepository = submissionRepository;
+        this.experienceRepository = experienceRepository;
+    }
+
+    /** For tests that do not exercise the engineer's linked work. */
+    HumanMentorshipService(HumanMentorProfileRepository mentorProfileRepository,
+                           UserRepository userRepository,
+                           BookedSessionService bookedSessionService) {
+        this(mentorProfileRepository, userRepository, bookedSessionService, null, null);
+    }
+
+    /**
+     * A profile is visible to others only when published AND approved by an administrator (curated
+     * mentors). The owner always sees their own (N10: unapproved profiles also carry the scheduling URL).
+     */
+    private HumanMentorProfile publishedOrOwn(UUID currentUserId, UUID mentorId) {
+        HumanMentorProfile profile = mentorProfileRepository.findById(mentorId)
+                .orElseThrow(() -> new IllegalArgumentException("Mentor not found."));
+        boolean discoverable = Boolean.TRUE.equals(profile.getPublished()) && profile.isApproved();
+        if (!discoverable && !profile.getUserId().equals(currentUserId)) {
+            throw new IllegalArgumentException("Mentor not found.");
+        }
+        return profile;
     }
 
     @Transactional(readOnly = true)
     public List<HumanMentorResponse> getPublishedMentors() {
-        return mentorProfileRepository.findByIsPublishedTrue().stream()
+        return mentorProfileRepository.findDiscoverable().stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public HumanMentorResponse getMentorById(UUID mentorId) {
-        HumanMentorProfile profile = mentorProfileRepository.findById(mentorId)
-                .orElseThrow(() -> new IllegalArgumentException("Mentor profile not found."));
-        return toResponse(profile);
+    public HumanMentorResponse getMentorById(UUID currentUserId, UUID mentorId) {
+        HumanMentorProfile profile = publishedOrOwn(currentUserId, mentorId);
+        return toResponse(profile, profile.getUserId().equals(currentUserId));
     }
 
     @Transactional
@@ -61,7 +88,7 @@ public class HumanMentorshipService {
                     return mentorProfileRepository.save(newProfile);
                 });
 
-        return toResponse(profile);
+        return toResponse(profile, true);
     }
 
     @Transactional
@@ -69,11 +96,21 @@ public class HumanMentorshipService {
         HumanMentorProfile profile = mentorProfileRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Mentor profile not found for user."));
 
+        // Re-approval policy: the claims an administrator checked (headline, company, role, years of
+        // experience) send an approved profile back to review when they change. Bio, topics and the
+        // publish toggle do not. The approval state itself is never taken from the request.
+        boolean material =
+                changed(request.headline(), profile.getHeadline())
+                || changed(request.company(), profile.getCompany())
+                || changed(request.role(), profile.getRole())
+                || (request.yearsExperience() != null && !request.yearsExperience().equals(profile.getYearsExperience()));
+
         if (request.headline() != null) profile.setHeadline(request.headline());
         if (request.bio() != null) profile.setBio(request.bio());
         if (request.company() != null) profile.setCompany(request.company());
         if (request.role() != null) profile.setRole(request.role());
         if (request.yearsExperience() != null) profile.setYearsExperience(request.yearsExperience());
+        if (material) profile.requireReapproval();
         if (request.isPublished() != null) profile.setPublished(request.isPublished());
 
         if (request.topics() != null) {
@@ -85,7 +122,7 @@ public class HumanMentorshipService {
 
         profile.setUpdatedAt(OffsetDateTime.now());
         HumanMentorProfile saved = mentorProfileRepository.save(profile);
-        return toResponse(saved);
+        return toResponse(saved, true);
     }
 
     @Transactional
@@ -96,6 +133,13 @@ public class HumanMentorshipService {
         if (request.calendlyUrl() == null || request.calendlyUrl().isBlank()) {
             throw new IllegalArgumentException("Scheduling URL is required.");
         }
+        if (!request.calendlyUrl().startsWith("https://")) {
+            throw new IllegalArgumentException("The scheduling URL must start with https://.");
+        }
+        // Engineers are sent to this link, so a new one needs an administrator's review.
+        if (!request.calendlyUrl().equals(profile.getCalendlyUrl())) {
+            profile.requireReapproval();
+        }
 
         profile.setCalendlyUrl(request.calendlyUrl());
         if (request.calendlyUserUri() != null) {
@@ -105,13 +149,12 @@ public class HumanMentorshipService {
         profile.setUpdatedAt(OffsetDateTime.now());
 
         HumanMentorProfile saved = mentorProfileRepository.save(profile);
-        return toResponse(saved);
+        return toResponse(saved, true);
     }
 
     @Transactional(readOnly = true)
     public BookingContextResponse getBookingContext(UUID engineerId, UUID mentorId) {
-        HumanMentorProfile mentor = mentorProfileRepository.findById(mentorId)
-                .orElseThrow(() -> new IllegalArgumentException("Mentor not found."));
+        HumanMentorProfile mentor = publishedOrOwn(engineerId, mentorId);
 
         if (engineerId.equals(mentor.getUserId())) {
             throw new IllegalArgumentException("You cannot book a mentorship session with yourself.");
@@ -133,8 +176,21 @@ public class HumanMentorshipService {
                 mentor.getCalendlyUrl(),
                 mentor.canAcceptBookings(),
                 topics,
-                null
+                activeExperience(engineerId)
         );
+    }
+
+    /**
+     * The challenge the engineer most recently submitted work for, so they can link it to the
+     * booking and the mentor sees that challenge, submission and its reviews in the call.
+     */
+    private BookingContextResponse.ActiveExperienceDTO activeExperience(UUID engineerId) {
+        if (submissionRepository == null || experienceRepository == null) return null;
+        return submissionRepository.findByUserId(engineerId).stream()
+                .max(java.util.Comparator.comparing(com.orvix.api.experience.entity.Submission::getCreatedAt))
+                .flatMap(sub -> experienceRepository.findById(sub.getExperienceId()))
+                .map(exp -> new BookingContextResponse.ActiveExperienceDTO(exp.getId(), exp.getTitle(), exp.getPrompt()))
+                .orElse(null);
     }
 
     @Transactional
@@ -154,9 +210,14 @@ public class HumanMentorshipService {
     }
 
     private HumanMentorResponse toResponse(HumanMentorProfile profile) {
+        return toResponse(profile, false);
+    }
+
+    /** The administrator's note is shown to the profile's owner only. */
+    private HumanMentorResponse toResponse(HumanMentorProfile profile, boolean forOwner) {
         User user = userRepository.findById(profile.getUserId()).orElse(null);
         String name = user != null ? getUserFullName(user) : "Mentor";
-        return HumanMentorResponse.from(profile, name);
+        return HumanMentorResponse.from(profile, name, forOwner);
     }
 
     private String getUserFullName(User user) {
@@ -164,5 +225,9 @@ public class HumanMentorshipService {
             return user.getFirstName() + (user.getLastName() != null ? " " + user.getLastName() : "");
         }
         return user.getEmail().split("@")[0];
+    }
+
+    private static boolean changed(String requested, String current) {
+        return requested != null && !requested.equals(current);
     }
 }

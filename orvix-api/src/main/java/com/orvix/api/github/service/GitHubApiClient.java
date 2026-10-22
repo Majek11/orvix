@@ -8,6 +8,14 @@ public interface GitHubApiClient {
 
     GitHubUserProfile fetchUserProfile(String accessToken);
 
+    /**
+     * The account's primary email, only if GitHub reports it as verified (GET /user/emails);
+     * null otherwise. Used to decide whether a GitHub login may be matched to an Orvix account.
+     */
+    default String fetchVerifiedPrimaryEmail(String accessToken) {
+        return null;
+    }
+
     List<GitHubUserRepo> fetchUserRepositories(String accessToken);
 
     GitHubPRDetails fetchPullRequest(String accessToken, String owner, String repo, int pullNumber);

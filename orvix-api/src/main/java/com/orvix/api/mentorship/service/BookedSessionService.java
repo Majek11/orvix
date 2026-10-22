@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -42,13 +43,42 @@ public class BookedSessionService {
         this.timelineService = timelineService;
     }
 
+    /** Prefix of the external booking id while a session waits for its Calendly booking. */
+    static final String REFERENCE_PREFIX = "orvix-ref:";
+    static final Duration MIN_DURATION = Duration.ofMinutes(15);
+    static final Duration MAX_DURATION = Duration.ofHours(3);
+
     @Transactional
     public BookedSessionResponse createSession(UUID engineerId, HumanMentorProfile mentor, CreateBookingContextRequest request) {
-        OffsetDateTime start = request.scheduledStart() != null ? request.scheduledStart() : OffsetDateTime.now().plusDays(1);
-        OffsetDateTime end = request.scheduledEnd() != null ? request.scheduledEnd() : start.plusMinutes(30);
-        String tz = request.timezone() != null ? request.timezone() : "UTC";
-        String extId = request.externalBookingId() != null ? request.externalBookingId() : "booking-" + UUID.randomUUID();
-        String meetingUrl = request.meetingUrl() != null ? request.meetingUrl() : mentor.getCalendlyUrl();
+        OffsetDateTime start = request.scheduledStart();
+        OffsetDateTime end = request.scheduledEnd();
+        if (start == null || end == null) {
+            throw new IllegalArgumentException("Choose the date and time you booked on the mentor's calendar.");
+        }
+        Duration length = Duration.between(start, end);
+        if (length.compareTo(MIN_DURATION) < 0 || length.compareTo(MAX_DURATION) > 0) {
+            throw new IllegalArgumentException("A session must last between 15 minutes and 3 hours.");
+        }
+        if (start.isBefore(OffsetDateTime.now().minusMinutes(5))) {
+            throw new IllegalArgumentException("The session time is in the past.");
+        }
+        String tz = request.timezone() != null && !request.timezone().isBlank() ? request.timezone() : "UTC";
+        // The external id is server-generated: either the client's random calendar reference (so the
+        // signed webhook can match it) or a fresh id. Clients can no longer pick an arbitrary value.
+        String extId = request.bookingReference() != null
+                ? REFERENCE_PREFIX + request.bookingReference()
+                : "booking-" + UUID.randomUUID();
+        // The meeting link always comes from the mentor's own profile, never from the request body.
+        String meetingUrl = mentor.getCalendlyUrl();
+
+        // Serialise bookings per mentor, then check for clashes on both calendars.
+        mentorProfileRepository.lockById(mentor.getId());
+        if (sessionRepository.existsMentorOverlap(mentor.getId(), start, end)) {
+            throw new IllegalStateException("This mentor already has a session at that time. Choose another slot.");
+        }
+        if (sessionRepository.existsEngineerOverlap(engineerId, start, end)) {
+            throw new IllegalStateException("You already have a session at that time.");
+        }
 
         BookedMentorSession session = new BookedMentorSession(
                 engineerId,
@@ -111,21 +141,28 @@ public class BookedSessionService {
         return toResponse(session, currentUserId);
     }
 
+    /**
+     * Applies a <b>signature-verified</b> Calendly event (see SchedulingWebhookController).
+     *
+     * <ul>
+     *   <li>{@code invitee.created}: attaches the booking to the Orvix session whose reference the
+     *       client put in the calendar link ({@code tracking.utm_content}), or reschedules the session
+     *       already linked to this invitee.</li>
+     *   <li>{@code invitee.canceled}: cancels the linked session.</li>
+     * </ul>
+     * Events that match no Orvix session are ignored. Sessions are never created from a webhook,
+     * because the payload does not reliably identify the Orvix engineer or mentor.
+     */
     @Transactional
     public void processWebhookBooking(CalendlyWebhookPayload payload) {
         if (payload == null || payload.payload() == null) return;
         CalendlyWebhookPayload.PayloadData data = payload.payload();
-
-        String extId = data.uri() != null ? data.uri() : data.event();
-        if (extId == null || extId.isBlank()) {
-            extId = "event-" + UUID.randomUUID();
-        }
-
         String eventType = payload.event();
-        Optional<BookedMentorSession> existing = sessionRepository.findByExternalBookingId(extId);
+        String inviteeUri = data.uri();
 
-        if ("invitee.canceled".equalsIgnoreCase(eventType) || "event.canceled".equalsIgnoreCase(eventType)) {
-            existing.ifPresent(session -> {
+        if ("invitee.canceled".equalsIgnoreCase(eventType)) {
+            if (inviteeUri == null) return;
+            sessionRepository.findByExternalBookingId(inviteeUri).ifPresent(session -> {
                 session.setStatus(SessionStatus.CANCELLED);
                 session.setUpdatedAt(OffsetDateTime.now());
                 sessionRepository.save(session);
@@ -135,51 +172,46 @@ public class BookedSessionService {
             });
             return;
         }
+        if (!"invitee.created".equalsIgnoreCase(eventType)) {
+            log.info("Ignoring scheduling webhook event type {}", eventType);
+            return;
+        }
 
-        OffsetDateTime start = parseTime(data.startTime(), OffsetDateTime.now().plusDays(1));
-        OffsetDateTime end = parseTime(data.endTime(), start.plusMinutes(30));
-        String tz = data.timezone() != null ? data.timezone() : "UTC";
-        String joinUrl = data.location() != null ? data.location().joinUrl() : null;
+        Optional<BookedMentorSession> target = Optional.empty();
+        String reference = data.tracking() != null ? data.tracking().utmContent() : null;
+        if (reference != null) {
+            try {
+                target = sessionRepository.findByExternalBookingId(REFERENCE_PREFIX + UUID.fromString(reference.trim()));
+            } catch (IllegalArgumentException notAUuid) {
+                // Not an Orvix reference.
+            }
+        }
+        if (target.isEmpty() && inviteeUri != null) {
+            target = sessionRepository.findByExternalBookingId(inviteeUri);
+        }
+        if (target.isEmpty()) {
+            log.info("Scheduling webhook matched no Orvix session; ignored.");
+            return;
+        }
 
-        if (existing.isPresent()) {
-            BookedMentorSession session = existing.get();
+        BookedMentorSession session = target.get();
+        if (session.getStatus() == SessionStatus.COMPLETED) return;
+
+        CalendlyWebhookPayload.ScheduledEvent event = data.scheduledEvent();
+        OffsetDateTime start = parseTime(event != null ? event.startTime() : null, parseTime(data.startTime(), null));
+        OffsetDateTime end = parseTime(event != null ? event.endTime() : null, parseTime(data.endTime(), null));
+        if (start != null && end != null && end.isAfter(start)) {
             session.setScheduledStart(start);
             session.setScheduledEnd(end);
-            session.setTimezone(tz);
-            if (joinUrl != null) session.setMeetingUrl(joinUrl);
-            session.setStatus(SessionStatus.SCHEDULED);
-            session.setUpdatedAt(OffsetDateTime.now());
-            sessionRepository.save(session);
-        } else {
-            // Pick default first mentor / engineer if webhook is standalone
-            List<HumanMentorProfile> mentors = mentorProfileRepository.findAvailableMentors();
-            if (mentors.isEmpty()) return;
-
-            HumanMentorProfile mentor = mentors.get(0);
-            List<User> users = userRepository.findAll();
-            if (users.isEmpty()) return;
-
-            UUID engineerId = users.get(0).getId();
-
-            BookedMentorSession session = new BookedMentorSession(
-                    engineerId,
-                    mentor.getId(),
-                    "CALENDLY",
-                    extId,
-                    "SYSTEM_DESIGN",
-                    "Scheduled via Calendly webhook.",
-                    null,
-                    start,
-                    end,
-                    tz,
-                    joinUrl != null ? joinUrl : mentor.getCalendlyUrl(),
-                    SessionStatus.SCHEDULED
-            );
-            BookedMentorSession saved = sessionRepository.save(session);
-            try {
-                timelineService.recordEvent(engineerId, "MENTOR_SESSION_CREATED", saved.getId());
-            } catch (Exception ignored) {}
         }
+        if (data.timezone() != null) session.setTimezone(data.timezone());
+        String joinUrl = event != null && event.location() != null ? event.location().joinUrl()
+                : data.location() != null ? data.location().joinUrl() : null;
+        if (joinUrl != null && joinUrl.startsWith("https://")) session.setMeetingUrl(joinUrl);
+        if (inviteeUri != null) session.setExternalBookingId(inviteeUri);
+        session.setStatus(SessionStatus.SCHEDULED);
+        session.setUpdatedAt(OffsetDateTime.now());
+        sessionRepository.save(session);
     }
 
     private BookedSessionResponse toResponse(BookedMentorSession session, UUID currentUserId) {

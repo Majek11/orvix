@@ -23,6 +23,7 @@ class ProductionConfigValidatorTest {
                 .withProperty("github.webhook-secret", STRONG)
                 .withProperty("github.client-id", "Iv1.realclientid")
                 .withProperty("github.client-secret", STRONG)
+                .withProperty("orvix.bff.shared-secret", STRONG)
                 .withProperty("app.frontend-url", "https://app.example.com")
                 .withProperty("github.redirect-uri", "https://api.example.com/api/v1/github/oauth/callback")
                 .withProperty("cors.allowed-origins", "https://app.example.com")
@@ -94,6 +95,58 @@ class ProductionConfigValidatorTest {
     }
 
     @Test
+    void enabledMeetRequiresTheLiveKitProvider() {
+        MockEnvironment env = validProd()
+                .withProperty("orvix.meet.enabled", "true")
+                .withProperty("orvix.meet.provider", "none")
+                .withProperty("orvix.meet.api-key", "APIrealkey123")
+                .withProperty("orvix.meet.api-secret", STRONG)
+                .withProperty("orvix.meet.server-url", "wss://orvix-abc.livekit.cloud");
+        assertThatThrownBy(() -> new ProductionConfigValidator(env).validate())
+                .hasMessageContaining("orvix.meet.provider=livekit");
+    }
+
+    @Test
+    void enabledMeetWithRealLiveKitConfigStarts() {
+        MockEnvironment env = validProd()
+                .withProperty("orvix.meet.enabled", "true")
+                .withProperty("orvix.meet.provider", "livekit")
+                .withProperty("orvix.meet.api-key", "APIrealkey123")
+                .withProperty("orvix.meet.api-secret", STRONG)
+                .withProperty("orvix.meet.server-url", "wss://orvix-abc.livekit.cloud");
+        assertThatCode(() -> new ProductionConfigValidator(env).validate()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theLocalDockerLiveKitCredentialsAreRefusedInProduction() {
+        MockEnvironment env = validProd()
+                .withProperty("orvix.meet.enabled", "true")
+                .withProperty("orvix.meet.provider", "livekit")
+                .withProperty("orvix.meet.api-key", "orvix-local-key")
+                .withProperty("orvix.meet.api-secret", "orvix-local-dev-secret-change-me-0123456789")
+                .withProperty("orvix.meet.server-url", "wss://orvix-abc.livekit.cloud");
+        assertThatThrownBy(() -> new ProductionConfigValidator(env).validate())
+                .hasMessageContaining("orvix.meet.api-key is set to a public development default")
+                .hasMessageContaining("orvix.meet.api-secret is set to a public development default");
+    }
+
+    @Test
+    void theWebProxySecretIsRequiredAndNotTheDevValue() {
+        assertThatThrownBy(() -> new ProductionConfigValidator(validProd().withProperty("orvix.bff.shared-secret", "")).validate())
+                .hasMessageContaining("orvix.bff.shared-secret is not set");
+        assertThatThrownBy(() -> new ProductionConfigValidator(validProd()
+                        .withProperty("orvix.bff.shared-secret", "local-bff-shared-secret-for-dev-only")).validate())
+                .hasMessageContaining("orvix.bff.shared-secret is set to a public development default");
+    }
+
+    @Test
+    void loggingAuthLinksIsRejectedInProduction() {
+        MockEnvironment env = validProd().withProperty("app.mail.log-links", "true");
+        assertThatThrownBy(() -> new ProductionConfigValidator(env).validate())
+                .hasMessageContaining("app.mail.log-links");
+    }
+
+    @Test
     void disabledMeetDoesNotRequireLiveKitCredentials() {
         assertThatCode(() -> new ProductionConfigValidator(validProd()).validate()).doesNotThrowAnyException();
     }
@@ -112,6 +165,7 @@ class ProductionConfigValidatorTest {
         Properties prod = yaml.getObject();
         assertThat(prod.getProperty("app.mail.log-links")).isEqualTo("false");
         assertThat(prod.getProperty("orvix.meet.enabled")).isEqualTo("${ORVIX_MEET_ENABLED:false}");
+        assertThat(prod.getProperty("orvix.meet.allow-anytime")).isEqualTo("${ORVIX_MEET_ALLOW_ANYTIME:false}");
         // An empty spring.mail.host would enable a broken mail sender; host must come from the environment.
         assertThat(prod.getProperty("spring.mail.host")).isNull();
     }

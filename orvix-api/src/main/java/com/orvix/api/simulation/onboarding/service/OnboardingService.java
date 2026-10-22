@@ -67,7 +67,7 @@ public class OnboardingService {
     @Transactional
     public OnboardingResultResponse processOnboarding(UUID userId, OnboardingRequest request) {
         if (profileRepository.findByUserId(userId).isPresent()) {
-            throw new RuntimeException("Profile already exists");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Profile already exists");
         }
 
         // 1. Build Engineering Profile
@@ -100,7 +100,7 @@ public class OnboardingService {
                     }
                     return score;
                 }))
-                .orElseThrow(() -> new RuntimeException("No companies available"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "No companies available"));
 
         // 3. Determine Role
         String role = switch (request.experienceLevel().toLowerCase()) {
@@ -124,12 +124,9 @@ public class OnboardingService {
         // 5. Assign Sprint & Work Assignment
         WorkAssignment availableTask = workAssignmentRepository.findFirstUnassignedWorkAssignmentForUser(recommendedCompany.getId(), userId)
                 .orElseGet(() -> workAssignmentRepository.findFirstAvailableWorkAssignmentByCompanyId(recommendedCompany.getId(), "AVAILABLE")
-                .orElseThrow(() -> new RuntimeException("No available work assignments for this company")));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "No available work assignments for this company")));
 
-        if (!"ASSIGNED".equals(availableTask.getStatus())) {
-            availableTask.setStatus("ASSIGNED");
-            workAssignmentRepository.save(availableTask);
-        }
+        // Shared catalogue row: per-user progress lives on EngineerAssignment, not here.
 
         EngineerAssignment assignment = new EngineerAssignment(
                 UUID.randomUUID(),
@@ -144,9 +141,9 @@ public class OnboardingService {
 
         // Fetch display context
         Sprint sprint = sprintRepository.findById(availableTask.getSprintId())
-                .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Sprint not found"));
         Team team = teamRepository.findById(sprint.getTeamId())
-                .orElseThrow(() -> new RuntimeException("Team not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Team not found"));
 
         return new OnboardingResultResponse(
                 recommendedCompany.getName(),

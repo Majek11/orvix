@@ -43,7 +43,7 @@ public class ExperienceService {
     @Transactional(readOnly = true)
     public ExperienceDetailsResponse getExperienceDetails(UUID userId, UUID experienceId) {
         Experience exp = experienceRepository.findById(experienceId)
-                .orElseThrow(() -> new RuntimeException("Experience not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Experience not found"));
 
         Optional<Submission> submission = submissionRepository.findByUserIdAndExperienceId(userId, experienceId);
         
@@ -59,12 +59,12 @@ public class ExperienceService {
     @Transactional
     public void submitReflection(UUID userId, UUID experienceId, SubmitReflectionRequest request) {
         if (!experienceRepository.existsById(experienceId)) {
-            throw new RuntimeException("Experience not found");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Experience not found");
         }
 
         Optional<Submission> existing = submissionRepository.findByUserIdAndExperienceId(userId, experienceId);
         if (existing.isPresent()) {
-            throw new RuntimeException("Reflection already submitted for this experience");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Reflection already submitted for this experience");
         }
 
         Submission submission = new Submission(

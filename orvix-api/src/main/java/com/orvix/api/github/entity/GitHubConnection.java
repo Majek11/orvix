@@ -57,6 +57,7 @@ public class GitHubConnection {
     public UUID getUserId() { return userId; }
     public Long getGithubUserId() { return githubUserId; }
     public String getGithubUsername() { return githubUsername; }
+    public void setGithubUserId(Long githubUserId) { this.githubUserId = githubUserId; }
     public void setGithubUsername(String githubUsername) { this.githubUsername = githubUsername; }
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }

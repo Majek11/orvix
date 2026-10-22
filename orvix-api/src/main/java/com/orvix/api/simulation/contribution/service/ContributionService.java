@@ -49,25 +49,25 @@ public class ContributionService {
     @Transactional
     public PullRequestResponse submitContribution(UUID userId, SubmitContributionRequest request) {
         EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("No active assignment found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active assignment found"));
                 
         UUID repositoryId = null;
         if (assignment.getWorkAssignmentId() != null) {
             com.orvix.api.simulation.work.entity.WorkAssignment wa = workAssignmentRepository.findById(assignment.getWorkAssignmentId())
-                    .orElseThrow(() -> new RuntimeException("Work assignment not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Work assignment not found"));
             repositoryId = wa.getRepositoryId();
-            wa.setStatus("IN_REVIEW");
-            workAssignmentRepository.save(wa);
+            // The work assignment is shared catalogue content; the contribution/PR carries this
+            // engineer's review state.
         } else {
             Task task = taskRepository.findById(assignment.getTaskId())
-                    .orElseThrow(() -> new RuntimeException("Assigned task not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Assigned task not found"));
             repositoryId = task.getRepositoryId();
             task.setStatus("IN_REVIEW");
             taskRepository.save(task);
         }
                 
         if (repositoryId == null) {
-            throw new RuntimeException("Task has no associated repository to contribute to");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Task has no associated repository to contribute to");
         }
 
         Contribution contribution = new Contribution(

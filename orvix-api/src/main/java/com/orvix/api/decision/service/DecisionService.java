@@ -246,6 +246,8 @@ public class DecisionService {
         if (reviewerId.equals(decision.getUserId())) {
             throw new AccessDeniedException("Engineers cannot review their own decisions.");
         }
+        // Reviewing returns the full decision, so the reviewer must be allowed to read it (N8).
+        authorizeDecisionView(reviewerId, decision);
 
         // A review can only be given once the author has submitted the ADR for review. This stops
         // a decision being "reviewed" straight out of draft.

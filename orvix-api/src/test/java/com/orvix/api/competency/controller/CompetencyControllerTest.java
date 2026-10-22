@@ -73,6 +73,7 @@ public class CompetencyControllerTest {
         engineer.setEmail("engineer-" + UUID.randomUUID() + "@orvix.io");
         engineer.setPasswordHash(passwordEncoder.encode("password123"));
         engineer.setRole(Role.ENGINEER);
+        engineer.setEmailVerified(true);
         engineer = userRepository.save(engineer);
 
         token = jwtService.generateToken(engineer);

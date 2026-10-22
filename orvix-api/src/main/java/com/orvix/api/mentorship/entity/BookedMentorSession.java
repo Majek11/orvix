@@ -66,6 +66,12 @@ public class BookedMentorSession {
     @Column(name = "meet_locked", nullable = false)
     private boolean meetLocked = false;
 
+    /** Optimistic lock: concurrent writers to the same session fail instead of overwriting each other. */
+    @Version
+    private Long version;
+
+    public Long getVersion() { return version; }
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 

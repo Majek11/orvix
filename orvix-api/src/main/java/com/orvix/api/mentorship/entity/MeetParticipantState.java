@@ -38,6 +38,20 @@ public class MeetParticipantState {
     @Column(name = "camera_disabled", nullable = false)
     private boolean cameraDisabled = false;
 
+    /** When an un-admitted engineer last asked to join a locked meeting (null = not waiting). */
+    @Column(name = "waiting_since")
+    private OffsetDateTime waitingSince;
+
+    /** Whether the media provider last reported this participant as connected to the room. */
+    @Column(nullable = false)
+    private boolean connected = false;
+
+    @Column(name = "last_joined_at")
+    private OffsetDateTime lastJoinedAt;
+
+    @Column(name = "last_left_at")
+    private OffsetDateTime lastLeftAt;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -60,11 +74,29 @@ public class MeetParticipantState {
     public boolean isMuted() { return muted; }
     public boolean isCameraDisabled() { return cameraDisabled; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public OffsetDateTime getWaitingSince() { return waitingSince; }
+    public boolean isConnected() { return connected; }
+    public OffsetDateTime getLastJoinedAt() { return lastJoinedAt; }
+    public OffsetDateTime getLastLeftAt() { return lastLeftAt; }
 
     public void setAdmitted(boolean admitted) { this.admitted = admitted; touch(); }
     public void setRemoved(boolean removed) { this.removed = removed; touch(); }
     public void setMuted(boolean muted) { this.muted = muted; touch(); }
     public void setCameraDisabled(boolean cameraDisabled) { this.cameraDisabled = cameraDisabled; touch(); }
+
+    public void setWaitingSince(OffsetDateTime waitingSince) { this.waitingSince = waitingSince; touch(); }
+
+    public void markJoined(OffsetDateTime at) {
+        this.connected = true;
+        this.lastJoinedAt = at;
+        touch();
+    }
+
+    public void markLeft(OffsetDateTime at) {
+        this.connected = false;
+        this.lastLeftAt = at;
+        touch();
+    }
 
     private void touch() { this.updatedAt = OffsetDateTime.now(); }
 }

@@ -30,7 +30,7 @@ public class HumanMentorshipController {
 
     @GetMapping("/{id}")
     public ResponseEntity<HumanMentorResponse> getMentorById(@PathVariable UUID id) {
-        return ResponseEntity.ok(mentorshipService.getMentorById(id));
+        return ResponseEntity.ok(mentorshipService.getMentorById(getUserId(), id));
     }
 
     @GetMapping("/me")

@@ -43,6 +43,13 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Embedded in each access token; bumping it invalidates every access token issued before
+     * (password reset, role change). Checked on every request by JwtAuthenticationFilter.
+     */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     public User() {
     }
 
@@ -65,6 +72,10 @@ public class User {
         this.createdAt = createdAt;
     }
 
+
+    public int getTokenVersion() { return tokenVersion; }
+    /** Invalidates all access tokens issued so far. */
+    public void bumpTokenVersion() { this.tokenVersion++; }
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }

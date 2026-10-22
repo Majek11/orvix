@@ -153,6 +153,13 @@ public class EngineerRecordService {
 
     @Transactional
     public void featureEvidence(UUID userId, UUID evidenceId, String note) {
+        // Only your own evidence can be featured on your record (F13): another engineer's evidence id
+        // would otherwise be shown, and presented, as yours.
+        CompetencyEvidence evidence = evidenceRepository.findById(evidenceId)
+                .orElseThrow(() -> new IllegalArgumentException("Evidence not found."));
+        if (!evidence.getUserId().equals(userId)) {
+            throw new IllegalArgumentException("Evidence not found.");
+        }
         if (featuredEvidenceRepository.findByUserIdAndEvidenceId(userId, evidenceId).isEmpty()) {
             featuredEvidenceRepository.save(new FeaturedEvidence(userId, evidenceId, note));
         }

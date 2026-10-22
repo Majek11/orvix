@@ -45,8 +45,7 @@ class SubmissionUniquenessIntegrationTest {
 
     @Test
     void secondSubmissionForSameUserAndExperienceIsRejectedByDatabase() {
-        User user = userRepository.save(new User(UUID.randomUUID(),
-                "dup-" + UUID.randomUUID() + "@t.io", "hash", Role.ENGINEER, LocalDateTime.now()));
+        User user = userRepository.save(new User(UUID.randomUUID(), "dup-" + UUID.randomUUID() + "@t.io", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now()));
         Experience exp = experienceRepository.save(new Experience(UUID.randomUUID(),
                 "Exp", "Prompt", LocalDateTime.now()));
 

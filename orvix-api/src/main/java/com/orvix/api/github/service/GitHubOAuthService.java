@@ -36,7 +36,6 @@ public class GitHubOAuthService {
     private final PasswordEncoder passwordEncoder;
 
     private final String clientId;
-    private final String redirectUri;
     private final String frontendUrl;
 
     // In-memory state store (state -> Record with userId and timestamp)
@@ -54,7 +53,6 @@ public class GitHubOAuthService {
                              JwtService jwtService,
                              PasswordEncoder passwordEncoder,
                              @Value("${github.client-id:orvix-dev-client-id}") String clientId,
-                             @Value("${github.redirect-uri:http://localhost:8080/api/v1/github/oauth/callback}") String redirectUri,
                              @Value("${app.frontend-url:http://localhost:3000}") String frontendUrl) {
         this.connectionRepository = connectionRepository;
         this.gitHubApiClient = gitHubApiClient;
@@ -65,19 +63,33 @@ public class GitHubOAuthService {
         this.jwtService = jwtService;
         this.passwordEncoder = passwordEncoder;
         this.clientId = clientId;
-        this.redirectUri = redirectUri;
         this.frontendUrl = frontendUrl;
     }
 
+    /** States are single-use and expire after 10 minutes; the maps are capped so they cannot be flooded. */
+    static final int MAX_PENDING_STATES = 10_000;
+
+    /**
+     * Both GitHub flows (connect and login) return to the same frontend page, {frontend}/github/callback,
+     * so the GitHub OAuth App needs exactly one callback URL. The state prefix tells the page which
+     * flow it is completing.
+     */
+    private String callbackUrl() {
+        return frontendUrl + "/github/callback";
+    }
+
     public GitHubOAuthUrlResponse generateAuthorizeUrl(UUID userId) {
-        String state = UUID.randomUUID().toString();
-        pendingStates.put(state, new OAuthState(userId, System.currentTimeMillis()));
         cleanupExpiredStates();
+        if (pendingStates.size() >= MAX_PENDING_STATES) {
+            throw new IllegalStateException("Too many pending GitHub connections. Try again in a few minutes.");
+        }
+        String state = "connect_" + UUID.randomUUID();
+        pendingStates.put(state, new OAuthState(userId, System.currentTimeMillis()));
 
         String url = String.format(
             "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo&state=%s",
             clientId,
-            redirectUri,
+            callbackUrl(),
             state
         );
 
@@ -85,13 +97,15 @@ public class GitHubOAuthService {
     }
 
     public GitHubOAuthUrlResponse generateLoginUrl() {
+        cleanupExpiredStates();
+        if (pendingLoginStates.size() >= MAX_PENDING_STATES) {
+            throw new IllegalStateException("Too many pending GitHub sign-ins. Try again in a few minutes.");
+        }
         String state = "login_" + UUID.randomUUID().toString();
         pendingLoginStates.put(state, System.currentTimeMillis());
-        cleanupExpiredStates();
 
-        // Redirect URI back to the frontend callback route. The Next.js route group "(auth)" does
-        // not appear in the URL, so the actual path is "/github/callback" (not "/auth/github/callback").
-        String callbackUrl = frontendUrl + "/github/callback";
+        // The Next.js route group "(auth)" does not appear in the URL: the page is "/github/callback".
+        String callbackUrl = callbackUrl();
         String url = String.format(
             "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo&state=%s",
             clientId,
@@ -104,6 +118,9 @@ public class GitHubOAuthService {
 
     @Transactional
     public LoginResponse loginWithGitHub(String code, String state) {
+        if (code == null || code.isBlank() || state == null) {
+            throw new IllegalArgumentException("Invalid or expired OAuth state parameter.");
+        }
         Long createdAt = pendingLoginStates.remove(state);
         if (createdAt == null || (System.currentTimeMillis() - createdAt) > 600_000) {
             throw new IllegalArgumentException("Invalid or expired OAuth state parameter.");
@@ -115,24 +132,46 @@ public class GitHubOAuthService {
         // 2. Fetch GitHub profile
         GitHubApiClient.GitHubUserProfile profile = gitHubApiClient.fetchUserProfile(rawToken);
 
-        // 3. Resolve user email
-        String email = profile.email();
-        if (email == null || email.trim().isEmpty()) {
-            email = profile.login().toLowerCase() + "@users.noreply.github.com";
-        } else {
-            email = email.trim().toLowerCase();
-        }
-
-        // 4. Find or create user
-        final String finalEmail = email;
+        // 3. Identify the Orvix user. The GitHub account id is the identity; an email is only used
+        //    to find an existing Orvix account when BOTH sides have verified it (GitHub /user/emails
+        //    verified primary, and the Orvix account's own email verification). Otherwise an
+        //    attacker could pre-register a victim's address, or reuse a renamed GitHub login, and
+        //    share the victim's account.
         Optional<GitHubConnection> connectionOpt = connectionRepository.findByGithubUserId(profile.id());
-        User user;
+        User user = connectionOpt.flatMap(c -> userRepository.findById(c.getUserId())).orElse(null);
+        String verifiedEmail = gitHubApiClient.fetchVerifiedPrimaryEmail(rawToken);
+        verifiedEmail = verifiedEmail != null && !verifiedEmail.isBlank() ? verifiedEmail.trim().toLowerCase() : null;
 
-        if (connectionOpt.isPresent()) {
-            user = userRepository.findById(connectionOpt.get().getUserId())
-                    .orElseGet(() -> findOrCreateUserByEmail(finalEmail, profile));
-        } else {
-            user = findOrCreateUserByEmail(finalEmail, profile);
+        // Email verification policy (2026-10-18): a GitHub sign-in grants access only to a verified
+        // Orvix account. GitHub's evidence counts only when GitHub reports the address as a VERIFIED
+        // primary email and it is the account's own address.
+        if (user != null && !user.isEmailVerified()) {
+            if (verifiedEmail != null && verifiedEmail.equals(user.getEmail())) {
+                user.setEmailVerified(true);
+                userRepository.save(user);
+            } else {
+                throw new com.orvix.api.identity.exception.EmailNotVerifiedException();
+            }
+        }
+        if (user == null) {
+            Optional<User> byEmail = verifiedEmail != null ? userRepository.findByEmail(verifiedEmail) : Optional.empty();
+            if (byEmail.isPresent()) {
+                User existingUser = byEmail.get();
+                if (!existingUser.isEmailVerified()) {
+                    throw new IllegalStateException("An Orvix account already uses this email but it has not been verified. "
+                            + "Log in with your password, verify your email, then connect GitHub from your profile.");
+                }
+                if (connectionRepository.findByUserId(existingUser.getId()).isPresent()) {
+                    throw new IllegalStateException("That Orvix account is already connected to a different GitHub account.");
+                }
+                user = existingUser;
+            } else if (verifiedEmail != null) {
+                user = createUserFromGitHub(verifiedEmail, true, profile);
+            } else {
+                // No verified address: the account could never be verified, so none is created.
+                throw new IllegalStateException("Your GitHub account has no verified primary email. Verify one on GitHub "
+                        + "(Settings → Emails) or sign up with your email address instead.");
+            }
         }
 
         // 5. Connect/update GitHubConnection
@@ -163,21 +202,22 @@ public class GitHubOAuthService {
 
         // 6. Issue JWT & Refresh Token
         String token = jwtService.generateToken(user);
-        RefreshToken refreshToken = createRefreshToken(user);
+        String rawRefreshToken = jwtService.generateRefreshToken();
+        createRefreshToken(user, rawRefreshToken);
 
         auditService.logEvent(user.getId(), "GITHUB_LOGIN", "Logged in via GitHub account @" + profile.login());
 
         return new LoginResponse(
                 token, 
-                refreshToken.getToken(), 
+                rawRefreshToken,
                 user.isEmailVerified(), 
                 user.getFirstName(), 
                 user.getLastName()
         );
     }
 
-    private User findOrCreateUserByEmail(String email, GitHubApiClient.GitHubUserProfile profile) {
-        return userRepository.findByEmail(email).orElseGet(() -> {
+    private User createUserFromGitHub(String email, boolean emailVerified, GitHubApiClient.GitHubUserProfile profile) {
+        {
             String firstName = profile.name() != null && !profile.name().isEmpty() 
                     ? profile.name().split(" ")[0] 
                     : profile.login();
@@ -191,31 +231,53 @@ public class GitHubOAuthService {
             newUser.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
             newUser.setFirstName(firstName);
             newUser.setLastName(lastName);
-            newUser.setEmailVerified(true); // GitHub verified!
+            // Verified only when GitHub reported this address as a verified primary email.
+            newUser.setEmailVerified(emailVerified);
             newUser.setRole(Role.ENGINEER);
             newUser.setCreatedAt(LocalDateTime.now());
 
             return userRepository.save(newUser);
-        });
+        }
     }
 
     @Transactional
-    public GitHubConnection handleOAuthCallback(String code, String state) {
-        OAuthState pending = pendingStates.remove(state);
+    /**
+     * Completes "connect GitHub" for a signed-in user. The state must have been issued to this same
+     * user: the callback is posted by the frontend with the user's own credentials, so a connect link
+     * created by someone else (sent to a victim) cannot attach the victim's GitHub token to the
+     * attacker's account.
+     */
+    public GitHubConnection handleOAuthCallback(UUID currentUserId, String code, String state) {
+        OAuthState pending = state != null ? pendingStates.remove(state) : null;
         if (pending == null || (System.currentTimeMillis() - pending.createdAt()) > 600_000) {
             throw new IllegalArgumentException("Invalid or expired OAuth state parameter. Possible CSRF attempt.");
+        }
+        if (!pending.userId().equals(currentUserId)) {
+            throw new SecurityException("This GitHub connection was started by a different account.");
         }
 
         UUID userId = pending.userId();
         String rawToken = gitHubApiClient.exchangeCodeForToken(code);
         GitHubApiClient.GitHubUserProfile profile = gitHubApiClient.fetchUserProfile(rawToken);
-        String encryptedToken = tokenEncryptionService.encrypt(rawToken);
 
+        // One GitHub account belongs to at most one Orvix account.
+        connectionRepository.findByGithubUserId(profile.id())
+                .filter(other -> !other.getUserId().equals(userId))
+                .ifPresent(other -> {
+                    throw new IllegalStateException("This GitHub account is already connected to another Orvix account.");
+                });
+
+        String encryptedToken = tokenEncryptionService.encrypt(rawToken);
         Optional<GitHubConnection> existing = connectionRepository.findByUserId(userId);
         GitHubConnection connection;
 
         if (existing.isPresent()) {
             connection = existing.get();
+            // Reconnecting may switch to a different GitHub account: keep identity and token consistent.
+            connection.setGithubUserId(profile.id());
+            connection.setGithubUsername(profile.login());
+            connection.setAvatarUrl(profile.avatarUrl());
+            connection.setProfileUrl(profile.htmlUrl());
             connection.setAccessToken(encryptedToken);
             connection.setUpdatedAt(OffsetDateTime.now());
         } else {
@@ -266,11 +328,11 @@ public class GitHubOAuthService {
         return tokenEncryptionService.decrypt(conn.getAccessToken());
     }
 
-    private RefreshToken createRefreshToken(User user) {
+    private RefreshToken createRefreshToken(User user, String rawToken) {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setId(UUID.randomUUID());
         refreshToken.setUserId(user.getId());
-        refreshToken.setToken(jwtService.generateRefreshToken());
+        refreshToken.setToken(com.orvix.api.identity.security.TokenHasher.hash(rawToken));  // digest only
         refreshToken.setExpiresAt(LocalDateTime.now().plusSeconds(jwtService.getRefreshExpiration() / 1000));
         refreshToken.setRevoked(false);
         refreshToken.setCreatedAt(LocalDateTime.now());

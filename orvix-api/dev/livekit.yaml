@@ -1,0 +1,21 @@
+# Local LiveKit server for development only. These credentials are public on purpose; never use
+# them for a deployed server. The API must be started with the same key/secret (see .env.example).
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  # Browsers on this machine reach the server on loopback.
+  node_ip: 127.0.0.1
+  use_external_ip: false
+keys:
+  orvix-local-key: orvix-local-dev-secret-change-me-0123456789
+webhook:
+  api_key: orvix-local-key
+  urls:
+    - http://host.docker.internal:8080/api/v1/meet/livekit/webhook
+room:
+  # Rooms are created by the API; refuse joins to rooms it did not create.
+  auto_create: false
+logging:
+  level: info

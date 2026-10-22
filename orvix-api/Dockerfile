@@ -26,10 +26,10 @@ WORKDIR /app
 # Copy only the fat JAR produced by spring-boot-maven-plugin
 COPY --from=build /workspace/target/*.jar app.jar
 
-# Render injects PORT; Spring Boot reads SERVER_PORT
-ENV SERVER_PORT=8080
+# The host injects PORT; application-prod.yml binds server.port to ${PORT:8080}.
+# Don't set SERVER_PORT here: it would take precedence and ignore the host's PORT.
 # Activate the prod profile by default (reads application-prod.yml → Neon DB)
 ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Dspring.profiles.active=${SPRING_PROFILES_ACTIVE}", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]

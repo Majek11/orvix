@@ -36,7 +36,9 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+// This class exercises many auth/OAuth calls in a minute; the auth rate limit itself is covered by
+// IdentityControllerIntegrationTest with the production default.
+@SpringBootTest(properties = "orvix.rate-limit.auth-per-minute=1000")
 @AutoConfigureMockMvc
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -60,6 +62,16 @@ class GitHubIntegrationControllerTest {
 
     @Autowired
     private com.orvix.api.identity.repository.UserRepository userRepository;
+
+    @Autowired
+    private com.orvix.api.config.JwtService jwtService;
+
+    /** Signup gives no session until the email is verified; tests verify directly, then issue a token. */
+    private String verifiedTokenFor(String email) {
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        return jwtService.generateToken(userRepository.save(user));
+    }
 
     @MockitoBean
     private GitHubApiClient gitHubApiClient;
@@ -102,9 +114,8 @@ class GitHubIntegrationControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn();
 
-        String content = signupResult.getResponse().getContentAsString();
-        authToken = objectMapper.readTree(content).get("token").asText();
-        
+        authToken = verifiedTokenFor(email);
+
         userId = userRepository.findByEmail(email).orElseThrow().getId();
 
         // Create assignment for user using seeded work_assignment_id
@@ -132,11 +143,36 @@ class GitHubIntegrationControllerTest {
     @Test
     @Order(3)
     void shouldHandleOAuthCallbackAndEncryptToken() throws Exception {
-        mockMvc.perform(get("/api/v1/github/oauth/callback")
-                .param("code", "valid_oauth_code")
-                .param("state", oauthState))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(header().string("Location", "http://localhost:3000/journey?github=connected"));
+        // A1: a connect state issued to this user cannot be completed by another signed-in account
+        // (an attacker's connect link opened by a victim) ...
+        String otherEmail = "github_victim_" + UUID.randomUUID().toString().substring(0, 8) + "@orvix-test.dev";
+        mockMvc.perform(post("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SignupRequest(otherEmail, "StrongPassword1!", "Vic", "Tim"))))
+                .andExpect(status().isCreated());
+        String victimToken = verifiedTokenFor(otherEmail);
+        mockMvc.perform(post("/api/v1/github/connect/callback")
+                .header("Authorization", "Bearer " + victimToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"valid_oauth_code\",\"state\":\"" + oauthState + "\"}"))
+                .andExpect(status().isForbidden());
+        // ... nor anonymously (the old unauthenticated GET redirect endpoint is gone).
+        mockMvc.perform(post("/api/v1/github/connect/callback")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"valid_oauth_code\",\"state\":\"x\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // The state was single-use, so start again and complete it as the owner.
+        String state = objectMapper.readTree(mockMvc.perform(get("/api/v1/github/connect-url")
+                .header("Authorization", "Bearer " + authToken))
+                .andReturn().getResponse().getContentAsString()).get("state").asText();
+        org.assertj.core.api.Assertions.assertThat(state).startsWith("connect_");
+        mockMvc.perform(post("/api/v1/github/connect/callback")
+                .header("Authorization", "Bearer " + authToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"valid_oauth_code\",\"state\":\"" + state + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.connected").value(true));
 
         // Verify status is now connected
         mockMvc.perform(get("/api/v1/github/status")
@@ -303,5 +339,56 @@ class GitHubIntegrationControllerTest {
             hexString.append(String.format("%02x", b));
         }
         return hexString.toString();
+    }
+
+    // ─── GitHub login account matching (A2) ─────────────────────────────────
+
+    private String loginState() throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/api/v1/github/login-url"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("state").asText();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions githubLogin(long githubId, String login, String verifiedEmail) throws Exception {
+        when(gitHubApiClient.fetchUserProfile(anyString())).thenReturn(new GitHubApiClient.GitHubUserProfile(
+                githubId, login, null, "https://github.com/" + login, "Some One", verifiedEmail));
+        when(gitHubApiClient.fetchVerifiedPrimaryEmail(anyString())).thenReturn(verifiedEmail);
+        return mockMvc.perform(post("/api/v1/github/login/callback").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"c\",\"state\":\"" + loginState() + "\"}"));
+    }
+
+    @Test
+    @Order(20)
+    void githubLoginDoesNotTakeOverAnUnverifiedAccountWithTheSameEmail() throws Exception {
+        // The attacker pre-registers the victim's address with a password they know (unverified).
+        String email = "prehijack_" + UUID.randomUUID().toString().substring(0, 8) + "@orvix-test.dev";
+        mockMvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SignupRequest(email, "StrongPassword1!", "Att", "Acker"))))
+                .andExpect(status().isCreated());
+
+        githubLogin(900001L, "real-owner", email).andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(userRepository.findByEmail(email).orElseThrow().isEmailVerified()).isFalse();
+    }
+
+    @Test
+    @Order(21)
+    void githubLoginLinksAVerifiedAccountAndCreatesNewOnesOtherwise() throws Exception {
+        String email = "verified_" + UUID.randomUUID().toString().substring(0, 8) + "@orvix-test.dev";
+        mockMvc.perform(post("/api/v1/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SignupRequest(email, "StrongPassword1!", "Ver", "Ified"))))
+                .andExpect(status().isCreated());
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
+
+        githubLogin(900002L, "verified-owner", email).andExpect(status().isOk());
+
+        // A new GitHub user with a verified primary email gets a verified account.
+        String fresh = "fresh_" + UUID.randomUUID().toString().substring(0, 8) + "@orvix-test.dev";
+        githubLogin(900004L, "fresh-user", fresh).andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThat(userRepository.findByEmail(fresh).orElseThrow().isEmailVerified()).isTrue();
+
+        // No verified GitHub email: no account is created (it could never be verified) and no session issued.
+        githubLogin(900003L, "no-public-email", null).andExpect(status().isBadRequest());
+        org.assertj.core.api.Assertions.assertThat(userRepository.findByEmail("900003+no-public-email@users.noreply.github.com")).isEmpty();
     }
 }

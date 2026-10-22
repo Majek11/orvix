@@ -203,6 +203,7 @@ public class EngineeringReviewService {
         }
 
         link.setWorkState(WorkState.UNDER_REVIEW);
+        link.setClaimedBy(currentUserId);
         linkRepository.save(link);
 
         auditService.logEvent(currentUserId, "ENGINEERING_REVIEW_CLAIMED", "Claimed review for link " + linkId);
@@ -211,7 +212,8 @@ public class EngineeringReviewService {
     @Transactional
     public EngineeringReviewDTO submitReview(UUID reviewerId, UUID linkId, CreateReviewRequest request) {
         requireReviewerRole(reviewerId);
-        WorkRepositoryLink link = linkRepository.findById(linkId)
+        // Locked: concurrent submissions for the same work are serialised; the second sees the new state.
+        WorkRepositoryLink link = linkRepository.lockById(linkId)
             .orElseThrow(() -> new IllegalArgumentException("Review queue entry not found: " + linkId));
 
         EngineerAssignment assignment = engineerAssignmentRepository.findById(link.getAssignmentId())
@@ -228,6 +230,14 @@ public class EngineeringReviewService {
                 && link.getWorkState() != WorkState.UNDER_REVIEW
                 && link.getWorkState() != WorkState.UPDATED) {
             throw new IllegalStateException("This work is not currently open for review.");
+        }
+        // Claimed work is reviewed by the reviewer who claimed it (administrators may step in).
+        if (link.getClaimedBy() != null && !link.getClaimedBy().equals(reviewerId)) {
+            User current = userRepository.findById(reviewerId).orElse(null);
+            if (current == null || current.getRole() != com.orvix.api.identity.entity.Role.ADMIN) {
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                        "Another reviewer has claimed this work.");
+            }
         }
 
         User reviewer = userRepository.findById(reviewerId).orElse(null);

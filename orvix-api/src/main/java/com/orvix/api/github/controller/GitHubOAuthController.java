@@ -7,7 +7,6 @@ import com.orvix.api.identity.dto.LoginResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.Map;
 import java.util.UUID;
@@ -17,12 +16,8 @@ import java.util.UUID;
 public class GitHubOAuthController {
 
     private final GitHubOAuthService oauthService;
-    private final String frontendUrl;
-
-    public GitHubOAuthController(GitHubOAuthService oauthService,
-                                 @org.springframework.beans.factory.annotation.Value("${app.frontend-url:http://localhost:3000}") String frontendUrl) {
+    public GitHubOAuthController(GitHubOAuthService oauthService) {
         this.oauthService = oauthService;
-        this.frontendUrl = frontendUrl;
     }
 
     private UUID getUserId() {
@@ -47,11 +42,16 @@ public class GitHubOAuthController {
         return ResponseEntity.ok(oauthService.generateAuthorizeUrl(getUserId()));
     }
 
-    @GetMapping("/oauth/callback")
-    public RedirectView handleCallback(@RequestParam("code") String code,
-                                       @RequestParam("state") String state) {
-        oauthService.handleOAuthCallback(code, state);
-        return new RedirectView(frontendUrl + "/journey?github=connected");
+    /**
+     * Completes "connect GitHub". Called by the frontend's /github/callback page with the signed-in
+     * user's credentials (not by GitHub's redirect directly), so the server can check that the state
+     * was issued to this same user.
+     */
+    @PostMapping("/connect/callback")
+    public ResponseEntity<GitHubStatusResponse> handleConnectCallback(@RequestBody Map<String, String> body) {
+        UUID userId = getUserId();
+        oauthService.handleOAuthCallback(userId, body.get("code"), body.get("state"));
+        return ResponseEntity.ok(oauthService.getGitHubStatus(userId));
     }
 
     @GetMapping("/status")

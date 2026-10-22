@@ -87,8 +87,8 @@ class TimelineControllerIntegrationTest {
         experienceRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineera_timeline@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineerb_timeline@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineera_timeline@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineerb_timeline@example.com", "hash", null, null, true, Role.REVIEWER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 
@@ -116,7 +116,7 @@ class TimelineControllerIntegrationTest {
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].eventType").value("SUBMITTED_REFLECTION"));
 
-        // Engineer B submits feedback
+        // A reviewer (legacy reviews are reviewer-only, F5) submits feedback
         Submission sub = submissionRepository.findAll().get(0);
         SubmitFeedbackRequest reviewRequest = new SubmitFeedbackRequest("Good design.");
         mockMvc.perform(post("/api/v1/reviews/submissions/" + sub.getId())

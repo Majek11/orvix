@@ -39,10 +39,15 @@ public class LoggingFilter extends OncePerRequestFilter {
             long duration = System.currentTimeMillis() - startTime;
             logger.info("METHOD={} URI={} STATUS={} DURATION={}ms",
                     request.getMethod(),
-                    request.getRequestURI(),
+                    redact(request.getRequestURI()),
                     response.getStatus(),
                     duration);
             MDC.remove(CORRELATION_ID_LOG_VAR_NAME);
         }
+    }
+
+    /** Email-verification tokens travel in the path; they are bearer credentials and must not reach logs. */
+    static String redact(String uri) {
+        return uri == null ? null : uri.replaceAll("(/auth/verify-email/)[^/?]+", "$1[redacted]");
     }
 }

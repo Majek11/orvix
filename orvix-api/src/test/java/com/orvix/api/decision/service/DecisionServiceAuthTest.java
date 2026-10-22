@@ -131,4 +131,15 @@ class DecisionServiceAuthTest {
         // owner: allowed
         service.getDecision(ownerId, d.getId());
     }
+
+    /** N8: reviewing returns the full ADR, so an engineer outside the company must not be able to review it. */
+    @Test
+    void engineerOutsideTheCompanyCannotReviewAndReadADecision() {
+        ArchitectureDecision d = decision(DecisionStatus.UNDER_REVIEW);
+        when(enrollmentRepository.findByUserId(otherEngineerId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.reviewDecision(otherEngineerId, d.getId(),
+                new com.orvix.api.decision.dto.ReviewDecisionRequest("QUESTION", "Why not Kafka?")))
+                .isInstanceOf(AccessDeniedException.class);
+        org.mockito.Mockito.verify(reviewRepository, org.mockito.Mockito.never()).save(any());
+    }
 }

@@ -201,6 +201,30 @@ class SessionWorkspaceServiceTest {
     }
 
     private static class StubBookedMentorSessionRepository implements BookedMentorSessionRepository {
+        @Override public int markMeetingOpened(UUID id, String room, java.time.OffsetDateTime at) {
+            BookedMentorSession s = sessions.get(id);
+            if (s == null) return 0;
+            if (s.getMeetingStartedAt() == null) s.setMeetingStartedAt(at);
+            s.setMeetRoomName(room);
+            return 1;
+        }
+        @Override public int markFirstJoin(UUID id, java.time.OffsetDateTime at) {
+            BookedMentorSession s = sessions.get(id);
+            if (s == null || s.getMeetJoinedAt() != null) return 0;
+            s.setMeetJoinedAt(at);
+            return 1;
+        }
+        @Override public List<BookedMentorSession> findMeetingsToReconcile(java.time.OffsetDateTime startedAfter, java.time.OffsetDateTime endedAfter) {
+            return List.of();
+        }
+        @Override public boolean existsMentorOverlap(UUID mentorId, java.time.OffsetDateTime start, java.time.OffsetDateTime end) {
+            return sessions.values().stream().anyMatch(s -> s.getMentorId().equals(mentorId) && s.getStatus() == SessionStatus.SCHEDULED
+                    && s.getScheduledStart().isBefore(end) && s.getScheduledEnd().isAfter(start));
+        }
+        @Override public boolean existsEngineerOverlap(UUID engineerId, java.time.OffsetDateTime start, java.time.OffsetDateTime end) {
+            return sessions.values().stream().anyMatch(s -> s.getEngineerId().equals(engineerId) && s.getStatus() == SessionStatus.SCHEDULED
+                    && s.getScheduledStart().isBefore(end) && s.getScheduledEnd().isAfter(start));
+        }
         Map<UUID, BookedMentorSession> sessions = new HashMap<>();
 
         @Override public Optional<BookedMentorSession> findById(UUID id) { return Optional.ofNullable(sessions.get(id)); }
@@ -241,6 +265,13 @@ class SessionWorkspaceServiceTest {
     }
 
     private static class StubHumanMentorProfileRepository implements HumanMentorProfileRepository {
+        @Override public List<HumanMentorProfile> findDiscoverable() {
+            return findByIsPublishedTrue().stream().filter(HumanMentorProfile::isApproved).toList();
+        }
+        @Override public List<HumanMentorProfile> findByApprovalStatusOrderByUpdatedAtAsc(com.orvix.api.mentorship.entity.MentorApprovalStatus status) {
+            return List.of();
+        }
+        @Override public Optional<HumanMentorProfile> lockById(UUID id) { return findById(id); }
         Map<UUID, HumanMentorProfile> profiles = new HashMap<>();
 
         @Override public Optional<HumanMentorProfile> findById(UUID uuid) { return Optional.ofNullable(profiles.get(uuid)); }

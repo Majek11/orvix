@@ -81,8 +81,8 @@ class IncidentControllerIntegrationTest {
         incidentRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_inc_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineer_inc_b@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_inc_a@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineer_inc_b@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 

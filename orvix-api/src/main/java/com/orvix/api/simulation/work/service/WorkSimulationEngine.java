@@ -62,10 +62,10 @@ public class WorkSimulationEngine {
     @Transactional(readOnly = true)
     public WorkspaceResponse loadWorkSimulation(UUID userId) {
         EngineerAssignment assignment = engineerAssignmentRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("No active simulation assignment found."));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active simulation assignment found."));
 
         if (assignment.getWorkAssignmentId() == null) {
-            throw new RuntimeException("This assignment uses legacy Tasks. Please reset your environment to use the Work Simulation Engine.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "This assignment uses legacy Tasks. Please reset your environment to use the Work Simulation Engine.");
         }
 
         WorkAssignment work = workAssignmentService.getWorkAssignment(assignment.getWorkAssignmentId());

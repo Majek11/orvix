@@ -80,6 +80,20 @@ public class GitHubApiClientImpl implements GitHubApiClient {
     }
 
     @Override
+    public String fetchVerifiedPrimaryEmail(String accessToken) {
+        HttpEntity<Void> request = new HttpEntity<>(createAuthHeaders(accessToken));
+        ResponseEntity<List> response = restTemplate.exchange("https://api.github.com/user/emails", HttpMethod.GET, request, List.class);
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+            for (Object obj : response.getBody()) {
+                if (obj instanceof Map map && Boolean.TRUE.equals(map.get("primary")) && Boolean.TRUE.equals(map.get("verified"))) {
+                    return (String) map.get("email");
+                }
+            }
+        }
+        return null;
+    }
+
+    @Override
     public List<GitHubUserRepo> fetchUserRepositories(String accessToken) {
         String url = "https://api.github.com/user/repos?per_page=100&sort=updated";
 

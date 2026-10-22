@@ -46,6 +46,20 @@ public class HumanMentorProfile {
     @OneToMany(mappedBy = "mentorProfile", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<MentorExpertise> expertiseList = new ArrayList<>();
 
+    /** Set only by administrators (MentorApprovalService). Never read from a request body. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false)
+    private MentorApprovalStatus approvalStatus = MentorApprovalStatus.PENDING;
+
+    @Column(name = "reviewed_by")
+    private UUID reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    @Column(name = "review_note")
+    private String reviewNote;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -67,6 +81,27 @@ public class HumanMentorProfile {
         this.schedulingConnected = false;
         this.createdAt = OffsetDateTime.now();
         this.updatedAt = OffsetDateTime.now();
+    }
+
+    public MentorApprovalStatus getApprovalStatus() { return approvalStatus; }
+    public UUID getReviewedBy() { return reviewedBy; }
+    public OffsetDateTime getReviewedAt() { return reviewedAt; }
+    public String getReviewNote() { return reviewNote; }
+    public boolean isApproved() { return approvalStatus == MentorApprovalStatus.APPROVED; }
+
+    /** Administrator decision. */
+    public void review(MentorApprovalStatus status, UUID reviewer, String note) {
+        this.approvalStatus = status;
+        this.reviewedBy = reviewer;
+        this.reviewedAt = OffsetDateTime.now();
+        this.reviewNote = note;
+    }
+
+    /** The owner changed something an administrator vouched for: back to review (not for SUSPENDED). */
+    public void requireReapproval() {
+        if (approvalStatus == MentorApprovalStatus.APPROVED || approvalStatus == MentorApprovalStatus.REJECTED) {
+            this.approvalStatus = MentorApprovalStatus.PENDING;
+        }
     }
 
     public UUID getId() { return id; }
@@ -98,6 +133,7 @@ public class HumanMentorProfile {
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
 
     public boolean canAcceptBookings() {
-        return Boolean.TRUE.equals(isPublished) && Boolean.TRUE.equals(schedulingConnected) && calendlyUrl != null && !calendlyUrl.isBlank();
+        return isApproved() && Boolean.TRUE.equals(isPublished) && Boolean.TRUE.equals(schedulingConnected)
+                && calendlyUrl != null && !calendlyUrl.isBlank();
     }
 }

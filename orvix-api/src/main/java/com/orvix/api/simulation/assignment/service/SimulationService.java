@@ -44,20 +44,20 @@ public class SimulationService {
     @Transactional(readOnly = true)
     public SimulationResponse getOrCreateSimulation(UUID userId) {
         EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("No active simulation assignment found. Please enter a simulation first."));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active simulation assignment found. Please enter a simulation first."));
 
         if (assignment.getWorkAssignmentId() != null) {
             com.orvix.api.simulation.work.entity.WorkAssignment wa = workAssignmentRepository.findById(assignment.getWorkAssignmentId())
-                    .orElseThrow(() -> new RuntimeException("Work assignment not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Work assignment not found"));
             
             Sprint sprint = sprintRepository.findById(wa.getSprintId())
-                    .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Sprint not found"));
                     
             Team team = teamRepository.findById(sprint.getTeamId())
-                    .orElseThrow(() -> new RuntimeException("Team not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Team not found"));
                     
             Company company = companyRepository.findById(team.getCompanyId())
-                    .orElseThrow(() -> new RuntimeException("Company not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Company not found"));
 
             return new SimulationResponse(
                     new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),
@@ -67,16 +67,16 @@ public class SimulationService {
             );
         } else {
             Task task = taskRepository.findById(assignment.getTaskId())
-                    .orElseThrow(() -> new RuntimeException("Task not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Task not found"));
                     
             Sprint sprint = sprintRepository.findById(task.getSprintId())
-                    .orElseThrow(() -> new RuntimeException("Sprint not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Sprint not found"));
                     
             Team team = teamRepository.findById(sprint.getTeamId())
-                    .orElseThrow(() -> new RuntimeException("Team not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Team not found"));
                     
             Company company = companyRepository.findById(team.getCompanyId())
-                    .orElseThrow(() -> new RuntimeException("Company not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Company not found"));
 
             return new SimulationResponse(
                     new SimulationResponse.CompanyDTO(company.getName(), company.getIndustry()),

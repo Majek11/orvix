@@ -55,9 +55,12 @@ class HumanMentorshipServiceTest {
     }
 
     @Test
-    void getPublishedMentors_shouldReturnOnlyPublished() {
+    void getPublishedMentors_shouldReturnOnlyPublishedAndApproved() {
         mentorProfile.setPublished(true);
+        // Published but not yet approved by an administrator: not discoverable.
+        assertThat(mentorshipService.getPublishedMentors()).isEmpty();
 
+        mentorProfile.review(com.orvix.api.mentorship.entity.MentorApprovalStatus.APPROVED, UUID.randomUUID(), null);
         List<HumanMentorResponse> result = mentorshipService.getPublishedMentors();
 
         assertThat(result).hasSize(1);
@@ -82,7 +85,39 @@ class HumanMentorshipServiceTest {
     }
 
     @Test
+    void approvedProfileReturnsToReviewWhenAVettedClaimChangesButNotForBioEdits() {
+        mentorProfile.review(com.orvix.api.mentorship.entity.MentorApprovalStatus.APPROVED, UUID.randomUUID(), null);
+        mentorshipService.updateMentorProfile(mentorUserId, new com.orvix.api.mentorship.dto.UpdateMentorProfileRequest(
+                null, "A longer bio", null, null, null, null, null));
+        assertThat(mentorProfile.getApprovalStatus()).isEqualTo(com.orvix.api.mentorship.entity.MentorApprovalStatus.APPROVED);
+
+        mentorshipService.updateMentorProfile(mentorUserId, new com.orvix.api.mentorship.dto.UpdateMentorProfileRequest(
+                null, null, "Different Corp", null, null, null, null));
+        assertThat(mentorProfile.getApprovalStatus()).isEqualTo(com.orvix.api.mentorship.entity.MentorApprovalStatus.PENDING);
+    }
+
+    @Test
+    void suspendedProfileStaysSuspendedWhenEdited() {
+        mentorProfile.review(com.orvix.api.mentorship.entity.MentorApprovalStatus.SUSPENDED, UUID.randomUUID(), "abuse report");
+        mentorshipService.updateMentorProfile(mentorUserId, new com.orvix.api.mentorship.dto.UpdateMentorProfileRequest(
+                "New headline", null, null, null, null, null, null));
+        assertThat(mentorProfile.getApprovalStatus()).isEqualTo(com.orvix.api.mentorship.entity.MentorApprovalStatus.SUSPENDED);
+    }
+
+    @Test
+    void unpublishedMentorIsHiddenFromOthersButVisibleToTheOwner() {
+        mentorProfile.setPublished(false);
+        assertThatThrownBy(() -> mentorshipService.getBookingContext(engineerUserId, mentorProfile.getId()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Mentor not found.");
+        assertThatThrownBy(() -> mentorshipService.getMentorById(engineerUserId, mentorProfile.getId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(mentorshipService.getMentorById(mentorUserId, mentorProfile.getId()).headline()).isEqualTo("Staff Architect");
+    }
+
+    @Test
     void getBookingContext_shouldReturnAvailableTopics() {
+        mentorProfile.setPublished(true);
+        mentorProfile.review(com.orvix.api.mentorship.entity.MentorApprovalStatus.APPROVED, UUID.randomUUID(), null);
         BookingContextResponse response = mentorshipService.getBookingContext(engineerUserId, mentorProfile.getId());
 
         assertThat(response.mentorName()).isEqualTo("Sarah Johnson");
@@ -92,6 +127,13 @@ class HumanMentorshipServiceTest {
     // ─── Manual Stubs ─────────────────────────────────────────────────────────
 
     private static class StubHumanMentorProfileRepository implements HumanMentorProfileRepository {
+        @Override public List<HumanMentorProfile> findDiscoverable() {
+            return findByIsPublishedTrue().stream().filter(HumanMentorProfile::isApproved).toList();
+        }
+        @Override public List<HumanMentorProfile> findByApprovalStatusOrderByUpdatedAtAsc(com.orvix.api.mentorship.entity.MentorApprovalStatus status) {
+            return List.of();
+        }
+        @Override public Optional<HumanMentorProfile> lockById(UUID id) { return findById(id); }
         Map<UUID, HumanMentorProfile> profiles = new HashMap<>();
         Map<UUID, HumanMentorProfile> userProfiles = new HashMap<>();
 

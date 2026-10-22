@@ -1,6 +1,7 @@
 package com.orvix.api.identity.service;
 
 import com.orvix.api.identity.entity.PasswordResetToken;
+import com.orvix.api.identity.security.TokenHasher;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.exception.IdentityException;
 import com.orvix.api.identity.repository.PasswordResetTokenRepository;
@@ -55,10 +56,10 @@ public class PasswordResetService {
         User user = userOpt.get();
         tokenRepository.deleteByUserId(user.getId());
 
-        String token = UUID.randomUUID().toString();
+        String token = TokenHasher.newToken();
         PasswordResetToken resetToken = new PasswordResetToken(
                 user.getId(),
-                token,
+                TokenHasher.hash(token),   // only the digest is stored
                 LocalDateTime.now().plusHours(1)
         );
 
@@ -74,29 +75,31 @@ public class PasswordResetService {
 
     @Transactional
     public void confirmPasswordReset(String token, String newPassword) {
-        if (newPassword == null || !IdentityService.PASSWORD_PATTERN.matcher(newPassword).matches()) {
+        if (!IdentityService.isAcceptablePassword(newPassword)) {
             throw new IdentityException(IdentityService.PASSWORD_POLICY_MESSAGE);
         }
 
-        PasswordResetToken resetToken = tokenRepository.findByToken(token)
-                .orElseThrow(() -> new IdentityException("Invalid or expired password reset token."));
-
-        if (resetToken.isUsed()) {
-            throw new IdentityException("Password reset token has already been used.");
+        if (token == null || token.isBlank()) {
+            throw new IdentityException("Invalid or expired password reset link.");
         }
-
-        if (resetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IdentityException("Password reset token has expired.");
+        // Single-use, atomically: only one request can consume an unused, unexpired token.
+        String digest = TokenHasher.hash(token);
+        if (tokenRepository.consume(digest, LocalDateTime.now()) != 1) {
+            throw new IdentityException("Invalid or expired password reset link.");
         }
+        PasswordResetToken resetToken = tokenRepository.findByToken(digest)
+                .orElseThrow(() -> new IdentityException("Invalid or expired password reset link."));
 
         User user = userRepository.findById(resetToken.getUserId())
-                .orElseThrow(() -> new IdentityException("User not found."));
+                .orElseThrow(() -> new IdentityException("Invalid or expired password reset link."));
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        // The link was delivered to this address, which proves the user controls it. Recorded as a
+        // deliberate policy (docs/engineering/SECURITY_REVIEW.md), not a bypass.
+        user.setEmailVerified(true);
+        // Invalidates every access token issued before the reset (checked on each request).
+        user.bumpTokenVersion();
         userRepository.save(user);
-
-        resetToken.setUsed(true);
-        tokenRepository.save(resetToken);
 
         // A reset is how a user locks out whoever else has their password: end every existing session.
         refreshTokenRepository.deleteByUserId(user.getId());

@@ -86,8 +86,8 @@ class MentorControllerIntegrationTest {
         enrollmentRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineer_mentor_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineer_mentor_b@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_mentor_a@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineer_mentor_b@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 

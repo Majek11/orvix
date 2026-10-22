@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -41,6 +42,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(unauthorizedEntryPoint())
+                .accessDeniedHandler(accessDeniedHandler())
             )
             .headers(headers -> headers
                 .frameOptions(frameOptions -> frameOptions.deny())
@@ -50,9 +52,12 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
-                .requestMatchers("/api/v1/github/webhook", "/api/v1/github/oauth/callback", "/api/v1/github/login-url", "/api/v1/github/login/callback").permitAll()
+                .requestMatchers("/api/v1/github/webhook", "/api/v1/github/login-url", "/api/v1/github/login/callback").permitAll()
                 .requestMatchers("/api/v1/integrations/scheduling/webhook").permitAll()
-                .anyRequest().authenticated()
+                // LiveKit webhooks: verified by signature in MeetWebhookController, not by user JWT.
+                .requestMatchers("/api/v1/meet/livekit/webhook").permitAll()
+                // Every other endpoint needs a VERIFIED account (email confirmed); see JwtAuthenticationFilter.
+                .anyRequest().hasAuthority(JwtAuthenticationFilter.VERIFIED)
             )
             .addFilterBefore(loggingFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(rateLimitFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
@@ -67,8 +72,26 @@ public class SecurityConfig {
             response.setStatus(HttpStatus.UNAUTHORIZED.value());
             response.setContentType("application/json");
             response.getWriter().write(
-                "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication required.\",\"path\":\"" + request.getRequestURI() + "\"}"
+                "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication required.\"}"
             );
+        };
+    }
+
+    /**
+     * 403 for authenticated requests the security layer refuses. An account without the VERIFIED
+     * authority gets a machine-readable code so the frontend can show the verification screen.
+     */
+    @Bean
+    public org.springframework.security.web.access.AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, ex) -> {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            boolean unverified = auth != null && auth.getAuthorities().stream()
+                    .noneMatch(a -> JwtAuthenticationFilter.VERIFIED.equals(a.getAuthority()));
+            response.setStatus(HttpStatus.FORBIDDEN.value());
+            response.setContentType("application/json");
+            response.getWriter().write(unverified
+                    ? "{\"status\":403,\"error\":\"Forbidden\",\"code\":\"EMAIL_NOT_VERIFIED\",\"message\":\"Verify your email address to continue.\"}"
+                    : "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"You do not have access to this resource.\"}");
         };
     }
 
@@ -77,7 +100,7 @@ public class SecurityConfig {
         List<String> origins = Arrays.asList(allowedOriginsRaw.split(","));
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(origins);
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id"));
         configuration.setExposedHeaders(List.of("X-Correlation-Id"));
         configuration.setAllowCredentials(true);

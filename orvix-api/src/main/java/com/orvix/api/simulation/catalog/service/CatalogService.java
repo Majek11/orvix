@@ -61,7 +61,7 @@ public class CatalogService {
     @Transactional
     public void enroll(UUID userId, UUID companyId) {
         if (enrollmentRepository.findByUserId(userId).isPresent()) {
-            throw new RuntimeException("User is already enrolled in a company.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "User is already enrolled in a company.");
         }
 
         CompanyEnrollment enrollment = new CompanyEnrollment(
@@ -76,12 +76,10 @@ public class CatalogService {
         // Assign task
         WorkAssignment availableTask = workAssignmentRepository.findFirstUnassignedWorkAssignmentForUser(companyId, userId)
                 .orElseGet(() -> workAssignmentRepository.findFirstAvailableWorkAssignmentByCompanyId(companyId, "AVAILABLE")
-                .orElseThrow(() -> new RuntimeException("No available tasks for this company")));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "No available tasks for this company")));
 
-        if (!"ASSIGNED".equals(availableTask.getStatus())) {
-            availableTask.setStatus("ASSIGNED");
-            workAssignmentRepository.save(availableTask);
-        }
+        // Work assignments are a shared catalogue: one engineer taking a task must not change it for
+        // everyone else. Per-user progress lives on EngineerAssignment.
 
         EngineerAssignment assignment = new EngineerAssignment(
                 UUID.randomUUID(),

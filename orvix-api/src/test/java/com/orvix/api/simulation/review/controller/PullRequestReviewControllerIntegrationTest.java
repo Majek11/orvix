@@ -108,7 +108,7 @@ class PullRequestReviewControllerIntegrationTest {
             workAssignmentRepository.save(wa);
         });
 
-        engineerA = new User(UUID.randomUUID(), "engineer_review_a@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_review_a@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         engineerA = userRepository.saveAndFlush(engineerA);
 
         tokenA = "Bearer " + jwtService.generateToken(engineerA);

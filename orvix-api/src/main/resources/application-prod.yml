@@ -21,14 +21,20 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
-    repair-on-migrate: true   # Auto-removes failed migration entries from schema history
+    # Note: there is no "repair-on-migrate" property in Spring Boot; a failed migration must be
+    # repaired deliberately (see docs/engineering/ROLLBACK_RUNBOOK.md), never automatically.
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration: 86400000  # 24 hours
+  # Access tokens are bearer credentials and are not revoked server-side, so keep them short:
+  # 15 minutes (the web app refreshes them silently). Refresh tokens last 7 days and are revocable.
+  expiration: ${JWT_EXPIRATION_MS:900000}
 
 server:
   port: ${PORT:8080}
+  # Trust X-Forwarded-For/-Proto from the hosting proxy (Tomcat only honours private-range proxy
+  # addresses), so rate limits key on the client IP rather than the proxy's.
+  forward-headers-strategy: native
 
 
 # SMTP for verification/password-reset email (any provider with SMTP: Resend, Postmark, SES, SendGrid...).
@@ -49,5 +55,10 @@ app:
 
 orvix:
   meet:
-    # Stays off until a real LiveKit deployment + non-default credentials are configured.
+    # Stays off until LiveKit credentials are configured (ORVIX_MEET_PROVIDER=livekit + key/secret/url).
     enabled: ${ORVIX_MEET_ENABLED:false}
+    # In production a session is joinable from 15 minutes before its start until 15 minutes after its end.
+    allow-anytime: ${ORVIX_MEET_ALLOW_ANYTIME:false}
+
+sentry:
+  environment: ${SENTRY_ENVIRONMENT:production}

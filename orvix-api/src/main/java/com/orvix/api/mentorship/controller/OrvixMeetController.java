@@ -1,5 +1,9 @@
 package com.orvix.api.mentorship.controller;
 
+import com.orvix.api.mentorship.dto.MeetContextResponse;
+import com.orvix.api.mentorship.dto.MeetHostActionResponse;
+import com.orvix.api.mentorship.dto.MeetJoinInfoResponse;
+import com.orvix.api.mentorship.dto.MeetStateResponse;
 import com.orvix.api.mentorship.dto.MeetTokenResponse;
 import com.orvix.api.mentorship.service.OrvixMeetService;
 import org.springframework.http.ResponseEntity;
@@ -23,13 +27,25 @@ public class OrvixMeetController {
     }
 
     @GetMapping("/{sessionId}/context")
-    public ResponseEntity<com.orvix.api.mentorship.dto.MeetContextResponse> getMeetContext(@PathVariable UUID sessionId) {
+    public ResponseEntity<MeetContextResponse> getMeetContext(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(meetService.getSessionContext(getUserId(), sessionId));
     }
 
     @GetMapping("/{sessionId}/submission")
-    public ResponseEntity<com.orvix.api.mentorship.dto.MeetContextResponse.SubmissionContextDTO> getMeetSubmission(@PathVariable UUID sessionId) {
+    public ResponseEntity<MeetContextResponse.SubmissionContextDTO> getMeetSubmission(@PathVariable UUID sessionId) {
         return ResponseEntity.ok(meetService.getSessionSubmission(getUserId(), sessionId));
+    }
+
+    /** Lobby information; issues no token, safe to poll. */
+    @GetMapping("/{sessionId}/meet")
+    public ResponseEntity<MeetJoinInfoResponse> getJoinInfo(@PathVariable UUID sessionId) {
+        return ResponseEntity.ok(meetService.getJoinInfo(getUserId(), sessionId));
+    }
+
+    /** Server-authoritative participant state (host: everyone; engineer: themselves). */
+    @GetMapping("/{sessionId}/meet/state")
+    public ResponseEntity<MeetStateResponse> getState(@PathVariable UUID sessionId) {
+        return ResponseEntity.ok(meetService.getState(getUserId(), sessionId));
     }
 
     @PostMapping("/{sessionId}/meet/token")
@@ -38,50 +54,52 @@ public class OrvixMeetController {
     }
 
     @PostMapping("/{sessionId}/meet/admit/{participantId}")
-    public ResponseEntity<Void> admitParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
-        meetService.admitParticipant(getUserId(), sessionId, participantId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse admitParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.admitParticipant(getUserId(), sessionId, participantId);
     }
 
     @PostMapping("/{sessionId}/meet/reject/{participantId}")
-    public ResponseEntity<Void> rejectParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
-        meetService.rejectParticipant(getUserId(), sessionId, participantId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse rejectParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.rejectParticipant(getUserId(), sessionId, participantId);
     }
 
     @PostMapping("/{sessionId}/meet/mute/{participantId}")
-    public ResponseEntity<Void> muteParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
-        meetService.muteParticipant(getUserId(), sessionId, participantId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse muteParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.muteParticipant(getUserId(), sessionId, participantId);
+    }
+
+    @PostMapping("/{sessionId}/meet/allow-microphone/{participantId}")
+    public MeetHostActionResponse allowMicrophone(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.allowMicrophone(getUserId(), sessionId, participantId);
     }
 
     @PostMapping("/{sessionId}/meet/camera/{participantId}")
-    public ResponseEntity<Void> disableCamera(@PathVariable UUID sessionId, @PathVariable String participantId) {
-        meetService.disableCamera(getUserId(), sessionId, participantId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse disableCamera(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.disableCamera(getUserId(), sessionId, participantId);
+    }
+
+    @PostMapping("/{sessionId}/meet/allow-camera/{participantId}")
+    public MeetHostActionResponse allowCamera(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.allowCamera(getUserId(), sessionId, participantId);
     }
 
     @PostMapping("/{sessionId}/meet/remove/{participantId}")
-    public ResponseEntity<Void> removeParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
-        meetService.removeParticipant(getUserId(), sessionId, participantId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse removeParticipant(@PathVariable UUID sessionId, @PathVariable String participantId) {
+        return meetService.removeParticipant(getUserId(), sessionId, participantId);
     }
 
     @PostMapping("/{sessionId}/meet/lock")
-    public ResponseEntity<Void> lockMeeting(@PathVariable UUID sessionId) {
-        meetService.lockMeeting(getUserId(), sessionId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse lockMeeting(@PathVariable UUID sessionId) {
+        return meetService.lockMeeting(getUserId(), sessionId);
     }
 
     @PostMapping("/{sessionId}/meet/unlock")
-    public ResponseEntity<Void> unlockMeeting(@PathVariable UUID sessionId) {
-        meetService.unlockMeeting(getUserId(), sessionId);
-        return ResponseEntity.ok().build();
+    public MeetHostActionResponse unlockMeeting(@PathVariable UUID sessionId) {
+        return meetService.unlockMeeting(getUserId(), sessionId);
     }
 
     @PostMapping("/{sessionId}/meet/end")
-    public ResponseEntity<Void> endMeeting(@PathVariable UUID sessionId) {
-        meetService.endMeeting(getUserId(), sessionId);
-        return ResponseEntity.noContent().build();
+    public MeetHostActionResponse endMeeting(@PathVariable UUID sessionId) {
+        return meetService.endMeeting(getUserId(), sessionId);
     }
 }

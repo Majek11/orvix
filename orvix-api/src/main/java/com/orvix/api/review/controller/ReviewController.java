@@ -31,6 +31,11 @@ public class ReviewController {
         return reviewService.getPendingReviews(getUserId());
     }
 
+    @GetMapping("/pending/{submissionId}")
+    public PendingReviewResponse getPendingReview(@PathVariable UUID submissionId) {
+        return reviewService.getPendingReview(getUserId(), submissionId);
+    }
+
     @GetMapping("/received")
     public List<ReceivedReviewResponse> getReceivedReviews() {
         return reviewService.getReceivedReviews(getUserId());

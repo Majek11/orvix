@@ -57,10 +57,22 @@ public class AdminController {
             @AuthenticationPrincipal String adminId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getId().toString().equals(adminId)) {
+            // Prevents an admin from locking themselves (and possibly everyone) out by accident.
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    "You cannot change your own role.");
+        }
 
-        Role newRole = Role.valueOf(request.role());
+        Role newRole;
+        try {
+            newRole = Role.valueOf(request.role());
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Unknown role.");
+        }
         user.setRole(newRole);
+        // Every access token issued under the old role stops working on the next request.
+        user.bumpTokenVersion();
         userRepository.save(user);
 
         auditService.logEvent(UUID.fromString(adminId), "Role Changed", null, null);

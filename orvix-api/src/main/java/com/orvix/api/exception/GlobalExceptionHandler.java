@@ -25,6 +25,15 @@ import java.util.Map;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(com.orvix.api.identity.exception.EmailNotVerifiedException.class)
+    public ResponseEntity<StandardErrorResponse> handleEmailNotVerified(com.orvix.api.identity.exception.EmailNotVerifiedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new StandardErrorResponse(
+                HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), ex.getMessage(),
+                request.getRequestURI(), java.time.LocalDateTime.now(), "EMAIL_NOT_VERIFIED"));
+    }
+
     @ExceptionHandler(IdentityException.class)
     public ResponseEntity<StandardErrorResponse> handleIdentityException(IdentityException ex, HttpServletRequest request) {
         StandardErrorResponse response = new StandardErrorResponse(
@@ -122,6 +131,18 @@ public class GlobalExceptionHandler {
         return simple(HttpStatus.CONFLICT, "This action conflicts with existing data and was not completed.", request);
     }
 
+    /** The media provider is unreachable or refused a call; the message is user-safe. */
+    @ExceptionHandler(com.orvix.api.mentorship.service.MeetProviderException.class)
+    public ResponseEntity<StandardErrorResponse> handleMeetProvider(com.orvix.api.mentorship.service.MeetProviderException ex, HttpServletRequest request) {
+        return simple(HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+    }
+
+    /** Two requests changed the same row concurrently (@Version); the loser should retry. */
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<StandardErrorResponse> handleOptimisticLock(org.springframework.orm.ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+        return simple(HttpStatus.CONFLICT, "This was changed by someone else at the same time. Please try again.", request);
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<StandardErrorResponse> handleNotFound(NoResourceFoundException ex, HttpServletRequest request) {
         return simple(HttpStatus.NOT_FOUND, "The requested resource was not found.", request);
@@ -173,7 +194,7 @@ public class GlobalExceptionHandler {
             return handleClientExceptions((RuntimeException) rootCause, request);
         }
 
-        ex.printStackTrace();
+        log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);
         // Never expose sensitive server errors to users directly
         StandardErrorResponse response = new StandardErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

@@ -46,9 +46,14 @@ class IdentityServiceTest {
 
     static class StubEmailVerificationService extends EmailVerificationService {
         StubEmailVerificationService() { super(null, null, null); }
+        int existingAccountNotices = 0;
         @Override
         public String createAndSendVerificationToken(UUID userId, String email) {
             return "mock-token";
+        }
+        @Override
+        public void notifyExistingAccount(User user) {
+            existingAccountNotices++;
         }
     }
 
@@ -84,8 +89,10 @@ class IdentityServiceTest {
 
         SignupResponse response = identityService.signup(request);
 
-        assertThat(response.token()).isNotNull();
-        assertThat(response.refreshToken()).isNotNull();
+        // No session until the email is verified.
+        assertThat(response.token()).isNull();
+        assertThat(response.refreshToken()).isNull();
+        assertThat(response.emailVerified()).isFalse();
         assertThat(response.firstName()).isEqualTo("John");
         assertThat(response.lastName()).isEqualTo("Doe");
     }
@@ -105,17 +112,31 @@ class IdentityServiceTest {
 
         assertThatThrownBy(() -> identityService.signup(request))
                 .isInstanceOf(IdentityException.class)
-                .hasMessage("Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number.");
+                .hasMessage("Password must be 8 to 72 characters long and contain at least one uppercase letter, one lowercase letter, and one number.");
+    }
+
+    @Test
+    void shouldRejectPasswordLongerThanBcryptLimit() {
+        // BCrypt ignores bytes after 72; such passwords are refused instead of silently truncated (CVE-2025-22228 class).
+        String tooLong = "Aa1" + "x".repeat(70); // 73 bytes
+        SignupRequest request = new SignupRequest("long@example.com", tooLong, "John", "Doe");
+
+        assertThatThrownBy(() -> identityService.signup(request))
+                .isInstanceOf(IdentityException.class)
+                .hasMessageContaining("8 to 72 characters");
     }
 
     @Test
     void shouldRejectDuplicateEmail() {
         SignupRequest request = new SignupRequest("duplicate@example.com", "StrongPassword1!", "John", "Doe");
-        when(userRepository.existsByEmail(request.email())).thenReturn(true);
+        User existing = new User(UUID.randomUUID(), "duplicate@example.com", "h", "J", "D", true, com.orvix.api.identity.entity.Role.ENGINEER, java.time.LocalDateTime.now());
+        when(userRepository.findByEmail("duplicate@example.com")).thenReturn(java.util.Optional.of(existing));
 
-        assertThatThrownBy(() -> identityService.signup(request))
-                .isInstanceOf(IdentityException.class)
-                .hasMessage("Email is already in use.");
+        // Same response as a new signup (no account enumeration); the owner is told by email instead.
+        SignupResponse response = identityService.signup(request);
+        assertThat(response.token()).isNull();
+        assertThat(((StubEmailVerificationService) emailVerificationService).existingAccountNotices).isEqualTo(1);
+        org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never()).save(any(User.class));
     }
 }
 

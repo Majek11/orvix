@@ -46,11 +46,10 @@ public class IdentityController {
         return identityService.refreshToken(request);
     }
 
+    /** Ends the session owning this refresh token. No access token needed (expired sessions can log out). */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(
-            @RequestBody RefreshTokenRequest request,
-            @AuthenticationPrincipal String userId) {
-        identityService.logout(request.refreshToken(), UUID.fromString(userId));
+    public ResponseEntity<Void> logout(@RequestBody(required = false) RefreshTokenRequest request) {
+        identityService.logout(request != null ? request.refreshToken() : null);
         return ResponseEntity.noContent().build();
     }
 
@@ -60,10 +59,15 @@ public class IdentityController {
         return ResponseEntity.ok(Map.of("message", "Email verified successfully."));
     }
 
+    /**
+     * Public: unverified users have no session. Always answers the same way, whether or not the
+     * address has an (unverified) account. Rate-limited per IP and throttled per account.
+     */
     @PostMapping("/resend-verification")
-    public ResponseEntity<Map<String, String>> resendVerification(@AuthenticationPrincipal String userId) {
-        identityService.resendVerificationEmail(UUID.fromString(userId));
-        return ResponseEntity.ok(Map.of("message", "Verification email sent successfully."));
+    public ResponseEntity<Map<String, String>> resendVerification(@RequestBody(required = false) Map<String, String> body) {
+        identityService.resendVerificationEmail(body != null ? body.get("email") : null);
+        return ResponseEntity.ok(Map.of("message",
+                "If that address has an account waiting for verification, a new link is on its way."));
     }
 
     @PostMapping("/password-reset/request")

@@ -15,6 +15,6 @@ public class WorkAssignmentService {
 
     public WorkAssignment getWorkAssignment(UUID assignmentId) {
         return workAssignmentRepository.findById(assignmentId)
-                .orElseThrow(() -> new RuntimeException("Work assignment not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Work assignment not found"));
     }
 }

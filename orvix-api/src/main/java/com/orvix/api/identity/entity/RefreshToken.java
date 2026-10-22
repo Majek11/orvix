@@ -29,6 +29,13 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** When this token was exchanged for a new one (null = never). */
+    @Column(name = "rotated_at")
+    private LocalDateTime rotatedAt;
+
+    public LocalDateTime getRotatedAt() { return rotatedAt; }
+    public void setRotatedAt(LocalDateTime rotatedAt) { this.rotatedAt = rotatedAt; }
+
     public RefreshToken() {
     }
 

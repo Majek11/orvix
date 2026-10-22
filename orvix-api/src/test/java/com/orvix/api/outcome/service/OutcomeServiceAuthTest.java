@@ -69,7 +69,7 @@ class OutcomeServiceAuthTest {
         outsiderId = UUID.randomUUID();
         companyId = UUID.randomUUID();
         lenient().when(userRepository.findById(outsiderId))
-                .thenReturn(Optional.of(new User(outsiderId, "o@t.io", "h", Role.ENGINEER, LocalDateTime.now())));
+                .thenReturn(Optional.of(new User(outsiderId, "o@t.io", "h", null, null, true, Role.ENGINEER, LocalDateTime.now())));
     }
 
     private EngineeringOutcome outcome() {

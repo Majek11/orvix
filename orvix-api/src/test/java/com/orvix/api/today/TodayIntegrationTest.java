@@ -77,8 +77,7 @@ class TodayIntegrationTest {
 
         engineerA = userRepository.save(new User(UUID.randomUUID(), "today-a-" + UUID.randomUUID() + "@example.com", "hash",
                 "Ada", "Obi", true, Role.ENGINEER, LocalDateTime.now()));
-        User engineerB = userRepository.save(new User(UUID.randomUUID(), "today-b-" + UUID.randomUUID() + "@example.com", "hash",
-                Role.ENGINEER, LocalDateTime.now()));
+        User engineerB = userRepository.save(new User(UUID.randomUUID(), "today-b-" + UUID.randomUUID() + "@example.com", "hash", null, null, true, Role.REVIEWER, LocalDateTime.now()));
         tokenA = "Bearer " + jwtService.generateToken(engineerA);
         tokenB = "Bearer " + jwtService.generateToken(engineerB);
 

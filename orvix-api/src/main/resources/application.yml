@@ -31,22 +31,66 @@ management:
   endpoint:
     health:
       show-details: never
+  # An SMTP outage must not mark the whole API unhealthy (the host would restart it or stop routing
+  # traffic while login and the app still work). Mail failures surface in the logs instead.
+  health:
+    mail:
+      enabled: false
 
 jwt:
   secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
   expiration: 900000 # 15 minutes
   refresh-expiration: 604800000 # 7 days
 
+# Error monitoring. Off unless SENTRY_DSN is set. Errors only (no tracing, no request bodies, no
+# cookies or headers); SentryScrubber removes tokens and email addresses before anything is sent.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:development}
+  release: ${SENTRY_RELEASE:}
+  send-default-pii: false
+  max-request-body-size: none
+  # Expected 4xx/5xx are answered by GlobalExceptionHandler; unexpected ones are logged at ERROR there
+  # and reach Sentry through the logback integration. Sentry's own resolver runs last so it never
+  # reports every handled exception.
+  exception-resolver-order: 2147483647
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: warn
+
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
 orvix:
+  bff:
+    # Shared with the web app's server-side proxy; lets the API rate-limit per browser IP.
+    shared-secret: ${ORVIX_BFF_SHARED_SECRET:}
+  # The API's public base URL, only used to print webhook URLs in the startup log
+  # (the admin integration page derives it from the request). Optional.
+  public-api-url: ${ORVIX_PUBLIC_API_URL:}
+  rate-limit:
+    auth-per-minute: ${ORVIX_RATE_LIMIT_AUTH_PER_MINUTE:10}
   meet:
-    api-key: ${ORVIX_MEET_API_KEY:devkey}
-    api-secret: ${ORVIX_MEET_API_SECRET:secretsecretsecretsecretsecretsecretsecret32}
-    server-url: ${ORVIX_MEET_SERVER_URL:wss://meet.orvix.dev}
+    # Media provider for Orvix Meet: "none" (default: the API reports that live meetings are
+    # unavailable and issues no tokens) or "livekit" (LiveKit Cloud or a self-hosted LiveKit server).
+    provider: ${ORVIX_MEET_PROVIDER:none}
+    api-key: ${ORVIX_MEET_API_KEY:}
+    api-secret: ${ORVIX_MEET_API_SECRET:}
+    # URL browsers connect to: wss://<project>.livekit.cloud (or ws://localhost:7880 for local docker).
+    server-url: ${ORVIX_MEET_SERVER_URL:}
+    # Optional: server-API URL if it differs from server-url (default: server-url with ws->http).
+    api-url: ${ORVIX_MEET_API_URL:}
+    # Lifetime of a join token. LiveKit refreshes tokens of connected participants itself.
+    token-ttl: ${ORVIX_MEET_TOKEN_TTL:10m}
+    provider-timeout: ${ORVIX_MEET_PROVIDER_TIMEOUT:5s}
+    # How often live rooms are re-checked against the database (safety net for lost webhooks).
+    reconcile-interval: ${ORVIX_MEET_RECONCILE_INTERVAL:60s}
     allow-anytime: ${ORVIX_MEET_ALLOW_ANYTIME:true}
     enabled: ${ORVIX_MEET_ENABLED:true}
+  scheduling:
+    calendly:
+      # Webhook signing key from Calendly's webhook subscription. Unset = the scheduling webhook is disabled.
+      signing-key: ${CALENDLY_WEBHOOK_SIGNING_KEY:}
 
 app:
   mail:

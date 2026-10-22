@@ -21,9 +21,17 @@ public record HumanMentorResponse(
         String calendlyUrl,
         List<String> expertise,
         Boolean canBook,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        /** PENDING, APPROVED, REJECTED or SUSPENDED (curated mentors). */
+        String approvalStatus,
+        /** The administrator's note, only in the owner's own view. */
+        String reviewNote
 ) {
     public static HumanMentorResponse from(HumanMentorProfile profile, String name) {
+        return from(profile, name, false);
+    }
+
+    public static HumanMentorResponse from(HumanMentorProfile profile, String name, boolean forOwner) {
         List<String> topics = profile.getExpertiseList().stream()
                 .map(e -> e.getTopic())
                 .collect(Collectors.toList());
@@ -42,7 +50,9 @@ public record HumanMentorResponse(
                 profile.getCalendlyUrl(),
                 topics,
                 profile.canAcceptBookings(),
-                profile.getCreatedAt()
+                profile.getCreatedAt(),
+                profile.getApprovalStatus().name(),
+                forOwner ? profile.getReviewNote() : null
         );
     }
 }

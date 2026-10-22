@@ -31,16 +31,24 @@ public class JwtService {
     public String generateToken(User user) {
         return Jwts.builder()
                 .subject(user.getId().toString())
+                // Informational only: the filter takes the role and verification state from the DB.
                 .claim("role", user.getRole().name())
-                .claim("email", user.getEmail())
+                .claim("tv", user.getTokenVersion())
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
                 .signWith(getSigningKey())
                 .compact();
     }
     
+    /** A new raw refresh token (256-bit). Only its SHA-256 digest is stored. */
     public String generateRefreshToken() {
-        return UUID.randomUUID().toString();
+        return com.orvix.api.identity.security.TokenHasher.newToken();
+    }
+
+    /** The token-version claim, or -1 for tokens issued before V36 (they never match; the client refreshes). */
+    public int extractTokenVersion(String token) {
+        Integer tv = extractClaim(token, claims -> claims.get("tv", Integer.class));
+        return tv != null ? tv : -1;
     }
     
     public long getRefreshExpiration() {

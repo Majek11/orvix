@@ -32,11 +32,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * IMPORTANT: @TestMethodOrder puts rate limit tests last because they
  * intentionally exhaust the per-IP bucket for the /auth/* endpoints.
  */
-@SpringBootTest
+// The auth bucket is set explicitly so the ordered tests fit inside it; the last test exhausts it.
+@SpringBootTest(properties = "orvix.rate-limit.auth-per-minute=" + IdentityControllerIntegrationTest.AUTH_LIMIT)
 @AutoConfigureMockMvc
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class IdentityControllerIntegrationTest {
+
+    static final int AUTH_LIMIT = 20;
 
     @Container
     @ServiceConnection
@@ -54,7 +57,9 @@ class IdentityControllerIntegrationTest {
     private static String engineerToken;
 
     @BeforeAll
-    static void createBaseUsers(@Autowired MockMvc mvc, @Autowired ObjectMapper mapper) throws Exception {
+    static void createBaseUsers(@Autowired MockMvc mvc, @Autowired ObjectMapper mapper,
+                                @Autowired com.orvix.api.identity.repository.UserRepository users,
+                                @Autowired com.orvix.api.config.JwtService jwt) throws Exception {
         // Create the engineer account used in the admin role enforcement test
         // Done here so we don't consume auth bucket tokens mid-suite
         MvcResult result = mvc.perform(post("/api/v1/auth/signup")
@@ -62,8 +67,21 @@ class IdentityControllerIntegrationTest {
                 .content(mapper.writeValueAsString(new SignupRequest("engineer_base@orvix-test.dev", "StrongPassword1!", "Test", "User"))))
                 .andReturn();
         if (result.getResponse().getStatus() == 201) {
-            engineerToken = mapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+            // Signup gives no session; verify the address directly and issue a token for this test.
+            var user = users.findByEmail("engineer_base@orvix-test.dev").orElseThrow();
+            user.setEmailVerified(true);
+            engineerToken = jwt.generateToken(users.save(user));
         }
+    }
+
+    @Autowired
+    private com.orvix.api.identity.repository.UserRepository userRepository;
+
+    /** Marks the account verified, as clicking the emailed link would (covered in AuthLifecycleIntegrationTest). */
+    private void verify(String email) {
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.setEmailVerified(true);
+        userRepository.save(user);
     }
 
     private String uniqueEmail(String prefix) {
@@ -79,8 +97,10 @@ class IdentityControllerIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("signup"), "StrongPassword1!", "Test", "User"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.token").exists())
-                .andExpect(jsonPath("$.refreshToken").exists());
+                // Email verification is required before any session exists.
+                .andExpect(jsonPath("$.token").doesNotExist())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(jsonPath("$.emailVerified").value(false));
     }
 
     @Test
@@ -113,11 +133,14 @@ class IdentityControllerIntegrationTest {
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
 
+        // Identical response for an existing address: the form cannot be used to discover accounts.
         mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Email is already in use."));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").doesNotExist());
+        org.assertj.core.api.Assertions.assertThat(userRepository.findAll().stream()
+                .filter(u -> u.getEmail().equals(email)).count()).isEqualTo(1);
     }
 
     // ── Login ─────────────────────────────────────────────────────────────────
@@ -133,6 +156,15 @@ class IdentityControllerIntegrationTest {
                 .content(objectMapper.writeValueAsString(new SignupRequest(email, password, "Test", "User"))))
                 .andExpect(status().isCreated());
 
+        // Correct password but unverified email: refused, with a code the UI can act on.
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+
+        verify(email);
         mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
@@ -157,14 +189,18 @@ class IdentityControllerIntegrationTest {
     @Test
     @Order(7)
     void shouldRefreshTokenSuccessfully() throws Exception {
-        // Sign up
-        MvcResult signupResult = mockMvc.perform(post("/api/v1/auth/signup")
+        // Sign up, verify, log in
+        String email = uniqueEmail("refresh");
+        mockMvc.perform(post("/api/v1/auth/signup")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new SignupRequest(uniqueEmail("refresh"), "StrongPassword1!", "Test", "User"))))
-                .andExpect(status().isCreated())
-                .andReturn();
-
-        String refreshToken = objectMapper.readTree(signupResult.getResponse().getContentAsString())
+                .content(objectMapper.writeValueAsString(new SignupRequest(email, "StrongPassword1!", "Test", "User"))))
+                .andExpect(status().isCreated());
+        verify(email);
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest(email, "StrongPassword1!"))))
+                .andExpect(status().isOk()).andReturn();
+        String refreshToken = objectMapper.readTree(login.getResponse().getContentAsString())
                 .get("refreshToken").asText();
 
         // Refresh — should succeed and return a NEW token pair
@@ -175,12 +211,12 @@ class IdentityControllerIntegrationTest {
                 .andExpect(jsonPath("$.token").exists())
                 .andExpect(jsonPath("$.refreshToken").exists());
 
-        // Old token must be rejected after rotation (token is deleted, so 'not found' is returned)
+        // The old token is rotated: presenting it again right away is a concurrent-refresh race (409),
+        // never a second session.
         mockMvc.perform(post("/api/v1/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refreshToken))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").exists()); // Either "Invalid refresh token." or "expired or revoked."
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -225,9 +261,9 @@ class IdentityControllerIntegrationTest {
 
     @Test
     @Order(99)
-    void shouldRateLimitSignupAfterTenRequests() throws Exception {
-        // Consume any remaining tokens from the bucket (bucket holds 10 total)
-        for (int i = 0; i < 10; i++) {
+    void shouldRateLimitSignupOnceTheBucketIsEmpty() throws Exception {
+        // Consume whatever is left of the bucket (it holds AUTH_LIMIT per minute)
+        for (int i = 0; i < AUTH_LIMIT; i++) {
             mockMvc.perform(post("/api/v1/auth/signup")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(

@@ -91,7 +91,7 @@ class OnboardingControllerIntegrationTest {
             workAssignmentRepository.save(wa);
         });
 
-        engineerA = new User(UUID.randomUUID(), "engineer_onboard_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_onboard_a@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
 
         tokenA = "Bearer " + jwtService.generateToken(engineerA);

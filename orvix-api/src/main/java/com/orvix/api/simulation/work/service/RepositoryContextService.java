@@ -15,6 +15,6 @@ public class RepositoryContextService {
 
     public Repository getRepositoryContext(UUID repositoryId) {
         return repositoryRepository.findById(repositoryId)
-                .orElseThrow(() -> new RuntimeException("Repository context not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Repository context not found"));
     }
 }

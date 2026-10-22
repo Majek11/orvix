@@ -30,7 +30,7 @@ class UserRepositoryTest {
 
     @Test
     void shouldFindUserByEmail() {
-        User user = new User(UUID.randomUUID(), "test@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        User user = new User(UUID.randomUUID(), "test@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(user);
 
         Optional<User> found = userRepository.findByEmail("test@example.com");
@@ -40,7 +40,7 @@ class UserRepositoryTest {
 
     @Test
     void shouldCheckIfExistsByEmail() {
-        User user = new User(UUID.randomUUID(), "exist@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        User user = new User(UUID.randomUUID(), "exist@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(user);
 
         assertThat(userRepository.existsByEmail("exist@example.com")).isTrue();

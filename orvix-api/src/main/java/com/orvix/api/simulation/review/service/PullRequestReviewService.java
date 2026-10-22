@@ -47,13 +47,13 @@ public class PullRequestReviewService {
     @Transactional
     public PullRequestReviewResponse simulateReview(UUID userId, UUID pullRequestId) {
         PullRequest pr = pullRequestRepository.findById(pullRequestId)
-                .orElseThrow(() -> new RuntimeException("PR not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "PR not found"));
 
         // Ensure user owns PR
         Contribution contribution = contributionRepository.findById(pr.getContributionId())
-                .orElseThrow(() -> new RuntimeException("Contribution not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Contribution not found"));
         if (!contribution.getUserId().equals(userId)) {
-            throw new RuntimeException("Unauthorized");
+            throw new org.springframework.security.access.AccessDeniedException("You do not have access to this resource.");
         }
 
         List<PullRequestReview> existingReviews = reviewRepository.findByPullRequestIdOrderByCreatedAtDesc(pr.getId());
@@ -109,13 +109,13 @@ public class PullRequestReviewService {
     @Transactional
     public void submitRevision(UUID userId, UUID pullRequestId, RevisionRequest request) {
         PullRequest pr = pullRequestRepository.findById(pullRequestId)
-                .orElseThrow(() -> new RuntimeException("PR not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "PR not found"));
 
         Contribution contribution = contributionRepository.findById(pr.getContributionId())
-                .orElseThrow(() -> new RuntimeException("Contribution not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Contribution not found"));
         
         if (!contribution.getUserId().equals(userId)) {
-            throw new RuntimeException("Unauthorized");
+            throw new org.springframework.security.access.AccessDeniedException("You do not have access to this resource.");
         }
 
         // Update Contribution with new commit
@@ -140,13 +140,13 @@ public class PullRequestReviewService {
     @Transactional(readOnly = true)
     public List<PullRequestReviewResponse> getReviews(UUID userId, UUID pullRequestId) {
         PullRequest pr = pullRequestRepository.findById(pullRequestId)
-                .orElseThrow(() -> new RuntimeException("PR not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "PR not found"));
 
         Contribution contribution = contributionRepository.findById(pr.getContributionId())
-                .orElseThrow(() -> new RuntimeException("Contribution not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Contribution not found"));
                 
         if (!contribution.getUserId().equals(userId)) {
-            throw new RuntimeException("Unauthorized");
+            throw new org.springframework.security.access.AccessDeniedException("You do not have access to this resource.");
         }
 
         return reviewRepository.findByPullRequestIdOrderByCreatedAtDesc(pr.getId()).stream()

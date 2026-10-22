@@ -114,6 +114,7 @@ class EngineeringReviewControllerTest {
             UUID.randomUUID(),
             "engineer-" + UUID.randomUUID().toString().substring(0, 8) + "@orvix.io",
             passwordEncoder.encode("Secret123!"),
+            null, null, true,
             com.orvix.api.identity.entity.Role.ENGINEER,
             LocalDateTime.now()
         );
@@ -123,6 +124,7 @@ class EngineeringReviewControllerTest {
             UUID.randomUUID(),
             "reviewer-" + UUID.randomUUID().toString().substring(0, 8) + "@orvix.io",
             passwordEncoder.encode("Secret123!"),
+            null, null, true,
             com.orvix.api.identity.entity.Role.REVIEWER,
             LocalDateTime.now()
         );
@@ -132,6 +134,7 @@ class EngineeringReviewControllerTest {
             UUID.randomUUID(),
             "other-" + UUID.randomUUID().toString().substring(0, 8) + "@orvix.io",
             passwordEncoder.encode("Secret123!"),
+            null, null, true,
             com.orvix.api.identity.entity.Role.ENGINEER,
             LocalDateTime.now()
         );
@@ -376,5 +379,52 @@ class EngineeringReviewControllerTest {
                 .andExpect(jsonPath("$[0].decision", is("CHANGES_REQUESTED")))
                 .andExpect(jsonPath("$[1].iterationNumber", is(2)))
                 .andExpect(jsonPath("$[1].decision", is("APPROVED")));
+    }
+
+    private CreateReviewRequest simpleReview(ReviewDecision decision) {
+        return new CreateReviewRequest("Assessment", List.of("s"), List.of("i"), List.of("q"), List.of("a"),
+                List.of("r"), List.of("o"), decision, List.of(), List.of());
+    }
+
+    @Test
+    void claimedWorkCanOnlyBeReviewedByTheClaimingReviewer() throws Exception {
+        com.orvix.api.identity.entity.User secondReviewer = userRepository.save(new com.orvix.api.identity.entity.User(
+                UUID.randomUUID(), "rev2-" + UUID.randomUUID() + "@orvix.io", "h", null, null, true,
+                com.orvix.api.identity.entity.Role.REVIEWER, LocalDateTime.now()));
+
+        mockMvc.perform(post("/api/v1/reviews/queue/" + repoLink.getId() + "/claim")
+                .header("Authorization", "Bearer " + reviewerToken)).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + repoLink.getId() + "/reviews")
+                        .header("Authorization", "Bearer " + jwtService.generateToken(secondReviewer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(simpleReview(ReviewDecision.APPROVED))))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + repoLink.getId() + "/reviews")
+                        .header("Authorization", "Bearer " + reviewerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(simpleReview(ReviewDecision.APPROVED))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void concurrentReviewSubmissionsProduceExactlyOneReview() throws Exception {
+        String body = objectMapper.writeValueAsString(simpleReview(ReviewDecision.APPROVED));
+        java.util.concurrent.Callable<Integer> attempt = () -> mockMvc.perform(
+                        post("/api/v1/reviews/submissions/" + repoLink.getId() + "/reviews")
+                                .header("Authorization", "Bearer " + reviewerToken)
+                                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn().getResponse().getStatus();
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        var results = pool.invokeAll(List.of(attempt, attempt, attempt, attempt));
+        pool.shutdown();
+        long created = 0;
+        for (var r : results) {
+            int status = r.get();
+            if (status == 201) created++;
+            else org.assertj.core.api.Assertions.assertThat(status).isBetween(400, 409);
+        }
+        org.assertj.core.api.Assertions.assertThat(created).isEqualTo(1);
     }
 }

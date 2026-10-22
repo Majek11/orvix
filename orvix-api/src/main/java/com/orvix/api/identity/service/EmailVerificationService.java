@@ -1,6 +1,7 @@
 package com.orvix.api.identity.service;
 
 import com.orvix.api.identity.entity.EmailVerificationToken;
+import com.orvix.api.identity.security.TokenHasher;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.exception.IdentityException;
 import com.orvix.api.identity.repository.EmailVerificationTokenRepository;
@@ -33,52 +34,83 @@ public class EmailVerificationService {
         this.emailSender = emailSender;
     }
 
+    /** Minimum time between two verification emails to the same account. */
+    static final java.time.Duration RESEND_COOLDOWN = java.time.Duration.ofSeconds(60);
+    static final java.time.Duration TOKEN_LIFETIME = java.time.Duration.ofHours(24);
+
+    /**
+     * Issues a new verification link and emails it. Any previous link for the user is deleted, so
+     * only the newest one works. Only the SHA-256 digest of the token is stored.
+     *
+     * @return the raw token (for tests); it is never logged
+     */
     @Transactional
     public String createAndSendVerificationToken(UUID userId, String email) {
-        // Clean up previous tokens for this user
         tokenRepository.deleteByUserId(userId);
 
-        String token = UUID.randomUUID().toString();
-        EmailVerificationToken verificationToken = new EmailVerificationToken(
-                userId,
-                token,
-                LocalDateTime.now().plusHours(24)
-        );
-
-        tokenRepository.save(verificationToken);
+        String token = TokenHasher.newToken();
+        tokenRepository.save(new EmailVerificationToken(userId, TokenHasher.hash(token),
+                LocalDateTime.now().plus(TOKEN_LIFETIME)));
 
         String verificationLink = frontendUrl + "/verify-email/" + token;
-
         emailSender.send(userId, email, "Verify your Orvix email",
                 "Welcome to Orvix.\n\nConfirm your email address by opening this link (valid for 24 hours):\n\n"
                         + verificationLink + "\n\nIf you did not create an Orvix account, you can ignore this email.",
                 verificationLink);
-
         return token;
     }
 
+    /** Re-sends a link unless one was sent less than {@link #RESEND_COOLDOWN} ago (inbox-flood protection). */
+    @Transactional
+    public void resendIfAllowed(UUID userId, String email) {
+        boolean recentlySent = tokenRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+                .map(t -> t.getCreatedAt().isAfter(LocalDateTime.now().minus(RESEND_COOLDOWN)))
+                .orElse(false);
+        if (recentlySent) {
+            log.info("Verification resend for user [{}] skipped: cooldown", userId);
+            return;
+        }
+        createAndSendVerificationToken(userId, email);
+    }
+
+    /**
+     * Someone tried to sign up with an address that already has an account. The signup response is
+     * identical either way; the owner is told by email (unverified accounts get a fresh link).
+     */
+    @Transactional
+    public void notifyExistingAccount(User user) {
+        if (!user.isEmailVerified()) {
+            resendIfAllowed(user.getId(), user.getEmail());
+            return;
+        }
+        String loginLink = frontendUrl + "/login";
+        emailSender.send(user.getId(), user.getEmail(), "You already have an Orvix account",
+                "Someone (hopefully you) tried to create a new Orvix account with this email address.\n\n"
+                        + "You already have an account. Log in here, or use \"Forgot password\" if you need to:\n\n"
+                        + loginLink + "\n\nIf this wasn't you, you can ignore this email.",
+                loginLink);
+    }
+
+    /**
+     * Verifies an email address. The token is consumed with a single conditional UPDATE (unused and
+     * unexpired), so it cannot be replayed, even by two concurrent requests.
+     */
     @Transactional
     public void verifyEmail(String token) {
-        EmailVerificationToken verificationToken = tokenRepository.findByToken(token)
-                .orElseThrow(() -> new IdentityException("Invalid or expired verification token."));
-
-        if (verificationToken.isUsed()) {
-            throw new IdentityException("Verification token has already been used.");
+        if (token == null || token.isBlank()) {
+            throw new IdentityException("Invalid or expired verification link.");
         }
-
-        if (verificationToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IdentityException("Verification token has expired.");
+        String digest = TokenHasher.hash(token);
+        if (tokenRepository.consume(digest, LocalDateTime.now()) != 1) {
+            throw new IdentityException("Invalid or expired verification link.");
         }
-
+        EmailVerificationToken verificationToken = tokenRepository.findByToken(digest)
+                .orElseThrow(() -> new IdentityException("Invalid or expired verification link."));
         User user = userRepository.findById(verificationToken.getUserId())
-                .orElseThrow(() -> new IdentityException("User not found."));
+                .orElseThrow(() -> new IdentityException("Invalid or expired verification link."));
 
         user.setEmailVerified(true);
         userRepository.save(user);
-
-        verificationToken.setUsed(true);
-        tokenRepository.save(verificationToken);
-
         log.info("User [{}] successfully verified email.", user.getId());
     }
 }

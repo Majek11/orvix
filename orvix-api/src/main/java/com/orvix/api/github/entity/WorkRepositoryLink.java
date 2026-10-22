@@ -24,6 +24,13 @@ public class WorkRepositoryLink {
     @Column(name = "recommended_branch", nullable = false)
     private String recommendedBranch;
 
+    /** The reviewer who claimed this work (UNDER_REVIEW); only they or an admin may submit the review. */
+    @Column(name = "claimed_by")
+    private UUID claimedBy;
+
+    public UUID getClaimedBy() { return claimedBy; }
+    public void setClaimedBy(UUID claimedBy) { this.claimedBy = claimedBy; }
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 

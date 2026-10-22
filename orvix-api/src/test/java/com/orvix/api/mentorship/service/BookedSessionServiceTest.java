@@ -72,11 +72,10 @@ class BookedSessionServiceTest {
                 "SYSTEM_DESIGN",
                 "Need guidance on eventual consistency trade-offs",
                 null,
-                "ext-booking-101",
+                null,
                 OffsetDateTime.now().plusDays(1),
                 OffsetDateTime.now().plusDays(1).plusMinutes(30),
-                "UTC",
-                "https://meet.google.com/abc-def-ghi"
+                "UTC"
         );
 
         BookedSessionResponse response = sessionService.createSession(engineerId, mentorProfile, request);
@@ -85,6 +84,84 @@ class BookedSessionServiceTest {
         assertThat(response.context()).isEqualTo("Need guidance on eventual consistency trade-offs");
         assertThat(response.status()).isEqualTo(SessionStatus.SCHEDULED);
         assertThat(response.canJoin()).isTrue();
+        // The meeting link comes from the mentor's profile, and the external id is server-generated.
+        BookedMentorSession saved = sessionRepository.sessions.values().iterator().next();
+        assertThat(saved.getMeetingUrl()).isEqualTo("https://calendly.com/mentor/30min");
+        assertThat(saved.getExternalBookingId()).startsWith("booking-");
+    }
+
+    private CreateBookingContextRequest at(OffsetDateTime start, OffsetDateTime end, UUID reference) {
+        return new CreateBookingContextRequest("SYSTEM_DESIGN", "ctx", null, reference, start, end, "UTC");
+    }
+
+    @Test
+    void createSession_requiresAChosenTime() {
+        assertThatThrownBy(() -> sessionService.createSession(engineerId, mentorProfile, at(null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Choose the date and time");
+    }
+
+    @Test
+    void createSession_rejectsPastOrInvertedOrOverlongTimes() {
+        OffsetDateTime t = OffsetDateTime.now().plusDays(2);
+        assertThatThrownBy(() -> sessionService.createSession(engineerId, mentorProfile,
+                at(OffsetDateTime.now().minusHours(2), OffsetDateTime.now().minusHours(1), null)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("past");
+        assertThatThrownBy(() -> sessionService.createSession(engineerId, mentorProfile, at(t, t.minusMinutes(30), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> sessionService.createSession(engineerId, mentorProfile, at(t, t.plusHours(5), null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void createSession_rejectsDoubleBookingTheMentor() {
+        OffsetDateTime t = OffsetDateTime.now().plusDays(3);
+        sessionService.createSession(engineerId, mentorProfile, at(t, t.plusMinutes(30), null));
+
+        UUID otherEngineer = UUID.randomUUID();
+        userRepository.users.put(otherEngineer, new User(otherEngineer, "other@orvix.dev", "hash", "Other", "Dev", true, Role.ENGINEER, LocalDateTime.now()));
+        assertThatThrownBy(() -> sessionService.createSession(otherEngineer, mentorProfile,
+                at(t.plusMinutes(15), t.plusMinutes(45), null)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already has a session");
+
+        // Back-to-back is fine.
+        sessionService.createSession(otherEngineer, mentorProfile, at(t.plusMinutes(30), t.plusMinutes(60), null));
+    }
+
+    @Test
+    void webhook_inviteeCreatedAttachesBookingByReference() {
+        UUID reference = UUID.randomUUID();
+        OffsetDateTime t = OffsetDateTime.now().plusDays(4);
+        sessionService.createSession(engineerId, mentorProfile, at(t, t.plusMinutes(30), reference));
+        BookedMentorSession session = sessionRepository.sessions.values().iterator().next();
+
+        CalendlyWebhookPayload payload = new CalendlyWebhookPayload("invitee.created",
+                new CalendlyWebhookPayload.PayloadData("https://api.calendly.com/scheduled_events/E1/invitees/I1", null,
+                        "alex@orvix.dev", "Alex Dev", "active", null, null, "Africa/Lagos", null, List.of(),
+                        new CalendlyWebhookPayload.TrackingData(null, "orvix", null, reference.toString(), null, null),
+                        new CalendlyWebhookPayload.ScheduledEvent("https://api.calendly.com/scheduled_events/E1", "30 min",
+                                "2030-01-01T10:00:00Z", "2030-01-01T10:45:00Z",
+                                new CalendlyWebhookPayload.LocationData("google_conference", "https://meet.google.com/real-link", null), "active")));
+
+        sessionService.processWebhookBooking(payload);
+
+        assertThat(session.getScheduledStart()).isEqualTo(OffsetDateTime.parse("2030-01-01T10:00:00Z"));
+        assertThat(session.getScheduledEnd()).isEqualTo(OffsetDateTime.parse("2030-01-01T10:45:00Z"));
+        assertThat(session.getMeetingUrl()).isEqualTo("https://meet.google.com/real-link");
+        assertThat(session.getExternalBookingId()).isEqualTo("https://api.calendly.com/scheduled_events/E1/invitees/I1");
+    }
+
+    @Test
+    void webhook_unmatchedInviteeCreatedNeverCreatesASession() {
+        CalendlyWebhookPayload payload = new CalendlyWebhookPayload("invitee.created",
+                new CalendlyWebhookPayload.PayloadData("https://api.calendly.com/x/invitees/unknown", null,
+                        "someone@example.com", "Someone", "active", "2030-01-01T10:00:00Z", "2030-01-01T10:30:00Z",
+                        "UTC", null, List.of(), null, null));
+
+        sessionService.processWebhookBooking(payload);
+
+        assertThat(sessionRepository.sessions).isEmpty();
     }
 
     @Test
@@ -127,6 +204,30 @@ class BookedSessionServiceTest {
     // ─── Manual Stubs ─────────────────────────────────────────────────────────
 
     private static class StubBookedMentorSessionRepository implements BookedMentorSessionRepository {
+        @Override public int markMeetingOpened(UUID id, String room, java.time.OffsetDateTime at) {
+            BookedMentorSession s = sessions.get(id);
+            if (s == null) return 0;
+            if (s.getMeetingStartedAt() == null) s.setMeetingStartedAt(at);
+            s.setMeetRoomName(room);
+            return 1;
+        }
+        @Override public int markFirstJoin(UUID id, java.time.OffsetDateTime at) {
+            BookedMentorSession s = sessions.get(id);
+            if (s == null || s.getMeetJoinedAt() != null) return 0;
+            s.setMeetJoinedAt(at);
+            return 1;
+        }
+        @Override public List<BookedMentorSession> findMeetingsToReconcile(java.time.OffsetDateTime startedAfter, java.time.OffsetDateTime endedAfter) {
+            return List.of();
+        }
+        @Override public boolean existsMentorOverlap(UUID mentorId, java.time.OffsetDateTime start, java.time.OffsetDateTime end) {
+            return sessions.values().stream().anyMatch(s -> s.getMentorId().equals(mentorId) && s.getStatus() == SessionStatus.SCHEDULED
+                    && s.getScheduledStart().isBefore(end) && s.getScheduledEnd().isAfter(start));
+        }
+        @Override public boolean existsEngineerOverlap(UUID engineerId, java.time.OffsetDateTime start, java.time.OffsetDateTime end) {
+            return sessions.values().stream().anyMatch(s -> s.getEngineerId().equals(engineerId) && s.getStatus() == SessionStatus.SCHEDULED
+                    && s.getScheduledStart().isBefore(end) && s.getScheduledEnd().isAfter(start));
+        }
         Map<UUID, BookedMentorSession> sessions = new HashMap<>();
         Map<String, BookedMentorSession> extSessions = new HashMap<>();
 
@@ -204,6 +305,13 @@ class BookedSessionServiceTest {
     }
 
     private static class StubHumanMentorProfileRepository implements HumanMentorProfileRepository {
+        @Override public List<HumanMentorProfile> findDiscoverable() {
+            return findByIsPublishedTrue().stream().filter(HumanMentorProfile::isApproved).toList();
+        }
+        @Override public List<HumanMentorProfile> findByApprovalStatusOrderByUpdatedAtAsc(com.orvix.api.mentorship.entity.MentorApprovalStatus status) {
+            return List.of();
+        }
+        @Override public Optional<HumanMentorProfile> lockById(UUID id) { return findById(id); }
         Map<UUID, HumanMentorProfile> profiles = new HashMap<>();
         Map<UUID, HumanMentorProfile> userProfiles = new HashMap<>();
 

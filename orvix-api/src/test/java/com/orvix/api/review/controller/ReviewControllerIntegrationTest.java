@@ -80,8 +80,8 @@ class ReviewControllerIntegrationTest {
         experienceRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineerA = new User(UUID.randomUUID(), "engineera@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineerb@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineera@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineerb@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineerA);
         userRepository.save(engineerB);
 
@@ -95,35 +95,119 @@ class ReviewControllerIntegrationTest {
         submissionRepository.save(submissionA);
     }
 
+    private String reviewerToken() {
+        User reviewer = userRepository.save(new User(UUID.randomUUID(), "reviewer@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.REVIEWER, LocalDateTime.now()));
+        return "Bearer " + jwtService.generateToken(reviewer);
+    }
+
+    /** F5 policy: another engineer must not see a peer's private submission body. */
     @Test
-    void engineerBCanSeePendingReviews() throws Exception {
-        mockMvc.perform(get("/api/v1/reviews/pending")
-                .header("Authorization", tokenB))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].submissionId").value(submissionA.getId().toString()))
-                .andExpect(jsonPath("$[0].submissionContent").value("Use Redis."));
+    void engineerCannotListOtherEngineersSubmissions() throws Exception {
+        mockMvc.perform(get("/api/v1/reviews/pending").header("Authorization", tokenB))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/reviews/pending/" + submissionA.getId()).header("Authorization", tokenB))
+                .andExpect(status().isForbidden());
     }
 
     @Test
-    void engineerBCanSubmitReviewAndEngineerACanSeeIt() throws Exception {
-        // Engineer B submits feedback
-        SubmitFeedbackRequest request = new SubmitFeedbackRequest("Great approach, but consider cache stampede.");
+    void engineerCannotReviewAPeersSubmission() throws Exception {
         mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
                 .header("Authorization", tokenB)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SubmitFeedbackRequest("spam"))))
+                .andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThat(reviewRepository.findBySubmissionId(submissionA.getId())).isEmpty();
+    }
+
+    @Test
+    void reviewerSeesPendingWorkAndTheEngineerReceivesTheReview() throws Exception {
+        String reviewer = reviewerToken();
+        mockMvc.perform(get("/api/v1/reviews/pending").header("Authorization", reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].submissionId").value(submissionA.getId().toString()))
+                .andExpect(jsonPath("$[0].submissionContent").value("Use Redis."));
+        mockMvc.perform(get("/api/v1/reviews/pending/" + submissionA.getId()).header("Authorization", reviewer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissionContent").value("Use Redis."));
+
+        SubmitFeedbackRequest request = new SubmitFeedbackRequest("Great approach, but consider cache stampede.");
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
+                .header("Authorization", reviewer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated());
 
-        // Pending reviews should be empty for Engineer B now
-        mockMvc.perform(get("/api/v1/reviews/pending")
-                .header("Authorization", tokenB))
+        // Reviewed work leaves the queue; a second review is refused cleanly (not a 500).
+        mockMvc.perform(get("/api/v1/reviews/pending").header("Authorization", reviewer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
+                .header("Authorization", reviewer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
 
-        // Engineer A sees received review
-        mockMvc.perform(get("/api/v1/reviews/received")
-                .header("Authorization", tokenA))
+        mockMvc.perform(get("/api/v1/reviews/received").header("Authorization", tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].feedback").value("Great approach, but consider cache stampede."));
+    }
+
+    @Test
+    void emptyFeedbackIsRejected() throws Exception {
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
+                .header("Authorization", reviewerToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SubmitFeedbackRequest("   "))))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String tokenFor(com.orvix.api.identity.entity.Role role) {
+        User u = userRepository.save(new User(UUID.randomUUID(), role + "-" + UUID.randomUUID() + "@example.com", "hash",
+                null, null, true, role, LocalDateTime.now()));
+        return "Bearer " + jwtService.generateToken(u);
+    }
+
+    @Test
+    void adminsMayReviewButAnEngineerWhoIsAlsoAMentorMayNot() throws Exception {
+        mockMvc.perform(get("/api/v1/reviews/pending").header("Authorization", tokenFor(com.orvix.api.identity.entity.Role.ADMIN)))
+                .andExpect(status().isOk());
+        // Being a mentor gives session-scoped context only (Meet), never the review queue.
+        mockMvc.perform(get("/api/v1/reviews/pending/" + submissionA.getId()).header("Authorization", tokenB))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theOwnerCannotReviewTheirOwnSubmissionEvenAsAReviewer() throws Exception {
+        User owner = userRepository.findById(engineerA.getId()).orElseThrow();
+        owner.setRole(com.orvix.api.identity.entity.Role.REVIEWER);
+        userRepository.save(owner);
+        mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
+                        .header("Authorization", tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new SubmitFeedbackRequest("Looks great to me"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void concurrentReviewsOfOneSubmissionCreateExactlyOne() throws Exception {
+        String body = objectMapper.writeValueAsString(new SubmitFeedbackRequest("Concurrent feedback"));
+        java.util.List<java.util.concurrent.Callable<Integer>> attempts = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            String reviewer = tokenFor(com.orvix.api.identity.entity.Role.REVIEWER);
+            attempts.add(() -> mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
+                    .header("Authorization", reviewer).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andReturn().getResponse().getStatus());
+        }
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        var results = pool.invokeAll(attempts);
+        pool.shutdown();
+        long created = 0;
+        for (var r : results) {
+            int status = r.get();
+            if (status == 201) created++;
+            else org.assertj.core.api.Assertions.assertThat(status).isIn(400, 409);
+        }
+        org.assertj.core.api.Assertions.assertThat(created).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(reviewRepository.findBySubmissionId(submissionA.getId())).hasSize(1);
     }
 }

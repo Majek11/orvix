@@ -58,15 +58,29 @@ class PasswordResetServiceTest {
         user = new User(UUID.randomUUID(), "eng@example.com", "old", "A", "B", true, Role.ENGINEER, LocalDateTime.now());
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(userRepository.findByEmail("eng@example.com")).thenReturn(Optional.of(user));
-        when(tokenRepository.findByToken("tok"))
-                .thenReturn(Optional.of(new PasswordResetToken(user.getId(), "tok", LocalDateTime.now().plusHours(1))));
+        String digest = com.orvix.api.identity.security.TokenHasher.hash("tok");
+        when(tokenRepository.consume(org.mockito.ArgumentMatchers.eq(digest), any())).thenReturn(1);
+        when(tokenRepository.findByToken(digest))
+                .thenReturn(Optional.of(new PasswordResetToken(user.getId(), digest, LocalDateTime.now().plusHours(1))));
     }
 
     @Test
     void successfulResetRevokesAllRefreshTokens() {
+        int versionBefore = user.getTokenVersion();
         service.confirmPasswordReset("tok", "NewPassw0rd");
         verify(refreshTokenRepository).deleteByUserId(user.getId());
         verify(userRepository).save(user);
+        // Every access token issued before the reset is invalidated.
+        org.assertj.core.api.Assertions.assertThat(user.getTokenVersion()).isEqualTo(versionBefore + 1);
+    }
+
+    @Test
+    void anAlreadyUsedOrExpiredTokenIsRejected() {
+        // consume() matched no unused, unexpired row.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.confirmPasswordReset("other-token", "NewPassw0rd"))
+                .isInstanceOf(com.orvix.api.identity.exception.IdentityException.class)
+                .hasMessageContaining("Invalid or expired");
+        verify(userRepository, org.mockito.Mockito.never()).save(any());
     }
 
     @Test

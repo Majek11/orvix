@@ -85,8 +85,8 @@ class SimulationControllerIntegrationTest {
             workAssignmentRepository.save(wa);
         });
 
-        engineerA = new User(UUID.randomUUID(), "engineer_sim_a@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
-        engineerB = new User(UUID.randomUUID(), "engineer_sim_b@example.com", "hash", Role.ENGINEER, LocalDateTime.now());
+        engineerA = new User(UUID.randomUUID(), "engineer_sim_a@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
+        engineerB = new User(UUID.randomUUID(), "engineer_sim_b@example.com", "hash", null, null, true, Role.ENGINEER, LocalDateTime.now());
         engineerA = userRepository.saveAndFlush(engineerA);
         engineerB = userRepository.saveAndFlush(engineerB);
 

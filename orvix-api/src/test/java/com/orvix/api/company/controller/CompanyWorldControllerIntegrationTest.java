@@ -64,7 +64,7 @@ class CompanyWorldControllerIntegrationTest {
         enrollmentRepository.deleteAll();
         userRepository.deleteAll();
 
-        engineer = new User(UUID.randomUUID(), "engineer_company_world@example.com", "hash", com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
+        engineer = new User(UUID.randomUUID(), "engineer_company_world@example.com", "hash", null, null, true, com.orvix.api.identity.entity.Role.ENGINEER, LocalDateTime.now());
         userRepository.save(engineer);
 
         token = "Bearer " + jwtService.generateToken(engineer);

@@ -1,15 +1,53 @@
+# Local development stack for Orvix. Nothing here is used in production.
+#
+#   docker compose up -d                 # Postgres + LiveKit (real media server) + Mailpit
+#   docker compose up -d db              # just Postgres
+#
+# Ports can be moved with env vars (e.g. ORVIX_DB_PORT=55432) so a second, disposable copy can run
+# under another project name: `docker compose -p orvix-verify up -d`.
+# See docs/engineering/LOCAL_DEVELOPMENT.md.
 services:
   db:
     image: postgres:16-alpine
-    container_name: orvix-db
+    container_name: ${COMPOSE_PROJECT_NAME:-orvix}-db
     environment:
       POSTGRES_DB: orvix
       POSTGRES_USER: orvix
       POSTGRES_PASSWORD: orvixpassword
     ports:
-      - "5432:5432"
+      - "${ORVIX_DB_PORT:-5432}:5432"
     volumes:
       - orvix-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orvix -d orvix"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # A real LiveKit SFU (the same server software LiveKit Cloud runs). Credentials and the webhook
+  # target are in dev/livekit.yaml. Browsers connect to ws://localhost:7880.
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    container_name: ${COMPOSE_PROJECT_NAME:-orvix}-livekit
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      # :z relabels the file for SELinux hosts (Fedora/RHEL); harmless elsewhere.
+      - ./dev/livekit.yaml:/etc/livekit.yaml:ro,z
+    ports:
+      - "${ORVIX_LIVEKIT_PORT:-7880}:7880"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+    extra_hosts:
+      # Lets LiveKit deliver webhooks to the API running on the host (Linux needs this mapping).
+      - "host.docker.internal:host-gateway"
+
+  # Catches all outgoing email locally. Web UI: http://localhost:8025. Nothing is delivered.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: ${COMPOSE_PROJECT_NAME:-orvix}-mailpit
+    ports:
+      - "${ORVIX_SMTP_PORT:-1025}:1025"
+      - "${ORVIX_MAILPIT_UI_PORT:-8025}:8025"
 
 volumes:
   orvix-pgdata:
