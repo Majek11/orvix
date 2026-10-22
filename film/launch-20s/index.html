@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Orvix launch film</title>
+    <!-- Everything is local: no network during render. -->
+    <script src="assets/gsap.min.js"></script>
+    <script src="src/timeline.js"></script>
+    <link rel="stylesheet" href="src/film.css" />
+    <style>
+@font-face { font-family: "Geist"; src: url(assets/fonts/geist-sans-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Geist"; src: url(assets/fonts/geist-sans-latin-500-normal.woff2) format("woff2"); font-weight: 500; }
+@font-face { font-family: "Geist"; src: url(assets/fonts/geist-sans-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "Geist Mono"; src: url(assets/fonts/geist-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Geist Mono"; src: url(assets/fonts/geist-mono-latin-500-normal.woff2) format("woff2"); font-weight: 500; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1920" data-height="1080">
+      <div id="stage" class="clip" data-start="0" data-duration="20">
+        <div id="light"></div>
+
+        <div id="camera">
+          <div id="world">
+            <!-- ───────────── Scene 01: the gap ───────────── -->
+            <div id="s1-tag" class="tag" style="left:-560px;top:-312px">Payment Service</div>
+            <div id="code-card" style="left:-560px;top:-250px;width:1120px">
+              <div class="card-head">PaymentController.java</div>
+              <div class="code-body" id="s1-code"></div>
+              <div class="term">
+                <div id="s1-curl" class="term-line"></div>
+                <div id="s1-ok" class="term-line"><span class="ok">200 OK</span> <span class="dim">{"status":"CHARGED","amount":42.00}</span></div>
+                <div class="term-line" id="s1-prompt"><span class="dim">$</span><span id="s1-cursor-slot"></span></div>
+              </div>
+            </div>
+
+            <div class="node s1-sys" id="n-pos" style="left:-1640px;top:-115px;width:360px;height:150px">
+              <div class="node-title">POS terminal</div><div class="node-sub">merchant checkout</div>
+            </div>
+            <div class="node s1-sys" id="n-gw" style="left:-1020px;top:-80px;width:300px;height:110px">
+              <div class="node-title">API Gateway</div>
+            </div>
+            <svg class="wires s1-sys" id="s1-wires" style="left:-1700px;top:-400px" width="3200" height="800" viewBox="-1700 -400 3200 800">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+                  <path d="M0 1 L9 5 L0 9" fill="none" stroke="#7d786e" stroke-width="1.6" />
+                </marker>
+              </defs>
+              <path class="wire" d="M-1280 -64 L-1028 -64" marker-end="url(#arr)" />
+              <path class="wire dashed" id="w-retry" d="M-1280 10 L-1028 10" marker-end="url(#arr)" />
+              <path class="wire" d="M-720 -25 L-572 -25" marker-end="url(#arr)" />
+              <path class="wire" d="M572 -25 L712 -25" marker-end="url(#arr)" />
+              <text x="-1154" y="-82" class="wire-label" text-anchor="middle">POST /charge</text>
+              <text x="-1154" y="50" class="wire-label" text-anchor="middle">retry</text>
+              <text x="642" y="-43" class="wire-label" text-anchor="middle">INSERT</text>
+            </svg>
+            <div class="node s1-sys" id="n-db" style="left:720px;top:-210px;width:780px;height:300px">
+              <div class="node-title">PostgreSQL <span class="dim">· transactions</span></div>
+              <div class="rows">
+                <div class="row"><span>tx_8f21</span><span>CHARGED</span><span>$42.00</span><span class="dim">10:41:07.112</span></div>
+                <div class="row dup" id="dup-row"><span>tx_8f22</span><span>CHARGED</span><span>$42.00</span><span class="dim">10:41:07.940</span></div>
+              </div>
+              <div class="dup-note" id="dup-note">Same checkout, charged twice.</div>
+            </div>
+
+            <!-- ───────────── Scene 02: practice ───────────── -->
+            <div id="panel" style="left:3000px;top:-420px;width:1560px;height:1180px">
+              <div class="p-top">
+                <span>PayFlow&nbsp;&nbsp;·&nbsp;&nbsp;Payment Service&nbsp;&nbsp;·&nbsp;&nbsp;Work assignment</span>
+                <span class="p-chip">Intermediate · 60 min</span>
+              </div>
+              <div class="p-title">TASK-241: Implement Idempotency Protection</div>
+              <div class="p-sub">Ensure payment API handles duplicate requests gracefully.</div>
+              <div class="p-label" style="top:262px">Engineering context</div>
+              <div class="arch" style="left:72px;width:250px">API Gateway</div>
+              <div class="arch" id="arch-ps" style="left:392px;width:300px">Payment Service</div>
+              <div class="arch" style="left:762px;width:320px">Transaction Service</div>
+              <div class="arch" style="left:1152px;width:336px">PostgreSQL</div>
+              <svg class="arch-wires" width="1560" height="420">
+                <path d="M322 342 L388 342 M692 342 L758 342 M1082 342 L1148 342" />
+              </svg>
+              <div class="arch redis" id="arch-redis" style="left:392px;top:470px;width:300px;height:76px">Redis <span>idempotency keys</span></div>
+              <div class="p-label" style="top:612px">Business context</div>
+              <div class="p-para" style="top:648px">Merchants are reporting duplicate charges when their point-of-sale systems experience network drops and retry the same checkout request.</div>
+              <div class="p-label" style="top:842px">Requirements</div>
+              <div class="anc" id="a-ps-bl" style="left:378px;top:432px"></div>
+              <div class="anc" id="a-ps-tl" style="left:378px;top:286px"></div>
+              <div class="anc" id="a-ps-tr" style="left:706px;top:286px"></div>
+              <div class="anc" id="a-redis" style="left:706px;top:508px"></div>
+              <ol class="p-req" style="top:878px">
+                <li>Requests with a previously seen Idempotency-Key within 24&nbsp;hours return the original response without double charging.</li>
+                <li>Concurrent identical requests must not create race conditions.</li>
+              </ol>
+            </div>
+
+            <!-- Scene 02 editor → Scene 03 submission diff (one element that unfolds) -->
+            <div id="editor" style="left:3760px;top:180px;width:728px">
+              <div class="ed-head">
+                <span>PaymentController.java</span>
+                <span id="ed-state"><span id="ed-iter">Iteration 1</span><span id="ed-submit">Submit your work</span></span>
+              </div>
+              <div class="ed-body" id="ed-body"></div>
+            </div>
+
+            <div id="comment" style="left:4680px;top:330px;width:452px">
+              <div class="c-top"><span class="c-chip">Concern</span><span class="dim2">File comment</span></div>
+              <div class="c-file">PaymentController.java · findResponse()</div>
+              <div class="c-body">Two retries arriving together can both miss <code>findResponse()</code> and both charge. Reserve the key atomically before charging.</div>
+              <div class="c-foot"><span class="dim2">Review decision</span><span class="c-decision">Request changes</span></div>
+              <div class="c-fixed" id="c-fixed"><span class="tick">✓</span> Addressed in iteration 2</div>
+            </div>
+
+            <!-- ───────────── Scene 04: engineering together (Orvix Meet) ───────────── -->
+            <div id="room" style="left:5560px;top:30px;width:1520px;height:800px">
+              <div id="share" class="tile" style="left:24px;top:24px;width:880px;height:640px">
+                <div class="share-code" id="share-code"></div>
+                <div class="tile-label">Ada O. is presenting</div>
+              </div>
+              <div class="tile person" id="tile-mentor" style="left:928px;top:24px;width:276px;height:190px">
+                <div class="avatar">TR</div><div class="tile-label">Tomás R. · Mentor</div>
+              </div>
+              <div class="tile person" id="tile-eng" style="left:1220px;top:24px;width:276px;height:190px">
+                <div class="avatar">AO</div><div class="tile-label">Ada O. · Engineer</div>
+              </div>
+              <div id="eng-panel" style="left:928px;top:234px;width:568px;height:430px">
+                <div class="ep-head">Engineering</div>
+                <div class="ep-item"><div class="ep-label">Experience challenge</div><div class="ep-text">TASK-241: Implement Idempotency Protection</div></div>
+                <div class="ep-item"><div class="ep-label">Engineer solution</div><div class="ep-text">Submitted solution · Iteration 2</div></div>
+                <div class="ep-item" id="ep-review"><div class="ep-label">Previous reviews</div><div class="ep-text">Request changes: reserve the key atomically before charging.</div></div>
+              </div>
+              <div id="toolbar">
+                <span class="tb"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg></span>
+                <span class="tb"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 13 6 4V7l-6 4"/></svg></span>
+                <span class="tb"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m9 10 3-3 3 3M12 13V7M12 17v4M8 21h8"/></svg></span>
+                <span class="tb"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></span>
+                <span class="tb"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                <span class="tb leave">Leave</span>
+              </div>
+            </div>
+
+            <!-- ───────────── Scene 05: the signature ───────────── -->
+            <div id="brand" style="left:8180px;top:479px">
+              <svg id="mark" width="160" height="150" viewBox="16 17 33 30">
+                <polygon id="slash-a" points="18,46 24,46 34,18 28,18" />
+                <polygon id="slash-b" points="31,46 37,46 47,18 41,18" />
+              </svg>
+              <div id="wordmark"><span>O</span><span>r</span><span>v</span><span>i</span><span>x</span></div>
+              <div class="anc" id="a-sa-bot"></div><div class="anc" id="a-sa-top"></div>
+              <div class="anc" id="a-sb-top"></div><div class="anc" id="a-sb-bot"></div>
+              <div class="anc" id="a-ul-start"></div><div class="anc" id="a-ul-end"></div>
+              <div id="tagline">Engineering is more than writing code.</div>
+              <div id="cta"><span>Start your engineering journey</span><span class="url">useorvix.site</span></div>
+            </div>
+
+            <!-- Thread anchors that live in the world -->
+          </div>
+        </div>
+
+        <svg id="thread" width="1920" height="1080" viewBox="0 0 1920 1080">
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" /></filter>
+          </defs>
+          <path id="thread-glow" />
+          <path id="thread-line" />
+          <circle id="thread-head" r="4.5" />
+          <circle id="thread-head-glow" r="13" />
+        </svg>
+
+        <!-- Editorial titles: screen space, moved with the camera at reduced (parallax) speed -->
+        <div id="titles">
+          <div class="title" id="h1" style="left:742px;top:640px"><div class="h1l">Writing code is</div><div class="h1l" id="h1-l2">the beginning.</div></div>
+          <div class="title" id="h2" style="left:196px;top:96px">Practice real engineering.</div>
+          <div class="title" id="h3" style="left:180px;top:104px">Build. Submit. Improve.</div>
+          <div class="title" id="h4" style="left:286px;top:60px">Learn how engineers think.</div>
+        </div>
+        <div id="vignette"></div>
+        <svg id="grain" width="1920" height="1080"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch" /><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.9 0" /></filter><rect width="1920" height="1080" filter="url(#g)" /></svg>
+      </div>
+      <audio id="score" src="assets/score.wav" data-start="0" data-duration="20" data-volume="1"></audio>
+    </div>
+    <script src="src/film.js"></script>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = window.__orvixTimeline;
+    </script>
+  </body>
+</html>

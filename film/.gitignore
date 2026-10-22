@@ -1,0 +1,5 @@
+# Build outputs: render.sh regenerates these deterministically
+node_modules/
+out/
+*.mp4
+*.wav

@@ -1,0 +1,17 @@
+{
+  "name": "orvix-launch-film",
+  "version": "1.0.0",
+  "description": "Orvix 20-second launch film (HyperFrames)",
+  "scripts": {
+    "render": "scripts/render.sh",
+    "verify": "scripts/verify.sh out/orvix-launch-20s.mp4",
+    "lint": "hyperframes lint ."
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "5.2.5",
+    "@fontsource/geist-sans": "5.2.5",
+    "gsap": "3.14.2",
+    "hyperframes": "0.8.134"
+  },
+  "private": true
+}

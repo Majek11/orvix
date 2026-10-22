@@ -1,0 +1,17 @@
+{
+  "name": "@orvix/motion-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Orvix motion design system: tokens, primitives, sound cues and video templates (HyperFrames).",
+  "scripts": {
+    "render": "scripts/render.sh",
+    "tokens": "node scripts/tokens-doc.js > TOKENS.md",
+    "lint": "scripts/lint.sh"
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "5.2.5",
+    "@fontsource/geist-sans": "5.2.5",
+    "gsap": "3.14.2",
+    "hyperframes": "0.8.134"
+  }
+}

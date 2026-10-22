@@ -1,0 +1,6 @@
+{
+  "name": "orvix-film",
+  "private": true,
+  "description": "Orvix motion work: the motion design system and the films built with it.",
+  "workspaces": ["launch-20s", "motion-system"]
+}

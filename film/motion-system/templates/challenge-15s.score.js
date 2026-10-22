@@ -1,0 +1,23 @@
+// Score for the 15-second challenge preview.
+const S = require("../audio/synth");
+const OS = require("../lib/schedule");
+const D = require("./challenge-15s.timing");
+const C = D.cues;
+const m = S.mixer(D.duration);
+const sig = OS.signature(C.signature[0], C.signature[1], 13);
+S.cues.openingTone(m, 0, 2.4);
+S.score.pad(m, 1.7, 3.3, S.CHORDS.em9, -25, { attack: 0.6, bright: 600 });
+S.score.pad(m, 5.0, 6.3, S.CHORDS.bm9, -25, { attack: 0.4 });
+S.score.arp(m, 9, 18, S.ARPS.bm9, -28);
+S.score.pulse(m, 12, 18, -24);
+S.cues.lineDraw(m, [...D.head, ...sig.head].map(([a, b]) => [a, b]));
+S.cues.lineAccent(m, C.underline[0], -4);
+S.cues.interfaceTick(m, C.boundary[1]);
+S.cues.interfaceTick(m, C.failure, 2);
+S.cues.interfaceOpen(m, 5.6);
+S.cues.interfaceTick(m, C.focusBusiness[0], -3);
+S.cues.interfaceTick(m, C.focusRequirements[0], -3);
+S.cues.collapse(m, C.panelExit[0], C.panelExit[1]);
+sig.strokes.forEach((t) => S.cues.stroke(m, t));
+S.cues.brandSignature(m, C.signature[1]);
+console.log(m.write(`${__dirname}/../assets/audio/challenge-15s.wav`));

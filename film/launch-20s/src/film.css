@@ -1,0 +1,166 @@
+/* Orvix launch film. Palette per the brief; Geist is the real Orvix brand typeface. */
+
+:root {
+  --bg: #141413;
+  --surface: #f2efe9;
+  --ink-dark: #f5f3ee;
+  --ink-light: #15140f;
+  --accent: #266df0; /* Orvix brand primary (orvix-web globals.css --primary) */
+  --accent-rgb: 38, 109, 240;
+  --muted: #8f8a80;
+  --line: #2b2a27;
+  --code-bg: #1b1a18;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+body { font-family: "Geist", sans-serif; color: var(--ink-dark); -webkit-font-smoothing: antialiased; }
+
+#stage { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+#light {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(1400px 900px at 30% 22%, rgba(255, 236, 214, 0.035), transparent 72%);
+}
+#vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(130% 120% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+#camera { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 960px 540px; }
+#world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+#world > * { position: absolute; }
+.anc { position: absolute; width: 2px; height: 2px; margin: -1px 0 0 -1px; }
+
+/* ── Scene 01 ── */
+.tag {
+  font: 500 30px/1 "Geist Mono", monospace; color: var(--muted); letter-spacing: 0.04em;
+  padding: 12px 18px; border: 1px solid var(--line); border-radius: 999px;
+}
+#code-card { background: var(--code-bg); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+.card-head { font: 400 18px/1 "Geist Mono", monospace; color: var(--muted); padding: 22px 32px 18px; border-bottom: 1px solid var(--line); }
+.code-body { padding: 26px 32px 22px; font: 400 28px/46px "Geist Mono", monospace; color: #e9e5dc; white-space: pre; min-height: 278px; }
+.term { border-top: 1px solid var(--line); padding: 18px 32px 22px; font: 400 23px/38px "Geist Mono", monospace; color: #cfcac0; }
+.term-line { height: 38px; white-space: pre; }
+.ok { color: #9fbf8f; }
+.dim { color: var(--muted); }
+#cursor { width: 3px; height: 34px; background: var(--ink-dark); left: 0; top: 0; }
+
+.k { color: #9c978c; } .s { color: #d8c3a5; } .a { color: #b9b2a5; } .p { color: #8f8a80; }
+
+.node { border: 1.5px solid #3a3934; border-radius: 16px; padding: 22px 26px; background: rgba(27, 26, 24, 0.85); }
+.node-title { font: 500 40px/1.2 "Geist", sans-serif; color: #e9e5dc; }
+.node-sub { font: 400 30px/1.3 "Geist", sans-serif; color: var(--muted); margin-top: 8px; }
+.rows { margin-top: 18px; font: 400 32px/1 "Geist Mono", monospace; }
+.row { display: grid; grid-template-columns: 160px 180px 150px 1fr; padding: 14px 4px; border-top: 1px solid var(--line); color: #e2ddd3; }
+.dup-note { font: 500 40px/1 "Geist", sans-serif; color: #e9b49b; margin-top: 16px; }
+.wires { position: absolute; overflow: visible; }
+.wire { stroke: #7d786e; stroke-width: 2; fill: none; }
+.wire.dashed { stroke-dasharray: 8 9; }
+.wire-label { font: 400 28px "Geist Mono", monospace; fill: var(--muted); }
+
+/* ── Scene 02 ── */
+#panel {
+  background: var(--surface); color: var(--ink-light); border-radius: 26px;
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+#panel > * { position: absolute; }
+.p-top {
+  left: 0; right: 0; top: 0; height: 76px; padding: 0 72px; display: flex; align-items: center; justify-content: space-between;
+  font: 500 21px/1 "Geist", sans-serif; color: #5d5a52; border-bottom: 1px solid #ddd8cd;
+}
+.p-chip { font: 500 17px/1 "Geist Mono", monospace; padding: 9px 14px; border: 1px solid #cfc9bd; border-radius: 999px; color: #4a4740; }
+.p-title { left: 72px; top: 112px; font: 600 54px/1.1 "Geist", sans-serif; letter-spacing: -0.028em; }
+.p-sub { left: 72px; top: 186px; font: 400 27px/1.3 "Geist", sans-serif; color: #5d5a52; }
+.p-label { left: 72px; font: 500 16px/1 "Geist Mono", monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #8a857a; }
+.arch {
+  top: 300px; height: 84px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 1.5px solid #c8c2b5; border-radius: 14px; font: 500 23px/1 "Geist", sans-serif; background: #f7f5f0;
+}
+.arch.redis { border-style: dashed; flex-direction: column; gap: 6px; }
+.arch.redis span { font: 400 17px/1 "Geist Mono", monospace; color: #7a756b; }
+.arch-wires { left: 0; top: 0; overflow: visible; }
+.arch-wires path { stroke: #a39d90; stroke-width: 2; fill: none; }
+.p-para { left: 72px; width: 600px; font: 400 24px/1.5 "Geist", sans-serif; color: #2a2823; }
+.p-req { left: 72px; width: 600px; font: 400 23px/1.5 "Geist", sans-serif; color: #2a2823; padding-left: 28px; }
+.p-req li { margin-bottom: 12px; }
+
+#editor { background: var(--code-bg); border: 1px solid #2f2e2a; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); }
+.ed-head {
+  height: 52px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between;
+  font: 400 17px/1 "Geist Mono", monospace; color: var(--muted); border-bottom: 1px solid var(--line);
+}
+#ed-state { display: flex; gap: 12px; align-items: center; }
+#ed-iter { font: 500 15px/1 "Geist Mono", monospace; color: #b9b2a5; padding: 7px 10px; border: 1px solid #3a3934; border-radius: 999px; }
+#ed-submit { font: 500 16px/1 "Geist", sans-serif; color: var(--ink-light); background: var(--ink-dark); padding: 9px 14px; border-radius: 9px; }
+.ed-body { padding: 16px 0 18px; font: 400 20px/34px "Geist Mono", monospace; }
+.dl { isolation: isolate; display: flex; height: 34px; overflow: hidden; white-space: pre; color: #e9e5dc; position: relative; }
+.dl .no { width: 58px; text-align: right; padding-right: 16px; color: #5f5b54; flex: none; }
+.dl .sg { width: 24px; flex: none; color: transparent; }
+.dl.del .sg { color: #c98b7c; }
+.dl.add .sg { color: #9fbf8f; }
+.dl .bg { position: absolute; inset: 0; z-index: 0; }
+.dl .no, .dl .sg { position: relative; z-index: 1; }
+.dl.add .bg { background: rgba(159, 191, 143, 0.09); }
+.dl.del .bg { background: rgba(201, 139, 124, 0.08); }
+.dl .tx { position: relative; z-index: 1; }
+.dl .strike { position: absolute; left: 0; top: 17px; height: 1.5px; background: #c98b7c; width: 0; }
+
+#comment {
+  background: var(--surface); color: var(--ink-light); border-radius: 18px; padding: 24px 26px 22px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+.c-top { display: flex; justify-content: space-between; align-items: center; }
+.c-chip { font: 500 14px/1 "Geist Mono", monospace; letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 10px; border-radius: 999px; background: var(--ink-light); color: var(--surface); }
+.dim2 { font: 400 16px/1 "Geist", sans-serif; color: #7a756b; }
+.c-file { font: 400 16px/1 "Geist Mono", monospace; color: #5d5a52; margin-top: 16px; }
+.c-body { font: 400 23px/1.45 "Geist", sans-serif; margin-top: 12px; }
+.c-body code { font: 500 21px "Geist Mono", monospace; background: #e6e1d7; padding: 1px 6px; border-radius: 6px; }
+.c-foot { margin-top: 18px; padding-top: 16px; border-top: 1px solid #ddd8cd; display: flex; justify-content: space-between; align-items: center; }
+.c-decision { font: 500 17px/1 "Geist", sans-serif; padding: 8px 12px; border: 1.5px solid #15140f; border-radius: 9px; }
+.c-fixed { font: 500 18px/1 "Geist", sans-serif; color: #3f5e36; margin-top: 0; height: 0; overflow: hidden; display: flex; align-items: flex-end; gap: 8px; }
+.tick { font-weight: 600; }
+
+/* ── Scene 04 ── */
+#room { background: #0e0e0d; border: 1px solid #262522; border-radius: 28px; box-shadow: 0 40px 140px rgba(0, 0, 0, 0.6); transform-origin: 50% 21%; }
+#room > * { position: absolute; }
+.tile { background: #191816; border: 1px solid #2a2926; border-radius: 18px; overflow: hidden; }
+.tile-label { position: absolute; left: 16px; bottom: 14px; font: 500 20px/1 "Geist", sans-serif; color: #e9e5dc; background: rgba(0, 0, 0, 0.45); padding: 7px 10px; border-radius: 8px; }
+.person .avatar {
+  position: absolute; left: 50%; top: 42%; width: 82px; height: 82px; margin: -41px 0 0 -41px; border-radius: 50%;
+  display: grid; place-items: center; font: 500 28px/1 "Geist", sans-serif; color: #e9e5dc; background: #2b2a26;
+}
+.share-code { position: absolute; left: 40px; top: 40px; right: 34px; font: 400 26px/46px "Geist Mono", monospace; white-space: pre; color: #e9e5dc; }
+#eng-panel { background: #151513; border: 1px solid #2a2926; border-radius: 18px; padding: 22px 26px; }
+.ep-head { font: 600 24px/1 "Geist", sans-serif; color: #f5f3ee; margin-bottom: 20px; }
+.ep-item { padding: 16px 0; border-top: 1px solid #262522; position: relative; }
+.ep-label { font: 500 15px/1 "Geist Mono", monospace; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ep-text { font: 400 22px/1.4 "Geist", sans-serif; color: #e9e5dc; margin-top: 10px; }
+#toolbar { left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 16px; }
+.tb { width: 64px; height: 64px; border-radius: 50%; background: #22211e; display: grid; place-items: center; }
+.tb svg { width: 26px; height: 26px; fill: none; stroke: #e9e5dc; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tb.leave { width: auto; padding: 0 26px; border-radius: 999px; font: 600 19px/1 "Geist", sans-serif; letter-spacing: 0.04em; color: #f5f3ee; background: #3a2b26; }
+
+/* ── Scene 05 ── */
+#brand { width: 0; height: 0; }
+#brand > * { position: absolute; }
+#mark { left: 0; top: 0; overflow: visible; }
+#mark polygon { fill: var(--accent); transform-box: fill-box; transform-origin: 50% 50%; }
+#wordmark { left: 196px; top: -27px; font: 600 200px/1 "Geist", sans-serif; letter-spacing: -0.045em; color: var(--ink-dark); white-space: nowrap; }
+#wordmark span { display: inline-block; }
+#tagline { left: 0; top: 248px; width: 760px; font: 400 40px/1.2 "Geist", sans-serif; letter-spacing: -0.01em; color: #d9d5cc; white-space: nowrap; }
+#cta { left: 0; top: 334px; display: flex; gap: 24px; align-items: baseline; font: 500 26px/1 "Geist", sans-serif; color: #a9a499; white-space: nowrap; }
+#cta .url { font: 500 26px/1 "Geist Mono", monospace; color: var(--ink-dark); }
+
+/* ── Thread and titles ── */
+#thread { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#thread-line { fill: none; stroke: var(--accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+#thread-glow { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.32; filter: url(#glow); }
+#thread-head { fill: #d4e3ff; }
+#thread-head-glow { fill: var(--accent); opacity: 0.35; filter: url(#glow); }
+
+#titles { position: absolute; inset: 0; pointer-events: none; }
+.title { position: absolute; font: 600 86px/1.02 "Geist", sans-serif; letter-spacing: -0.038em; color: var(--ink-dark); white-space: nowrap; }
+#h1 { font-size: 98px; }
+.title .w { display: inline-block; }
+.h1l { width: max-content; }
+#grain { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0.05; mix-blend-mode: overlay; }

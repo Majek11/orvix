@@ -1,0 +1,4 @@
+.c-label { font-size: 20px; color: var(--om-accent); }
+.c-rows { margin-top: 18px; font: 400 30px/1 var(--om-mono); }
+.c-row { display: grid; grid-template-columns: 170px 190px 1fr; padding: 16px 6px; border-top: 1px solid var(--om-line); color: #e2ddd3; }
+.c-pending { color: var(--om-problem); }

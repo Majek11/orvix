@@ -1,0 +1,6 @@
+/* Launch-film specifics (sizes as approved in film/launch-20s). */
+.l-tag { font: 500 30px/1 var(--om-mono); color: var(--om-muted); letter-spacing: 0.04em; padding: 12px 18px; border: 1px solid var(--om-line); border-radius: 999px; }
+.l-rows { margin-top: 18px; font: 400 32px/1 var(--om-mono); }
+.l-row { display: grid; grid-template-columns: 160px 180px 150px 1fr; padding: 14px 4px; border-top: 1px solid var(--om-line); color: #e2ddd3; }
+.l-dup-note { font: 500 40px/1 var(--om-sans); color: var(--om-problem); margin-top: 16px; }
+#l-card .cc-code { min-height: 278px; }
