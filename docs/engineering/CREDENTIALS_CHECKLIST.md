@@ -176,6 +176,18 @@ gets one company and 30 AI mentor replies a month, Pro every company and 300.
   - With a **test** key first: subscribe on /billing with a Paystack test card, return to Orvix, see
     "You're on Pro"; the card then reports webhooks arriving. Switch to the live key afterwards.
   - Admins can grant Pro without payment from a user's page (audited), e.g. for scholarships.
+- **Paid mentor sessions** use the same secret key (no plans needed). A mentor sets a price in the
+  Mentor hub and adds a Nigerian bank account (verified with the bank; Orvix keeps only the last four
+  digits). Engineers pay through Paystack; the mentor's 80% settles to their bank as a Paystack
+  subaccount, and Orvix's 20% is a flat `transaction_charge` on each payment
+  (`ORVIX_SESSION_COMMISSION_PERCENT` to change it). Sessions are priced in naira.
+  - An unpaid booking holds the time for 30 minutes, then is released.
+  - A cancelled paid session (admin, or Calendly cancellation by either side) is refunded in full.
+    A failed refund shows as "refund failed" on the admin Sessions page: refund it in Paystack.
+  - **Check once in test mode:** pay for a session, then in Paystack -> Transactions open it and confirm
+    the split (subaccount gets 80%). Subaccounts are created with `percentage_charge: 0` because every
+    charge carries an explicit `transaction_charge`; Paystack's docs disagree on which side
+    `percentage_charge` describes, so this is worth one look before going live.
 
 ---
 

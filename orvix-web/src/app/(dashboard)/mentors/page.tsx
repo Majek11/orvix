@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { fetchPublishedMentors, HumanMentor } from "@/lib/mentorshipApi";
+import { formatMoney } from "@/lib/billingApi";
 
 export default function MentorsPage() {
   const [mentors, setMentors] = useState<HumanMentor[]>([]);
@@ -121,6 +122,7 @@ export default function MentorsPage() {
                     </div>
                     <CardAction>
                       <Badge variant={mentor.canBook ? "success" : "secondary"}>{mentor.canBook ? "Bookable" : "Not bookable yet"}</Badge>
+                      <Badge variant="outline">{mentor.sessionPriceMinor ? formatMoney(mentor.sessionPriceMinor, "NGN") : "Free"}</Badge>
                     </CardAction>
                   </CardHeader>
                   <CardContent className="flex flex-1 flex-col gap-3">

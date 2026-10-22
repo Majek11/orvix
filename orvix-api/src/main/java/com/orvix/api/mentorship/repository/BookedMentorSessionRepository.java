@@ -49,15 +49,15 @@ public interface BookedMentorSessionRepository extends JpaRepository<BookedMento
     @Query("UPDATE BookedMentorSession s SET s.meetJoinedAt = :at WHERE s.id = :id AND s.meetJoinedAt IS NULL")
     int markFirstJoin(UUID id, OffsetDateTime at);
 
-    /** Whether the mentor already has a scheduled session overlapping [start, end). */
+    /** Whether the mentor already has a scheduled session, or a booking awaiting payment, overlapping [start, end). */
     @Query("SELECT COUNT(s) > 0 FROM BookedMentorSession s WHERE s.mentorId = :mentorId "
-            + "AND s.status = com.orvix.api.mentorship.entity.SessionStatus.SCHEDULED "
+            + "AND s.status IN (com.orvix.api.mentorship.entity.SessionStatus.SCHEDULED, com.orvix.api.mentorship.entity.SessionStatus.PENDING) "
             + "AND s.scheduledStart < :end AND s.scheduledEnd > :start")
     boolean existsMentorOverlap(UUID mentorId, OffsetDateTime start, OffsetDateTime end);
 
-    /** Whether the engineer already has a scheduled session overlapping [start, end). */
+    /** Whether the engineer already has a scheduled session, or a booking awaiting payment, overlapping [start, end). */
     @Query("SELECT COUNT(s) > 0 FROM BookedMentorSession s WHERE s.engineerId = :engineerId "
-            + "AND s.status = com.orvix.api.mentorship.entity.SessionStatus.SCHEDULED "
+            + "AND s.status IN (com.orvix.api.mentorship.entity.SessionStatus.SCHEDULED, com.orvix.api.mentorship.entity.SessionStatus.PENDING) "
             + "AND s.scheduledStart < :end AND s.scheduledEnd > :start")
     boolean existsEngineerOverlap(UUID engineerId, OffsetDateTime start, OffsetDateTime end);
 }

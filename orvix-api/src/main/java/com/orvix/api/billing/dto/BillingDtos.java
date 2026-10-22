@@ -43,4 +43,12 @@ public final class BillingDtos {
                                   OffsetDateTime createdAt) {}
 
     public record GrantRequest(OffsetDateTime until, String note) {}
+
+    /** @param account null until the mentor has set up payouts */
+    public record PayoutStatus(boolean enabled, int mentorSharePercent,
+                               com.orvix.api.billing.service.SessionPaymentService.PayoutView account) {}
+
+    public record PayoutRequest(String bankCode, String accountNumber) {}
+
+    public record SessionPaymentResult(UUID sessionId, String status, String paymentStatus) {}
 }

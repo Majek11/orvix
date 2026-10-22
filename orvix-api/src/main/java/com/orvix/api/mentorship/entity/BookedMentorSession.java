@@ -114,6 +114,55 @@ public class BookedMentorSession {
     public String getTimezone() { return timezone; }
     public String getMeetingUrl() { return meetingUrl; }
     public SessionStatus getStatus() { return status; }
+
+    public enum PaymentStatus { NONE, AWAITING, PAID, REFUNDED, REFUND_FAILED, EXPIRED }
+
+    /** Price and payment state of a paid session (V43); NONE for free sessions. */
+    @Column(name = "price_minor")
+    private Long priceMinor;
+
+    @Column(name = "currency")
+    private String currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false)
+    private PaymentStatus paymentStatus = PaymentStatus.NONE;
+
+    @Column(name = "payment_reference")
+    private String paymentReference;
+
+    @Column(name = "payment_url")
+    private String paymentUrl;
+
+    @Column(name = "payment_due_by")
+    private OffsetDateTime paymentDueBy;
+
+    public Long getPriceMinor() { return priceMinor; }
+    public String getCurrency() { return currency; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(PaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
+    public String getPaymentReference() { return paymentReference; }
+    public String getPaymentUrl() { return paymentUrl; }
+    public OffsetDateTime getPaymentDueBy() { return paymentDueBy; }
+
+    /** Marks a new booking as waiting for payment until {@code dueBy}. */
+    public void awaitPayment(long priceMinor, String currency, OffsetDateTime dueBy) {
+        this.priceMinor = priceMinor;
+        this.currency = currency;
+        this.paymentStatus = PaymentStatus.AWAITING;
+        this.paymentDueBy = dueBy;
+        this.status = SessionStatus.PENDING;
+    }
+
+    public void setPaymentCheckout(String reference, String url) {
+        this.paymentReference = reference;
+        this.paymentUrl = url;
+    }
+
+    /** Awaiting payment and not lapsed: the booking still holds its slot. */
+    public boolean awaitingPayment() {
+        return paymentStatus == PaymentStatus.AWAITING;
+    }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
 

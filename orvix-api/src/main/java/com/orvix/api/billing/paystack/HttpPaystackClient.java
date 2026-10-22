@@ -49,6 +49,11 @@ public class HttpPaystackClient implements PaystackClient {
                 .put("reference", r.reference())
                 .put("callback_url", r.callbackUrl());
         if (r.planCode() != null) body.put("plan", r.planCode());
+        if (r.subaccount() != null) {
+            body.put("subaccount", r.subaccount());
+            // A flat amount for Orvix rather than percentage_charge, whose direction Paystack's docs disagree on.
+            if (r.transactionChargeMinor() != null) body.put("transaction_charge", r.transactionChargeMinor());
+        }
         body.set("metadata", mapper.valueToTree(r.metadata()));
         JsonNode data = call("POST", "/transaction/initialize", body);
         return new Checkout(data.path("authorization_url").asText(), data.path("reference").asText());
@@ -73,6 +78,42 @@ public class HttpPaystackClient implements PaystackClient {
     @Override
     public String subscriptionManageLink(String subscriptionCode) {
         return call("GET", "/subscription/" + enc(subscriptionCode) + "/manage/link", null).path("link").asText();
+    }
+
+    @Override
+    public java.util.List<Bank> listBanks(String currency) {
+        JsonNode data = call("GET", "/bank?country=nigeria&currency=" + enc(currency) + "&perPage=100", null);
+        java.util.List<Bank> banks = new java.util.ArrayList<>();
+        for (JsonNode b : data) {
+            if (b.path("active").asBoolean(true) && !b.path("is_deleted").asBoolean(false)) {
+                banks.add(new Bank(b.path("name").asText(), b.path("code").asText()));
+            }
+        }
+        return banks;
+    }
+
+    @Override
+    public String resolveAccountName(String accountNumber, String bankCode) {
+        return call("GET", "/bank/resolve?account_number=" + enc(accountNumber) + "&bank_code=" + enc(bankCode), null)
+                .path("account_name").asText();
+    }
+
+    @Override
+    public Subaccount createSubaccount(String businessName, String bankCode, String accountNumber) {
+        ObjectNode body = mapper.createObjectNode()
+                .put("business_name", businessName)
+                .put("bank_code", bankCode)
+                .put("account_number", accountNumber)
+                // Unused: every split charge carries an explicit transaction_charge for Orvix.
+                .put("percentage_charge", 0);
+        JsonNode d = call("POST", "/subaccount", body);
+        return new Subaccount(d.path("subaccount_code").asText(), d.path("settlement_bank").asText());
+    }
+
+    @Override
+    public String refund(String reference) {
+        JsonNode d = call("POST", "/refund", mapper.createObjectNode().put("transaction", reference));
+        return d.path("status").asText("pending");
     }
 
     @Override

@@ -57,7 +57,22 @@ export interface AdminPaymentRow {
   createdAt: string;
 }
 
+export interface PayoutStatus {
+  enabled: boolean;
+  mentorSharePercent: number;
+  account: { bankName: string; accountName: string; accountLast4: string; currency: string } | null;
+}
+
 export const billingApi = {
+  banks: () => fetchWithAuth<{ name: string; code: string }[]>("/billing/banks"),
+  payout: () => fetchWithAuth<PayoutStatus>("/billing/payout"),
+  setupPayout: (bankCode: string, accountNumber: string) =>
+    fetchWithAuth<PayoutStatus>("/billing/payout", { method: "PUT", body: JSON.stringify({ bankCode, accountNumber }) }),
+  verifySessionPayment: (reference: string) =>
+    fetchWithAuth<{ sessionId: string; status: string; paymentStatus: string }>("/billing/session-payments/verify", {
+      method: "POST",
+      body: JSON.stringify({ reference }),
+    }),
   status: () => fetchWithAuth<BillingStatus>("/billing"),
   checkout: (currency: string) =>
     fetchWithAuth<{ authorizationUrl: string; reference: string }>("/billing/checkout", {

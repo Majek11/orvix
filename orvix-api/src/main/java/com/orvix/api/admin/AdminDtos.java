@@ -26,7 +26,8 @@ public final class AdminDtos {
 
     public record SessionRow(UUID id, String status, OffsetDateTime scheduledStart, OffsetDateTime scheduledEnd,
                              String topic, UUID engineerId, String engineerName, String engineerEmail,
-                             UUID mentorProfileId, String mentorName, boolean meetingStarted) {}
+                             UUID mentorProfileId, String mentorName, boolean meetingStarted,
+                             Long priceMinor, String paymentStatus) {}
 
     public record TopMentorUser(UUID userId, String email, long replies, long costMicros) {}
 

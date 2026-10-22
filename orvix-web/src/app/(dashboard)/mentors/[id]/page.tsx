@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/billingApi";
 
 export default function MentorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -108,6 +109,9 @@ export default function MentorDetailPage({ params }: { params: Promise<{ id: str
             <div className="flex flex-wrap items-center gap-2">
               {mentor.yearsExperience > 0 && <span className="type-small text-muted-foreground">{mentor.yearsExperience}+ years experience</span>}
               {mentor.canBook && <Badge variant="success">Bookable</Badge>}
+              <Badge variant="outline">
+                {mentor.sessionPriceMinor ? `${formatMoney(mentor.sessionPriceMinor, "NGN")} per session` : "Free sessions"}
+              </Badge>
             </div>
           </div>
         </div>

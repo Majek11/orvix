@@ -132,6 +132,22 @@ public class HumanMentorProfile {
     public void setSchedulingConnected(Boolean schedulingConnected) { this.schedulingConnected = schedulingConnected; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
 
+    /** Price per session in minor units (kobo); null or 0 means sessions are free (V43). */
+    @Column(name = "session_price_minor")
+    private Long sessionPriceMinor;
+
+    @Column(name = "session_currency")
+    private String sessionCurrency;
+
+    public Long getSessionPriceMinor() { return sessionPriceMinor; }
+    public String getSessionCurrency() { return sessionCurrency; }
+    public boolean isPaid() { return sessionPriceMinor != null && sessionPriceMinor > 0; }
+
+    public void setSessionPrice(Long priceMinor, String currency) {
+        this.sessionPriceMinor = priceMinor == null || priceMinor <= 0 ? null : priceMinor;
+        this.sessionCurrency = this.sessionPriceMinor == null ? null : currency;
+    }
+
     public boolean canAcceptBookings() {
         return isApproved() && Boolean.TRUE.equals(isPublished) && Boolean.TRUE.equals(schedulingConnected)
                 && calendlyUrl != null && !calendlyUrl.isBlank();

@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 PORT, SECRET, API = int(sys.argv[1]), sys.argv[2], sys.argv[3].rstrip("/")
-customers, transactions, inits = {}, {}, {}
+customers, transactions, inits, refunds, subaccounts = {}, {}, {}, [], []
 lock = threading.Lock()
 
 
@@ -70,6 +70,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, t) if t else self.reply(404, None, "Transaction reference not found")
         if path == "/plan":
             return self.reply(200, [])
+        if path == "/bank":
+            return self.reply(200, [{"name": "Guaranty Trust Bank", "code": "058", "active": True},
+                                    {"name": "Access Bank", "code": "044", "active": True}])
+        if path == "/bank/resolve":
+            return self.reply(200, {"account_name": "BOLA ADEYEMI", "account_number": "0123456789"})
+        if path == "/_refunds":  # test helper
+            return self.reply(200, refunds)
         self.reply(404, None, "Not found")
 
     def do_POST(self):
@@ -81,6 +88,15 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 code = customers.setdefault(body["email"], f"CUS_{len(customers) + 1}")
             return self.reply(200, {"customer_code": code})
+        if path == "/subaccount":
+            with lock:
+                subaccounts.append(body)
+                code = f"ACCT_{len(subaccounts)}"
+            return self.reply(200, {"subaccount_code": code, "settlement_bank": "Guaranty Trust Bank"})
+        if path == "/refund":
+            with lock:
+                refunds.append(body["transaction"])
+            return self.reply(200, {"status": "pending"})
         if path == "/transaction/initialize":
             ref = body["reference"]
             with lock:
@@ -88,7 +104,9 @@ class Handler(BaseHTTPRequestHandler):
                 transactions[ref] = {
                     "reference": ref, "status": "abandoned", "amount": body["amount"], "currency": body["currency"],
                     "customer": {"customer_code": customers.get(body["email"]), "email": body["email"]},
-                    "plan": {"plan_code": body.get("plan")}, "metadata": body.get("metadata", {}), "paid_at": None,
+                    "plan": {"plan_code": body.get("plan")} if body.get("plan") else None,
+                    "metadata": body.get("metadata", {}), "paid_at": None,
+                    "subaccount": body.get("subaccount"), "transaction_charge": body.get("transaction_charge"),
                 }
             return self.reply(200, {"authorization_url": f"http://127.0.0.1:{PORT}/checkout/{ref}", "reference": ref})
         self.reply(404, None, "Not found")

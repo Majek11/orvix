@@ -24,6 +24,7 @@ public class BillingSettings {
     private final int freeMentorReplies;
     private final int proMentorReplies;
     private final int unrestrictedMentorReplies;
+    private final int sessionCommissionPercent;
 
     public BillingSettings(@Value("${orvix.billing.provider:none}") String provider,
                            @Value("${orvix.billing.paystack.secret-key:}") String secretKey,
@@ -34,7 +35,8 @@ public class BillingSettings {
                            @Value("${orvix.billing.pro-price-usd-minor:1000}") long priceUsd,
                            @Value("${orvix.billing.free.mentor-replies:30}") int freeMentorReplies,
                            @Value("${orvix.billing.pro.mentor-replies:300}") int proMentorReplies,
-                           @Value("${orvix.mentor.monthly-limit:150}") int unrestrictedMentorReplies) {
+                           @Value("${orvix.mentor.monthly-limit:150}") int unrestrictedMentorReplies,
+                           @Value("${orvix.billing.session-commission-percent:20}") int sessionCommissionPercent) {
         this.provider = provider;
         this.secretKey = secretKey;
         this.paidPlansStart = paidPlansStart == null || paidPlansStart.isBlank() ? null : OffsetDateTime.parse(paidPlansStart);
@@ -45,12 +47,21 @@ public class BillingSettings {
         this.freeMentorReplies = freeMentorReplies;
         this.proMentorReplies = proMentorReplies;
         this.unrestrictedMentorReplies = unrestrictedMentorReplies;
+        this.sessionCommissionPercent = sessionCommissionPercent;
     }
 
     /** Paystack is configured, so people can subscribe. */
     public boolean available() {
         return "paystack".equals(provider) && secretKey != null && !secretKey.isBlank() && !proPlanCodes.isEmpty();
     }
+
+    /** Paystack can take payments (paid mentor sessions need only this, not the Pro plans). */
+    public boolean paymentsConfigured() {
+        return "paystack".equals(provider) && secretKey != null && !secretKey.isBlank();
+    }
+
+    /** Orvix's share of a paid mentor session, in percent. */
+    public int sessionCommissionPercent() { return sessionCommissionPercent; }
 
     /** Free-tier limits apply now. */
     public boolean enforced(OffsetDateTime now) {

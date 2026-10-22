@@ -27,25 +27,35 @@ public class HumanMentorshipService {
     private final BookedSessionService bookedSessionService;
     private final com.orvix.api.experience.repository.SubmissionRepository submissionRepository;
     private final com.orvix.api.experience.repository.ExperienceRepository experienceRepository;
+    /** Null in unit tests that do not cover paid sessions. */
+    private final com.orvix.api.billing.service.SessionPaymentService payments;
 
     @org.springframework.beans.factory.annotation.Autowired
     public HumanMentorshipService(HumanMentorProfileRepository mentorProfileRepository,
                                   UserRepository userRepository,
                                   BookedSessionService bookedSessionService,
                                   com.orvix.api.experience.repository.SubmissionRepository submissionRepository,
-                                  com.orvix.api.experience.repository.ExperienceRepository experienceRepository) {
+                                  com.orvix.api.experience.repository.ExperienceRepository experienceRepository,
+                                  com.orvix.api.billing.service.SessionPaymentService payments) {
         this.mentorProfileRepository = mentorProfileRepository;
         this.userRepository = userRepository;
         this.bookedSessionService = bookedSessionService;
         this.submissionRepository = submissionRepository;
         this.experienceRepository = experienceRepository;
+        this.payments = payments;
     }
 
-    /** For tests that do not exercise the engineer's linked work. */
+    /** For tests that do not exercise the engineer's linked work or paid sessions. */
     HumanMentorshipService(HumanMentorProfileRepository mentorProfileRepository,
                            UserRepository userRepository,
                            BookedSessionService bookedSessionService) {
-        this(mentorProfileRepository, userRepository, bookedSessionService, null, null);
+        this(mentorProfileRepository, userRepository, bookedSessionService, null, null, null);
+    }
+
+    /** Free mentors can always be booked; paid ones only once they can receive payouts. */
+    private boolean bookable(HumanMentorProfile profile) {
+        if (!profile.canAcceptBookings()) return false;
+        return !profile.isPaid() || (payments != null && payments.payoutReady(profile.getUserId()));
     }
 
     /**
@@ -112,6 +122,15 @@ public class HumanMentorshipService {
         if (request.yearsExperience() != null) profile.setYearsExperience(request.yearsExperience());
         if (material) profile.requireReapproval();
         if (request.isPublished() != null) profile.setPublished(request.isPublished());
+        if (request.sessionPriceNaira() != null) {
+            long naira = request.sessionPriceNaira();
+            long minor = naira * 100;
+            if (naira != 0 && (minor < com.orvix.api.billing.service.SessionPaymentService.MIN_PRICE_MINOR
+                    || minor > com.orvix.api.billing.service.SessionPaymentService.MAX_PRICE_MINOR)) {
+                throw new IllegalArgumentException("Set a price between ₦1,000 and ₦1,000,000, or 0 for free sessions.");
+            }
+            profile.setSessionPrice(minor, com.orvix.api.billing.service.SessionPaymentService.CURRENCY);
+        }
 
         if (request.topics() != null) {
             profile.getExpertiseList().clear();
@@ -174,7 +193,8 @@ public class HumanMentorshipService {
                 mentor.getHeadline(),
                 mentor.getCompany(),
                 mentor.getCalendlyUrl(),
-                mentor.canAcceptBookings(),
+                bookable(mentor),
+                mentor.getSessionPriceMinor(),
                 topics,
                 activeExperience(engineerId)
         );
@@ -193,12 +213,15 @@ public class HumanMentorshipService {
                 .orElse(null);
     }
 
-    @Transactional
+    /**
+     * Records a booking. A paid booking is saved awaiting payment (its own transaction), then the
+     * Paystack checkout is opened with no transaction held; the response carries the paymentUrl.
+     */
     public BookedSessionResponse createBooking(UUID engineerId, UUID mentorId, CreateBookingContextRequest request) {
         HumanMentorProfile mentor = mentorProfileRepository.findById(mentorId)
                 .orElseThrow(() -> new IllegalArgumentException("Mentor not found."));
 
-        if (!mentor.canAcceptBookings()) {
+        if (!bookable(mentor)) {
             throw new IllegalStateException("Booking isn't available for this mentor yet.");
         }
 
@@ -206,7 +229,12 @@ public class HumanMentorshipService {
             throw new IllegalArgumentException("You cannot book a mentorship session with yourself.");
         }
 
-        return bookedSessionService.createSession(engineerId, mentor, request);
+        BookedSessionResponse created = bookedSessionService.createSession(engineerId, mentor, request);
+        if (mentor.isPaid() && payments != null) {
+            payments.startCheckout(created.id());
+            return bookedSessionService.getSessionById(engineerId, created.id());
+        }
+        return created;
     }
 
     private HumanMentorResponse toResponse(HumanMentorProfile profile) {
@@ -217,7 +245,7 @@ public class HumanMentorshipService {
     private HumanMentorResponse toResponse(HumanMentorProfile profile, boolean forOwner) {
         User user = userRepository.findById(profile.getUserId()).orElse(null);
         String name = user != null ? getUserFullName(user) : "Mentor";
-        return HumanMentorResponse.from(profile, name, forOwner);
+        return HumanMentorResponse.from(profile, name, forOwner, bookable(profile));
     }
 
     private String getUserFullName(User user) {

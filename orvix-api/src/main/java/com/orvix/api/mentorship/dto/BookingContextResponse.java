@@ -11,6 +11,8 @@ public record BookingContextResponse(
         String company,
         String calendlyUrl,
         boolean canBook,
+        /** Price per session in kobo, or null when sessions with this mentor are free. */
+        Long sessionPriceMinor,
         List<String> topics,
         ActiveExperienceDTO activeExperience
 ) {

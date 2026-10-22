@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/billingApi";
 
 /** "SCHEDULED" → "Scheduled". */
 function humanize(value: string) {
@@ -149,7 +150,13 @@ function SessionCard({
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{TOPIC_LABELS[session.topic] || humanize(session.topic)}</Badge>
-            <Badge variant={statusVariant(session.status)}>{humanize(session.status)}</Badge>
+            <Badge variant={statusVariant(session.status)}>
+              {session.paymentStatus === "AWAITING" ? "Awaiting payment" : humanize(session.status)}
+            </Badge>
+            {session.paymentStatus === "REFUNDED" && <Badge variant="outline">Refunded</Badge>}
+            {session.priceMinor && session.currency && session.paymentStatus === "PAID" && (
+              <Badge variant="outline">Paid {formatMoney(session.priceMinor, session.currency)}</Badge>
+            )}
           </div>
           <h3 className="type-h3 text-foreground">Session with {session.mentorName}</h3>
           <div className="type-small flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
@@ -169,6 +176,11 @@ function SessionCard({
           <Link href={`/meet/${session.id}`} className={cn(buttonVariants(), "shrink-0")}>
             Join session
           </Link>
+        )}
+        {session.paymentUrl && (
+          <a href={session.paymentUrl} className={cn(buttonVariants(), "shrink-0")}>
+            Pay {session.priceMinor && session.currency ? formatMoney(session.priceMinor, session.currency) : "now"}
+          </a>
         )}
       </CardContent>
     </Card>

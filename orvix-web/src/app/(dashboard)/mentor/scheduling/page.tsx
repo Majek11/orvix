@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, CheckCircle2, Plus } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { MentorPayoutCard } from "@/components/billing/MentorPayoutCard";
+import type { PayoutStatus } from "@/lib/billingApi";
 import {
   fetchMyMentorProfile,
   updateMentorProfile,
@@ -38,6 +40,10 @@ export default function MentorSchedulingConfigPage() {
   const [calendlyUrl, setCalendlyUrl] = useState("");
   const [isPublished, setIsPublished] = useState(false);
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [priceNaira, setPriceNaira] = useState("0");
+  const [payout, setPayout] = useState<PayoutStatus | null>(null);
+  const onPayoutChange = useCallback((s: PayoutStatus) => setPayout(s), []);
+  const price = Number(priceNaira) || 0;
 
   useEffect(() => {
     fetchMyMentorProfile()
@@ -51,6 +57,7 @@ export default function MentorSchedulingConfigPage() {
         setCalendlyUrl(data.calendlyUrl || "");
         setIsPublished(data.isPublished || false);
         setSelectedTopics(data.expertise || ["SYSTEM_DESIGN", "ARCHITECTURE"]);
+        setPriceNaira(String(data.sessionPriceMinor ? data.sessionPriceMinor / 100 : 0));
       })
       .catch((err) => setError(err.message || "Failed to load mentor profile."))
       .finally(() => setLoading(false));
@@ -83,6 +90,7 @@ export default function MentorSchedulingConfigPage() {
         yearsExperience: Number(yearsExperience),
         isPublished,
         topics: selectedTopics,
+        ...(payout?.enabled ? { sessionPriceNaira: price } : {}),
       });
 
       setProfile(updated);
@@ -272,6 +280,41 @@ export default function MentorSchedulingConfigPage() {
           </CardContent>
         </Card>
 
+        {payout?.enabled && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Price</CardTitle>
+              <CardDescription>What engineers pay for one session with you. Leave it at 0 to keep sessions free.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Field>
+                <FieldLabel htmlFor="price">Price per session (₦)</FieldLabel>
+                <Input
+                  id="price"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={500}
+                  value={priceNaira}
+                  onChange={(e) => setPriceNaira(e.target.value)}
+                  className="sm:max-w-48"
+                />
+                <FieldDescription>
+                  {price > 0
+                    ? `Between ₦1,000 and ₦1,000,000. You receive ₦${Math.round((price * payout.mentorSharePercent) / 100).toLocaleString()} per session.`
+                    : "Free sessions."}
+                </FieldDescription>
+              </Field>
+              {price > 0 && !payout.account && (
+                <Alert className="mt-4">
+                  <AlertTitle>Add a payout account</AlertTitle>
+                  <AlertDescription>Engineers can book paid sessions only once you&apos;ve added the bank account below.</AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardContent>
             <Field orientation="horizontal">
@@ -295,6 +338,8 @@ export default function MentorSchedulingConfigPage() {
           {saving ? "Saving" : "Save changes"}
         </Button>
       </form>
+
+      <MentorPayoutCard onChange={onPayoutChange} />
     </PageBody>
   );
 }

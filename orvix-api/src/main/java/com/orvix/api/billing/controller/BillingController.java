@@ -21,13 +21,19 @@ public class BillingController {
     private static final Logger log = LoggerFactory.getLogger(BillingController.class);
 
     private final SubscriptionService subscriptions;
+    private final com.orvix.api.billing.service.SessionPaymentService sessionPayments;
+    private final com.orvix.api.billing.service.BillingSettings settings;
     private final PaystackWebhookVerifier verifier;
     private final PaystackWebhookService webhooks;
     private final IntegrationSignals signals;
 
     public BillingController(SubscriptionService subscriptions, PaystackWebhookVerifier verifier,
-                             PaystackWebhookService webhooks, IntegrationSignals signals) {
+                             PaystackWebhookService webhooks, IntegrationSignals signals,
+                             com.orvix.api.billing.service.SessionPaymentService sessionPayments,
+                             com.orvix.api.billing.service.BillingSettings settings) {
         this.subscriptions = subscriptions;
+        this.sessionPayments = sessionPayments;
+        this.settings = settings;
         this.verifier = verifier;
         this.webhooks = webhooks;
         this.signals = signals;
@@ -51,6 +57,31 @@ public class BillingController {
     @PostMapping("/api/v1/billing/manage-link")
     public LinkResponse manageLink(@AuthenticationPrincipal String userId) {
         return subscriptions.manageLink(UUID.fromString(userId));
+    }
+
+    // ── Paid mentor sessions ────────────────────────────────────────────────────
+
+    @GetMapping("/api/v1/billing/banks")
+    public java.util.List<com.orvix.api.billing.paystack.PaystackClient.Bank> banks() {
+        return sessionPayments.banks();
+    }
+
+    @GetMapping("/api/v1/billing/payout")
+    public PayoutStatus payout(@AuthenticationPrincipal String userId) {
+        return new PayoutStatus(sessionPayments.paymentsEnabled(), 100 - settings.sessionCommissionPercent(),
+                sessionPayments.payout(UUID.fromString(userId)));
+    }
+
+    @PutMapping("/api/v1/billing/payout")
+    public PayoutStatus setupPayout(@AuthenticationPrincipal String userId, @RequestBody PayoutRequest request) {
+        sessionPayments.setupPayout(UUID.fromString(userId), request.bankCode(), request.accountNumber());
+        return payout(userId);
+    }
+
+    @PostMapping("/api/v1/billing/session-payments/verify")
+    public SessionPaymentResult verifySessionPayment(@AuthenticationPrincipal String userId, @RequestBody VerifyRequest request) {
+        var s = sessionPayments.verify(UUID.fromString(userId), request.reference());
+        return new SessionPaymentResult(s.getId(), s.getStatus().name(), s.getPaymentStatus().name());
     }
 
     /** Paystack events. Public; authenticated by the HMAC-SHA512 signature over the raw body. */

@@ -42,6 +42,9 @@ public class Payment {
 
     private String description;
 
+    @Column(name = "booked_session_id")
+    private UUID bookedSessionId;
+
     @Column(name = "paid_at")
     private OffsetDateTime paidAt;
 
@@ -63,6 +66,9 @@ public class Payment {
         this.description = description;
         this.createdAt = OffsetDateTime.now();
     }
+
+    public UUID getBookedSessionId() { return bookedSessionId; }
+    public void setBookedSessionId(UUID bookedSessionId) { this.bookedSessionId = bookedSessionId; }
 
     public UUID getId() { return id; }
     public UUID getUserId() { return userId; }

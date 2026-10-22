@@ -25,13 +25,20 @@ public record HumanMentorResponse(
         /** PENDING, APPROVED, REJECTED or SUSPENDED (curated mentors). */
         String approvalStatus,
         /** The administrator's note, only in the owner's own view. */
-        String reviewNote
+        String reviewNote,
+        /** Price per session in kobo, or null when sessions are free. */
+        Long sessionPriceMinor
 ) {
     public static HumanMentorResponse from(HumanMentorProfile profile, String name) {
         return from(profile, name, false);
     }
 
     public static HumanMentorResponse from(HumanMentorProfile profile, String name, boolean forOwner) {
+        return from(profile, name, forOwner, profile.canAcceptBookings());
+    }
+
+    /** @param canBook whether engineers can book now (a paid mentor also needs a payout account) */
+    public static HumanMentorResponse from(HumanMentorProfile profile, String name, boolean forOwner, boolean canBook) {
         List<String> topics = profile.getExpertiseList().stream()
                 .map(e -> e.getTopic())
                 .collect(Collectors.toList());
@@ -49,10 +56,11 @@ public record HumanMentorResponse(
                 profile.getSchedulingConnected(),
                 profile.getCalendlyUrl(),
                 topics,
-                profile.canAcceptBookings(),
+                canBook,
                 profile.getCreatedAt(),
                 profile.getApprovalStatus().name(),
-                forOwner ? profile.getReviewNote() : null
+                forOwner ? profile.getReviewNote() : null,
+                profile.getSessionPriceMinor()
         );
     }
 }

@@ -60,6 +60,7 @@ public class AdminActivityService {
     private final BookedMentorSessionRepository sessionRepository;
     private final HumanMentorProfileRepository profileRepository;
     private final TimelineService timelineService;
+    private final com.orvix.api.billing.service.SessionPaymentService sessionPayments;
     private final AdminUserQueries userQueries;
     private final AdminSessionQueries sessionQueries;
     private final AdminMentorProfileQueries profileQueries;
@@ -69,7 +70,9 @@ public class AdminActivityService {
                                 MentorUsageRepository mentorUsageRepository, BookedMentorSessionRepository sessionRepository,
                                 HumanMentorProfileRepository profileRepository, TimelineService timelineService,
                                 AdminUserQueries userQueries, AdminSessionQueries sessionQueries,
-                                AdminMentorProfileQueries profileQueries) {
+                                AdminMentorProfileQueries profileQueries,
+                                com.orvix.api.billing.service.SessionPaymentService sessionPayments) {
+        this.sessionPayments = sessionPayments;
         this.access = access;
         this.userRepository = userRepository;
         this.auditLogRepository = auditLogRepository;
@@ -151,7 +154,8 @@ public class AdminActivityService {
             User mentor = profile == null ? null : users.get(profile.getUserId());
             return new SessionRow(s.getId(), s.getStatus().name(), s.getScheduledStart(), s.getScheduledEnd(), s.getTopic(),
                     s.getEngineerId(), AdminAccess.displayName(engineer), engineer == null ? null : engineer.getEmail(),
-                    s.getMentorId(), AdminAccess.displayName(mentor), s.getMeetingStartedAt() != null);
+                    s.getMentorId(), AdminAccess.displayName(mentor), s.getMeetingStartedAt() != null,
+                    s.getPriceMinor(), s.getPaymentStatus().name());
         });
     }
 
@@ -173,8 +177,11 @@ public class AdminActivityService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This session's meeting has already started.");
         }
         session.setStatus(SessionStatus.CANCELLED);
+        if (session.awaitingPayment()) session.setPaymentStatus(BookedMentorSession.PaymentStatus.EXPIRED);
         session.setUpdatedAt(OffsetDateTime.now());
         sessionRepository.save(session);
+        boolean refund = session.getPaymentStatus() == BookedMentorSession.PaymentStatus.PAID;
+        if (refund) sessionPayments.refundAfterCommit(sessionId);
         try {
             timelineService.recordEvent(session.getEngineerId(), "MENTOR_SESSION_CANCELLED", session.getId());
             profileRepository.findById(session.getMentorId())
@@ -183,7 +190,7 @@ public class AdminActivityService {
             log.warn("[Admin] Could not record the cancellation of session {} on timelines: {}", sessionId, e.getClass().getSimpleName());
         }
         auditService.logAdminAction(adminId, "Session Cancelled", "SESSION", sessionId,
-                (session.getTopic() == null ? "" : session.getTopic() + ": ") + why);
+                (session.getTopic() == null ? "" : session.getTopic() + ": ") + why + (refund ? " (refunded in full)" : ""));
     }
 
     /**

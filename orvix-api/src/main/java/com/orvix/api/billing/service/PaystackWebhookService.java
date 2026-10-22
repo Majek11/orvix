@@ -25,10 +25,12 @@ public class PaystackWebhookService {
     private final ObjectMapper mapper;
     private final PaystackClient paystack;
     private final SubscriptionService subscriptions;
+    private final SessionPaymentService sessionPayments;
     private final ProcessedWebhookRepository processed;
 
     public PaystackWebhookService(ObjectMapper mapper, PaystackClient paystack, SubscriptionService subscriptions,
-                                  ProcessedWebhookRepository processed) {
+                                  SessionPaymentService sessionPayments, ProcessedWebhookRepository processed) {
+        this.sessionPayments = sessionPayments;
         this.mapper = mapper;
         this.paystack = paystack;
         this.subscriptions = subscriptions;
@@ -54,7 +56,9 @@ public class PaystackWebhookService {
             case "charge.success" -> {
                 // Re-read the transaction from Paystack: the event only tells us which one to look at.
                 String reference = data.path("reference").asText();
-                subscriptions.applyCharge(paystack.verifyTransaction(reference));
+                PaystackClient.TransactionInfo t = paystack.verifyTransaction(reference);
+                if ("SESSION".equals(t.metadata().path("kind").asText())) sessionPayments.applyCharge(t);
+                else subscriptions.applyCharge(t);
             }
             case "subscription.create", "subscription.not_renew", "subscription.disable" ->
                     subscriptions.refreshSubscription(data.path("subscription_code").asText(),

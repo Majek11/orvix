@@ -14,8 +14,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api";
 import { adminApi, formatDateTime, humanRole, type AdminSessionRow, type Page } from "@/lib/adminApi";
+import { formatMoney } from "@/lib/billingApi";
 
 type Filter = "upcoming" | "all" | "COMPLETED" | "CANCELLED";
+
+const PAYMENT_LABEL: Record<string, string> = {
+  PAID: "paid",
+  AWAITING: "unpaid",
+  REFUNDED: "refunded",
+  REFUND_FAILED: "refund failed: refund it in Paystack",
+  EXPIRED: "not paid",
+};
 
 export default function AdminSessionsPage() {
   const [filter, setFilter] = useState<Filter>("upcoming");
@@ -126,9 +135,16 @@ export default function AdminSessionsPage() {
                       </TableCell>
                       <TableCell>{s.mentorName ?? "Unknown"}</TableCell>
                       <TableCell>
-                        <Badge variant={s.status === "CANCELLED" || s.status === "NO_SHOW" ? "outline" : "secondary"}>
-                          {humanRole(s.status).replace("_", " ")}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge variant={s.status === "CANCELLED" || s.status === "NO_SHOW" ? "outline" : "secondary"}>
+                            {s.paymentStatus === "AWAITING" ? "Awaiting payment" : humanRole(s.status).replace("_", " ")}
+                          </Badge>
+                          {s.priceMinor ? (
+                            <Badge variant={s.paymentStatus === "REFUND_FAILED" ? "destructive" : "outline"}>
+                              {formatMoney(s.priceMinor, "NGN")} {PAYMENT_LABEL[s.paymentStatus] ?? ""}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         {cancellable && (
@@ -153,7 +169,7 @@ export default function AdminSessionsPage() {
         title="Cancel this session?"
         description={
           cancelling
-            ? `${cancelling.topic || "Session"} with ${cancelling.mentorName ?? "the mentor"} on ${formatDateTime(cancelling.scheduledStart)}. Both people see the cancellation in their activity.`
+            ? `${cancelling.topic || "Session"} with ${cancelling.mentorName ?? "the mentor"} on ${formatDateTime(cancelling.scheduledStart)}. Both people see the cancellation in their activity.${cancelling.paymentStatus === "PAID" ? " The engineer is refunded in full." : ""}`
             : ""
         }
         confirmLabel="Cancel session"

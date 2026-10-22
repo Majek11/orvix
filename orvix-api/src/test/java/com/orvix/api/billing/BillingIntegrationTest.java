@@ -61,7 +61,7 @@ class BillingIntegrationTest {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     static final String SECRET = "sk_test_orvix_fake_paystack_secret";
-    static final FakePaystack paystack = FakePaystack.start();
+    static final FakePaystack paystack = FakePaystack.start(SECRET);
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -253,99 +253,5 @@ class BillingIntegrationTest {
         as(admin, get("/api/v1/admin/audit").param("targetId", engineer.getId().toString()))
                 .andExpect(jsonPath("$.items[0].event").value("Pro Grant Revoked"))
                 .andExpect(jsonPath("$.items[1].event").value("Pro Granted"));
-    }
-
-    /** Just enough of the Paystack API for these tests. */
-    static final class FakePaystack {
-        final HttpServer server;
-        final ObjectMapper mapper = new ObjectMapper();
-        final Map<String, JsonNode> initializations = new ConcurrentHashMap<>();
-        final Map<String, ObjectNode> transactions = new ConcurrentHashMap<>();
-        final Map<String, ObjectNode> subscriptions = new ConcurrentHashMap<>();
-        final Map<String, String> customers = new ConcurrentHashMap<>();
-        final AtomicInteger ids = new AtomicInteger();
-
-        private FakePaystack(HttpServer server) {
-            this.server = server;
-        }
-
-        static FakePaystack start() {
-            try {
-                HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-                FakePaystack fake = new FakePaystack(server);
-                server.createContext("/", exchange -> {
-                    String auth = exchange.getRequestHeaders().getFirst("Authorization");
-                    String path = exchange.getRequestURI().getPath();
-                    byte[] in = exchange.getRequestBody().readAllBytes();
-                    ObjectNode reply = fake.mapper.createObjectNode().put("status", true).put("message", "ok");
-                    int code = 200;
-                    if (!("Bearer " + SECRET).equals(auth)) {
-                        code = 401;
-                        reply.put("status", false).put("message", "Invalid key");
-                    } else if (path.equals("/customer")) {
-                        JsonNode body = fake.mapper.readTree(in);
-                        String c = fake.customers.computeIfAbsent(body.get("email").asText(), e -> "CUS_" + fake.ids.incrementAndGet());
-                        reply.putObject("data").put("customer_code", c);
-                    } else if (path.equals("/transaction/initialize")) {
-                        JsonNode body = fake.mapper.readTree(in);
-                        fake.initializations.put(body.get("reference").asText(), body);
-                        reply.putObject("data").put("authorization_url", "https://checkout.paystack.test/pay")
-                                .put("reference", body.get("reference").asText());
-                    } else if (path.startsWith("/transaction/verify/")) {
-                        ObjectNode t = fake.transactions.get(path.substring("/transaction/verify/".length()));
-                        if (t == null) { code = 404; reply.put("status", false).put("message", "Transaction reference not found"); }
-                        else reply.set("data", t);
-                    } else if (path.endsWith("/manage/link")) {
-                        String sub = path.split("/")[2];
-                        reply.putObject("data").put("link", "https://paystack.test/manage/" + sub);
-                    } else if (path.startsWith("/subscription/")) {
-                        ObjectNode s = fake.subscriptions.get(path.substring("/subscription/".length()));
-                        if (s == null) { code = 404; reply.put("status", false).put("message", "Subscription not found"); }
-                        else reply.set("data", s);
-                    } else if (path.equals("/plan")) {
-                        reply.putArray("data");
-                    } else {
-                        code = 404;
-                        reply.put("status", false).put("message", "Not found");
-                    }
-                    byte[] out = reply.toString().getBytes(StandardCharsets.UTF_8);
-                    exchange.getResponseHeaders().add("Content-Type", "application/json");
-                    exchange.sendResponseHeaders(code, out.length);
-                    exchange.getResponseBody().write(out);
-                    exchange.close();
-                });
-                server.start();
-                return fake;
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-
-        String url() {
-            return "http://127.0.0.1:" + server.getAddress().getPort();
-        }
-
-        String customerOf(User u) {
-            return customers.get(u.getEmail());
-        }
-
-        ObjectNode transaction(String reference, String status, long amount, String currency, String plan, User u) {
-            ObjectNode t = mapper.createObjectNode()
-                    .put("reference", reference).put("status", status).put("amount", amount).put("currency", currency)
-                    .put("paid_at", OffsetDateTime.now(ZoneOffset.UTC).toString());
-            t.putObject("customer").put("customer_code", customerOf(u)).put("email", u.getEmail());
-            t.putObject("plan").put("plan_code", plan);
-            t.putObject("metadata").put("user_id", u.getId().toString()).put("kind", "SUBSCRIPTION");
-            return t;
-        }
-
-        ObjectNode subscription(String code, String status, String customer, String plan, String currency, OffsetDateTime next) {
-            ObjectNode s = mapper.createObjectNode()
-                    .put("subscription_code", code).put("status", status).put("email_token", "tok_" + code).put("amount", 1000);
-            if (next != null) s.put("next_payment_date", next.toString()); else s.putNull("next_payment_date");
-            s.putObject("plan").put("plan_code", plan).put("currency", currency);
-            s.putObject("customer").put("customer_code", customer);
-            return s;
-        }
     }
 }

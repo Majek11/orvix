@@ -19,6 +19,8 @@ export interface HumanMentor {
   approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
   /** The administrator's note (owner's own view only). */
   reviewNote: string | null;
+  /** Price per session in kobo, or null when sessions are free. */
+  sessionPriceMinor: number | null;
 }
 
 export interface UpdateMentorProfilePayload {
@@ -29,6 +31,8 @@ export interface UpdateMentorProfilePayload {
   yearsExperience?: number;
   isPublished?: boolean;
   topics?: string[];
+  /** Whole naira per session; 0 = free. */
+  sessionPriceNaira?: number;
 }
 
 export interface ConnectSchedulingPayload {
@@ -50,6 +54,8 @@ export interface BookingContext {
   company: string | null;
   calendlyUrl: string | null;
   canBook: boolean;
+  /** Price per session in kobo, or null when free. */
+  sessionPriceMinor: number | null;
   topics: string[];
   activeExperience: ActiveExperienceContext | null;
 }
@@ -85,6 +91,11 @@ export interface BookedSession {
   status: "PENDING" | "SCHEDULED" | "CANCELLED" | "COMPLETED" | "NO_SHOW";
   canJoin: boolean;
   createdAt: string;
+  priceMinor: number | null;
+  currency: string | null;
+  paymentStatus: "NONE" | "AWAITING" | "PAID" | "REFUNDED" | "REFUND_FAILED" | "EXPIRED";
+  /** Where to pay, while the booking awaits payment (engineer only). */
+  paymentUrl: string | null;
 }
 
 export const TOPIC_LABELS: Record<string, string> = {

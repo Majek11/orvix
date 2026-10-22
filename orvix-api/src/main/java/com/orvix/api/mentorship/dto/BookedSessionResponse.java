@@ -24,7 +24,14 @@ public record BookedSessionResponse(
         String meetingUrl,
         SessionStatus status,
         boolean canJoin,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        /** Price in minor units (kobo) for paid sessions, else null. */
+        Long priceMinor,
+        String currency,
+        /** NONE, AWAITING, PAID, REFUNDED, REFUND_FAILED or EXPIRED. */
+        String paymentStatus,
+        /** Where the engineer pays, while the booking awaits payment (engineer's view only). */
+        String paymentUrl
 ) {
     public static BookedSessionResponse from(BookedMentorSession session, String engineerName, String mentorName, String experienceTitle, UUID currentUserId) {
         boolean isParticipant = currentUserId.equals(session.getEngineerId()) || currentUserId.equals(session.getMentorId());
@@ -48,7 +55,11 @@ public record BookedSessionResponse(
                 visibleMeetingUrl,
                 session.getStatus(),
                 visibleMeetingUrl != null && !visibleMeetingUrl.isBlank() && session.getStatus() == SessionStatus.SCHEDULED,
-                session.getCreatedAt()
+                session.getCreatedAt(),
+                session.getPriceMinor(),
+                session.getCurrency(),
+                session.getPaymentStatus().name(),
+                session.awaitingPayment() && currentUserId.equals(session.getEngineerId()) ? session.getPaymentUrl() : null
         );
     }
 }

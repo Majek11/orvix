@@ -115,6 +115,8 @@ orvix:
     # Shown to engineers; must match the Paystack plans' amounts (minor units: kobo, cents).
     pro-price-ngn-minor: ${ORVIX_PRO_PRICE_NGN_MINOR:1000000}
     pro-price-usd-minor: ${ORVIX_PRO_PRICE_USD_MINOR:1000}
+    # Orvix's share of paid mentor sessions; the mentor's subaccount receives the rest.
+    session-commission-percent: ${ORVIX_SESSION_COMMISSION_PERCENT:20}
     free:
       mentor-replies: ${ORVIX_FREE_MENTOR_REPLIES:30}
     pro:

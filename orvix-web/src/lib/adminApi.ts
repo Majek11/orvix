@@ -63,6 +63,8 @@ export interface AdminSessionRow {
   mentorProfileId: string;
   mentorName: string | null;
   meetingStarted: boolean;
+  priceMinor: number | null;
+  paymentStatus: "NONE" | "AWAITING" | "PAID" | "REFUNDED" | "REFUND_FAILED" | "EXPIRED";
 }
 
 export interface AdminOverview {

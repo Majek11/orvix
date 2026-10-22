@@ -21,6 +21,7 @@ import {
   BookingContext,
   TOPIC_LABELS,
 } from "@/lib/mentorshipApi";
+import { formatMoney } from "@/lib/billingApi";
 
 /** Adds the Orvix booking reference to the calendar link as Calendly UTM tracking. */
 function withBookingReference(url: string, reference: string): string {
@@ -91,7 +92,7 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
     setSubmitting(true);
     setError(null);
     try {
-      await bookSession(mentorId, {
+      const session = await bookSession(mentorId, {
         topic,
         context,
         experienceId: linkExperience && bookingCtx.activeExperience ? bookingCtx.activeExperience.id : undefined,
@@ -100,6 +101,11 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
         scheduledEnd: new Date(start.getTime() + durationMinutes * 60_000).toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       });
+      if (session.paymentUrl) {
+        // Paid session: pay on Paystack; it returns to /sessions/payment-return.
+        window.location.assign(session.paymentUrl);
+        return;
+      }
       router.push("/sessions?confirmed=true");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to confirm session booking.");
@@ -273,13 +279,20 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
             </FieldSet>
           </FieldGroup>
 
+          {bookingCtx?.sessionPriceMinor ? (
+            <p className="type-small text-muted-foreground">
+              This session costs {formatMoney(bookingCtx.sessionPriceMinor, "NGN")}. You&apos;ll pay securely through Paystack next;
+              the time is held for 30 minutes. If the session is cancelled, you get a full refund.
+            </p>
+          ) : null}
+
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setStep(1)}>
               Back
             </Button>
             <Button type="button" onClick={handleConfirmBooking} disabled={submitting || !startLocal}>
               {submitting && <Spinner data-icon="inline-start" />}
-              {submitting ? "Confirming" : "Confirm session"}
+              {submitting ? "Confirming" : bookingCtx?.sessionPriceMinor ? "Continue to payment" : "Confirm session"}
             </Button>
           </div>
         </div>

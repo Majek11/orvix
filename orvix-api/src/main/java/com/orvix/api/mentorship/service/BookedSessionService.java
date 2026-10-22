@@ -32,15 +32,28 @@ public class BookedSessionService {
     private final HumanMentorProfileRepository mentorProfileRepository;
     private final UserRepository userRepository;
     private final TimelineService timelineService;
+    /** Null in unit tests that do not cover paid sessions. */
+    private final com.orvix.api.billing.service.SessionPaymentService payments;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public BookedSessionService(BookedMentorSessionRepository sessionRepository,
                                 HumanMentorProfileRepository mentorProfileRepository,
                                 UserRepository userRepository,
-                                TimelineService timelineService) {
+                                TimelineService timelineService,
+                                com.orvix.api.billing.service.SessionPaymentService payments) {
         this.sessionRepository = sessionRepository;
         this.mentorProfileRepository = mentorProfileRepository;
         this.userRepository = userRepository;
         this.timelineService = timelineService;
+        this.payments = payments;
+    }
+
+    /** For tests of free sessions only. */
+    public BookedSessionService(BookedMentorSessionRepository sessionRepository,
+                                HumanMentorProfileRepository mentorProfileRepository,
+                                UserRepository userRepository,
+                                TimelineService timelineService) {
+        this(sessionRepository, mentorProfileRepository, userRepository, timelineService, null);
     }
 
     /** Prefix of the external booking id while a session waits for its Calendly booking. */
@@ -95,12 +108,19 @@ public class BookedSessionService {
                 SessionStatus.SCHEDULED
         );
 
+        boolean paid = mentor.isPaid() && payments != null;
+        if (paid) {
+            // Holds the slot while the engineer pays; recorded on their timeline once paid.
+            payments.holdForPayment(session, mentor);
+        }
         BookedMentorSession saved = sessionRepository.save(session);
 
-        try {
-            timelineService.recordEvent(engineerId, "MENTOR_SESSION_CREATED", saved.getId());
-        } catch (Exception e) {
-            log.warn("Failed to log timeline event for mentor session: {}", e.getMessage());
+        if (!paid) {
+            try {
+                timelineService.recordEvent(engineerId, "MENTOR_SESSION_CREATED", saved.getId());
+            } catch (Exception e) {
+                log.warn("Failed to log timeline event for mentor session: {}", e.getMessage());
+            }
         }
 
         return toResponse(saved, engineerId);
@@ -164,8 +184,13 @@ public class BookedSessionService {
             if (inviteeUri == null) return;
             sessionRepository.findByExternalBookingId(inviteeUri).ifPresent(session -> {
                 session.setStatus(SessionStatus.CANCELLED);
+                if (session.awaitingPayment()) session.setPaymentStatus(BookedMentorSession.PaymentStatus.EXPIRED);
                 session.setUpdatedAt(OffsetDateTime.now());
                 sessionRepository.save(session);
+                // A paid session cancelled on Calendly (by either side) is refunded in full.
+                if (payments != null && session.getPaymentStatus() == BookedMentorSession.PaymentStatus.PAID) {
+                    payments.refundAfterCommit(session.getId());
+                }
                 try {
                     timelineService.recordEvent(session.getEngineerId(), "MENTOR_SESSION_CANCELLED", session.getId());
                 } catch (Exception ignored) {}
@@ -195,7 +220,8 @@ public class BookedSessionService {
         }
 
         BookedMentorSession session = target.get();
-        if (session.getStatus() == SessionStatus.COMPLETED) return;
+        // A finished or cancelled session is never revived by a late booking event.
+        if (session.getStatus() == SessionStatus.COMPLETED || session.getStatus() == SessionStatus.CANCELLED) return;
 
         CalendlyWebhookPayload.ScheduledEvent event = data.scheduledEvent();
         OffsetDateTime start = parseTime(event != null ? event.startTime() : null, parseTime(data.startTime(), null));
@@ -209,7 +235,8 @@ public class BookedSessionService {
                 : data.location() != null ? data.location().joinUrl() : null;
         if (joinUrl != null && joinUrl.startsWith("https://")) session.setMeetingUrl(joinUrl);
         if (inviteeUri != null) session.setExternalBookingId(inviteeUri);
-        session.setStatus(SessionStatus.SCHEDULED);
+        // Calendly confirms the time, not the payment: a booking awaiting payment stays PENDING.
+        if (!session.awaitingPayment()) session.setStatus(SessionStatus.SCHEDULED);
         session.setUpdatedAt(OffsetDateTime.now());
         sessionRepository.save(session);
     }
