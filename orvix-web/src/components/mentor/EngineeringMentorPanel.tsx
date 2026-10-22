@@ -26,11 +26,14 @@ const MODES: { id: MentorMode; label: string }[] = [
 ];
 
 const QUICK_PROMPTS = [
-  'How do I handle external service timeouts?',
-  'What are the trade-offs of sync vs async processing?',
-  'How should I structure the tests for this?',
-  'Which logs would confirm connection pool starvation?',
+  'What should I clarify before I start?',
+  'What could go wrong with my approach?',
+  'What would a reviewer flag in my PR?',
+  'Help me understand the review feedback',
 ];
+
+const MAX_HINTS = 3;
+const MAX_MESSAGE_CHARS = 4000;
 
 export type MentorMode = 'BEFORE_WORK' | 'DURING_WORK' | 'AFTER_SUBMISSION' | 'REVIEW_RESPONSE';
 export type MentorResponseType = 'QUESTION' | 'HINT' | 'EXPLANATION' | 'CHALLENGE' | 'CLARIFICATION' | 'SUMMARY';
@@ -42,6 +45,13 @@ export interface MentorMessage {
   content: string;
   hintLevel?: number;
   createdAt: string;
+}
+
+interface MentorQuota {
+  available: boolean;
+  used: number;
+  limit: number | null;
+  resetsAt: string;
 }
 
 export interface MentorSession {
@@ -76,6 +86,9 @@ export default function EngineeringMentorPanel({
   const busy = loading || (Boolean(assignmentId) && loadedKey !== sessionKey);
   const [hintLoading, setHintLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quota, setQuota] = useState<MentorQuota | null>(null);
+  const unavailable = quota !== null && !quota.available;
+  const outOfReplies = quota?.limit != null && quota.used >= quota.limit;
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -85,6 +98,14 @@ export default function EngineeringMentorPanel({
   useEffect(() => {
     scrollToBottom();
   }, [messages, busy]);
+
+  const refreshQuota = () => {
+    fetchWithAuth<MentorQuota>('/mentor/quota')
+      .then(setQuota)
+      .catch(() => {});
+  };
+
+  useEffect(refreshQuota, []);
 
   // Load or create session whenever mode or assignmentId changes
   useEffect(() => {
@@ -108,7 +129,7 @@ export default function EngineeringMentorPanel({
       })
       .catch((err) => {
         if (isMounted) {
-          setError((err instanceof Error && err.message) || 'Failed to load guided hints');
+          setError((err instanceof Error && err.message) || "Couldn't open the mentor. Try again.");
         }
       })
       .finally(() => {
@@ -146,9 +167,10 @@ export default function EngineeringMentorPanel({
       setSession(updatedSession);
       setMessages(updatedSession.messages || []);
     } catch (err: unknown) {
-      setError((err instanceof Error && err.message) || 'Failed to get a hint');
+      setError((err instanceof Error && err.message) || "The mentor couldn't answer. Try again.");
     } finally {
       setLoading(false);
+      refreshQuota();
     }
   };
 
@@ -165,9 +187,10 @@ export default function EngineeringMentorPanel({
       setSession((prev) => (prev ? { ...prev, currentHintLevel: hintRes.hintLevel } : null));
       setMessages((prev) => [...prev, hintRes.hintMessage]);
     } catch (err: unknown) {
-      setError((err instanceof Error && err.message) || 'Failed to request hint');
+      setError((err instanceof Error && err.message) || "Couldn't get a hint. Try again.");
     } finally {
       setHintLoading(false);
+      refreshQuota();
     }
   };
 
@@ -176,7 +199,7 @@ export default function EngineeringMentorPanel({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex min-w-0 flex-col">
-          <span className="type-label">Guided hints</span>
+          <span className="type-label">AI mentor</span>
           <span className="type-small truncate text-muted-foreground">
             Context: {companyName}, {productName}
           </span>
@@ -186,10 +209,14 @@ export default function EngineeringMentorPanel({
             variant="outline"
             size="sm"
             onClick={handleRequestHint}
-            disabled={hintLoading || session.currentHintLevel >= 3}
+            disabled={hintLoading || busy || unavailable || outOfReplies || session.currentHintLevel >= MAX_HINTS}
           >
             {hintLoading ? <Spinner data-icon="inline-start" /> : <Lightbulb data-icon="inline-start" />}
-            {hintLoading ? 'Getting a hint' : `Hint ${session.currentHintLevel} of 3`}
+            {hintLoading
+              ? 'Getting a hint'
+              : session.currentHintLevel >= MAX_HINTS
+                ? 'No hints left'
+                : `Hint ${session.currentHintLevel + 1} of ${MAX_HINTS}`}
           </Button>
         )}
       </div>
@@ -212,14 +239,24 @@ export default function EngineeringMentorPanel({
 
       {/* Thread */}
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {messages.length === 0 && !busy && (
+        {unavailable ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
-            <p className="type-body font-medium">Describe what you&apos;re stuck on</p>
+            <p className="type-body font-medium">The AI mentor isn&apos;t switched on yet</p>
             <p className="type-small max-w-md text-muted-foreground">
-              You&apos;ll get prepared questions and prompts that match the topic you mention. They aren&apos;t AI and don&apos;t
-              read your code; they&apos;re here to point your thinking in a useful direction.
+              You can keep working on the assignment. Human mentors are available from the Mentors page.
             </p>
           </div>
+        ) : (
+          messages.length === 0 &&
+          !busy && (
+            <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
+              <p className="type-body font-medium">Ask about the assignment, your design or your PR</p>
+              <p className="type-small max-w-md text-muted-foreground">
+                The mentor is an AI that reads the assignment, your pull request and your review feedback. It coaches
+                you with questions and hints; it won&apos;t write the solution for you.
+              </p>
+            </div>
+          )
         )}
 
         {messages.map((msg) => {
@@ -227,7 +264,7 @@ export default function EngineeringMentorPanel({
           return (
             <div key={msg.id} className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
               <div className="flex items-center gap-2">
-                <span className="text-[12px] text-muted-foreground">{mine ? 'You' : 'Hint'}</span>
+                <span className="text-[12px] text-muted-foreground">{mine ? 'You' : 'Mentor'}</span>
                 {!mine && msg.responseType && <Badge variant="secondary">{RESPONSE_TYPE_LABEL[msg.responseType]}</Badge>}
                 {msg.hintLevel && <Badge variant="alert">Hint {msg.hintLevel}</Badge>}
               </div>
@@ -245,11 +282,11 @@ export default function EngineeringMentorPanel({
 
         {busy && (
           <span className="type-small flex items-center gap-2 text-muted-foreground">
-            <Spinner /> Finding a prompt
+            <Spinner /> Thinking
           </span>
         )}
 
-        {error && (
+        {error && !unavailable && (
           <div className="type-small flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive">
             <span>{error}</span>
             <Button variant="ghost" size="icon-xs" onClick={() => setError(null)} aria-label="Dismiss error">
@@ -265,7 +302,15 @@ export default function EngineeringMentorPanel({
       <div className="flex items-center gap-2 overflow-x-auto border-t px-4 py-2">
         <span className="type-small shrink-0 text-muted-foreground">Try:</span>
         {QUICK_PROMPTS.map((chip) => (
-          <Button key={chip} type="button" size="xs" variant="outline" className="shrink-0 rounded-full" onClick={() => setInputContent(chip)}>
+          <Button
+            key={chip}
+            type="button"
+            size="xs"
+            variant="outline"
+            className="shrink-0 rounded-full"
+            disabled={unavailable || outOfReplies}
+            onClick={() => setInputContent(chip)}
+          >
             {chip}
           </Button>
         ))}
@@ -277,12 +322,13 @@ export default function EngineeringMentorPanel({
           <Input
             value={inputContent}
             onChange={(e) => setInputContent(e.target.value)}
-            placeholder="What are you working on? e.g. retries, caching, idempotency"
-            aria-label="Describe what you are working on"
-            disabled={busy}
+            placeholder={outOfReplies ? 'No mentor replies left this month' : 'Ask the mentor about your work'}
+            aria-label="Message to the mentor"
+            maxLength={MAX_MESSAGE_CHARS}
+            disabled={busy || unavailable || outOfReplies}
             className="flex-1"
           />
-          <Button type="submit" disabled={busy || !inputContent.trim()}>
+          <Button type="submit" disabled={busy || unavailable || outOfReplies || !inputContent.trim()}>
             <Send data-icon="inline-start" />
             Send
           </Button>
@@ -292,7 +338,11 @@ export default function EngineeringMentorPanel({
             <Lock className="size-3" />
             Secrets and credentials are removed before sending
           </span>
-          <span>Up to 50 messages per session</span>
+          {quota?.limit != null && (
+            <span>
+              {Math.max(quota.limit - quota.used, 0)} of {quota.limit} replies left this month
+            </span>
+          )}
         </div>
       </form>
     </div>

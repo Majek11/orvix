@@ -69,6 +69,15 @@ services:
       - key: CALENDLY_WEBHOOK_SIGNING_KEY
         sync: false
 
+      # AI mentor (Claude). Off until an Anthropic API key is set: then change ORVIX_MENTOR_PROVIDER
+      # to claude. (provider=claude without a key stops the API from starting.)
+      - key: ORVIX_MENTOR_PROVIDER
+        value: none
+      - key: ANTHROPIC_API_KEY
+        sync: false # from console.anthropic.com -> API keys
+      - key: ORVIX_MENTOR_MONTHLY_LIMIT
+        value: "150"
+
       # Orvix Meet (LiveKit Cloud). Off until LiveKit is set up. To switch it on: set the three
       # values below, change ORVIX_MEET_PROVIDER to livekit and ORVIX_MEET_ENABLED to true, and point
       # the LiveKit webhook at https://<api-host>/api/v1/meet/livekit/webhook.

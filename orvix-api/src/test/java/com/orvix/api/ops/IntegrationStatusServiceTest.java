@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.mentor.provider.NoMentorProvider;
 import com.orvix.api.mentorship.service.NoopLiveKitRoomService;
 import com.orvix.api.ops.IntegrationStatus.State;
 import org.flywaydb.core.Flyway;
@@ -34,7 +35,7 @@ class IntegrationStatusServiceTest {
         DefaultListableBeanFactory none = new DefaultListableBeanFactory();
         when(users.findById(adminId)).thenReturn(Optional.of(new User(adminId, "admin@t.dev", "h", "A", "B", true,
                 Role.ADMIN, LocalDateTime.now())));
-        return new IntegrationStatusService(env, users, new NoopLiveKitRoomService(), signals,
+        return new IntegrationStatusService(env, users, new NoopLiveKitRoomService(), new NoMentorProvider(), signals,
                 none.getBeanProvider(JavaMailSender.class), none.getBeanProvider(JdbcTemplate.class),
                 none.getBeanProvider(Flyway.class), new ObjectMapper(), "http://127.0.0.1:9/unused");
     }

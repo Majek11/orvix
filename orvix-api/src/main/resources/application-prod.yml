@@ -54,6 +54,9 @@ app:
     log-links: false
 
 orvix:
+  mentor:
+    # Stays off until ORVIX_MENTOR_PROVIDER=claude and ANTHROPIC_API_KEY are set.
+    provider: ${ORVIX_MENTOR_PROVIDER:none}
   meet:
     # Stays off until LiveKit credentials are configured (ORVIX_MEET_PROVIDER=livekit + key/secret/url).
     enabled: ${ORVIX_MEET_ENABLED:false}

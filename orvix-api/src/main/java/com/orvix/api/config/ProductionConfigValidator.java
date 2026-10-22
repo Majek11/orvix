@@ -89,6 +89,15 @@ public class ProductionConfigValidator {
             log.warn("Orvix Meet is DISABLED (orvix.meet.enabled=false): meeting tokens will not be issued.");
         }
 
+        String mentorProvider = get("orvix.mentor.provider");
+        if ("mock".equals(mentorProvider)) {
+            problems.add("orvix.mentor.provider=mock serves scripted replies; use claude or none in production");
+        } else if ("claude".equals(mentorProvider)) {
+            requireSecret(problems, "orvix.mentor.api-key", 20);
+        } else {
+            log.warn("The AI mentor is OFF (orvix.mentor.provider={}): engineers are told it is unavailable.", mentorProvider);
+        }
+
         if (isBlank(get("orvix.scheduling.calendly.signing-key"))) {
             log.warn("No Calendly webhook signing key (orvix.scheduling.calendly.signing-key): the scheduling "
                     + "webhook is disabled, so Calendly bookings will not update Orvix sessions.");

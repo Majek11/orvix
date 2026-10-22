@@ -134,6 +134,25 @@ cancellations) are received.
 - **API:** `CALENDLY_WEBHOOK_SIGNING_KEY`.
 - **Confirm:** the card turns **Working** after the first signed delivery.
 
+## 8. AI mentor: Anthropic Claude (optional at launch)
+
+Until then, the mentor panels say the AI mentor isn't switched on yet. Nothing scripted is shown in
+production: the API refuses to start with `ORVIX_MENTOR_PROVIDER=mock`.
+
+- **Get:** console.anthropic.com → API keys → create a key. Set a monthly spend limit there too.
+- **API:** `ANTHROPIC_API_KEY`, then **`ORVIX_MENTOR_PROVIDER=claude`**. `render.yaml` ships with
+  `none`. Switching to `claude` without the key stops the API from starting.
+- **Optional:** `ORVIX_MENTOR_MONTHLY_LIMIT` (replies per engineer per calendar month, default 150;
+  0 = unlimited), `ORVIX_MENTOR_MODEL` (default `claude-sonnet-5-5`), `ORVIX_MENTOR_EFFORT`
+  (`low`/`medium`/`high`, default `medium`).
+- **Cost:** every reply is recorded in `mentor_usage` with its tokens and cost. Instructions, session
+  context and the conversation so far are prompt-cached, so follow-up turns mostly pay cache-read prices.
+- **Confirm:**
+  - *AI mentor (Claude)* → Run live check → **Working** (Anthropic accepted the key and knows the model;
+    no tokens are used).
+  - Then ask the mentor one question in the workspace. To test from a machine:
+    `ANTHROPIC_API_KEY=... ./mvnw test -Dtest=ClaudeMentorProviderLiveTest` (two real calls, under a cent).
+
 ---
 
 ## Month-end order of work

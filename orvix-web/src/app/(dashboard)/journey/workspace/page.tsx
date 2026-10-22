@@ -23,7 +23,7 @@ const TABS: { id: WorkspaceTab; label: string }[] = [
   { id: "spec", label: "Specification" },
   { id: "repo", label: "Environment" },
   { id: "workflow", label: "Pull request and review" },
-  { id: "mentor", label: "Hints" },
+  { id: "mentor", label: "Mentor" },
 ];
 
 interface WorkspaceData {
@@ -140,7 +140,7 @@ export default function WorkspacePage() {
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" onClick={() => setActiveTab("mentor")}>
               <MessageSquare data-icon="inline-start" />
-              Guided hints
+              AI mentor
             </Button>
             <Button onClick={() => setActiveTab("workflow")}>
               <GitPullRequest data-icon="inline-start" />

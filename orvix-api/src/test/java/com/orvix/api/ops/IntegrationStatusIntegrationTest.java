@@ -167,7 +167,7 @@ class IntegrationStatusIntegrationTest {
         String json = call(admin, get("/api/v1/admin/integrations"), 200);
         List<String> keys = objectMapper.readTree(json).findValuesAsText("key");
         assertThat(keys).containsExactly("database", "core_secrets", "web_proxy", "email", "github_oauth",
-                "github_webhook", "meet", "calendly", "error_monitoring");
+                "github_webhook", "meet", "ai_mentor", "calendly", "error_monitoring");
         assertThat(json).doesNotContain(JWT_SECRET, GITHUB_SECRET, BFF_SECRET, SENTRY_KEY);
 
         assertThat(integration(json, "meet").get("state").asText()).isEqualTo("OFF");

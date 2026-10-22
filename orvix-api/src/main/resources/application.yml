@@ -87,6 +87,20 @@ orvix:
     reconcile-interval: ${ORVIX_MEET_RECONCILE_INTERVAL:60s}
     allow-anytime: ${ORVIX_MEET_ALLOW_ANYTIME:true}
     enabled: ${ORVIX_MEET_ENABLED:true}
+  mentor:
+    # Model behind the AI mentor: "none" (the mentor says it is unavailable), "mock" (scripted
+    # replies; local development and tests only, refused in production) or "claude" (Anthropic API).
+    provider: ${ORVIX_MENTOR_PROVIDER:mock}
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ORVIX_MENTOR_MODEL:claude-sonnet-5-5}
+    # Reasoning effort per reply: low, medium or high (cost and latency rise with it).
+    effort: ${ORVIX_MENTOR_EFFORT:medium}
+    # Upper bound on one reply, including the model's thinking; replies are normally far shorter.
+    max-tokens: ${ORVIX_MENTOR_MAX_TOKENS:16000}
+    timeout: ${ORVIX_MENTOR_TIMEOUT:60s}
+    max-retries: ${ORVIX_MENTOR_MAX_RETRIES:2}
+    # Mentor replies per engineer per calendar month (UTC); 0 = unlimited.
+    monthly-limit: ${ORVIX_MENTOR_MONTHLY_LIMIT:150}
   scheduling:
     calendly:
       # Webhook signing key from Calendly's webhook subscription. Unset = the scheduling webhook is disabled.

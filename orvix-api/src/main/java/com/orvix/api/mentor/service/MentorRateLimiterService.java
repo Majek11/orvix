@@ -1,6 +1,8 @@
 package com.orvix.api.mentor.service;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -12,7 +14,6 @@ public class MentorRateLimiterService {
 
     private static final int MAX_MESSAGES_PER_SESSION = 50;
     private static final int MAX_REQUESTS_PER_MINUTE = 15;
-    private static final int MAX_CONTEXT_CHARACTERS = 8000;
 
     private final Map<UUID, UserRequestTracker> userTrackers = new ConcurrentHashMap<>();
 
@@ -25,15 +26,9 @@ public class MentorRateLimiterService {
     public void checkRateLimit(UUID userId) {
         UserRequestTracker tracker = userTrackers.computeIfAbsent(userId, k -> new UserRequestTracker());
         if (!tracker.allowRequest()) {
-            throw new IllegalStateException("Rate limit exceeded. Please wait a moment before sending another message to the mentor.");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "You're sending messages faster than the mentor can think. Wait a moment and try again.");
         }
-    }
-
-    public String trimContext(String contextText) {
-        if (contextText == null || contextText.length() <= MAX_CONTEXT_CHARACTERS) {
-            return contextText;
-        }
-        return contextText.substring(0, MAX_CONTEXT_CHARACTERS) + "\n... [Context trimmed for length]";
     }
 
     private static class UserRequestTracker {

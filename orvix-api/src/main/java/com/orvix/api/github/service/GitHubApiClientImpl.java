@@ -188,6 +188,29 @@ public class GitHubApiClientImpl implements GitHubApiClient {
         throw new RuntimeException(String.format("PR #%d not found in repository %s/%s", pullNumber, owner, repo));
     }
 
+    @Override
+    public List<GitHubPRFile> fetchPullRequestFiles(String accessToken, String owner, String repo, int pullNumber, int maxFiles) {
+        String url = String.format("https://api.github.com/repos/%s/%s/pulls/%d/files?per_page=%d",
+                owner, repo, pullNumber, Math.min(Math.max(maxFiles, 1), 100));
+        HttpEntity<Void> request = new HttpEntity<>(createAuthHeaders(accessToken));
+        ResponseEntity<List> response = restTemplate.exchange(url, HttpMethod.GET, request, List.class);
+        List<GitHubPRFile> files = new ArrayList<>();
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+            for (Object item : response.getBody()) {
+                if (!(item instanceof Map file)) continue;
+                Number additions = (Number) file.get("additions");
+                Number deletions = (Number) file.get("deletions");
+                files.add(new GitHubPRFile(
+                        (String) file.get("filename"),
+                        (String) file.get("status"),
+                        additions != null ? additions.intValue() : 0,
+                        deletions != null ? deletions.intValue() : 0,
+                        (String) file.get("patch")));
+            }
+        }
+        return files;
+    }
+
     private HttpHeaders createAuthHeaders(String accessToken) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(accessToken);

@@ -6,6 +6,8 @@ import com.orvix.api.config.ProductionConfigValidator;
 import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.mentor.provider.EngineeringIntelligenceProvider;
+import com.orvix.api.mentor.provider.MentorUnavailableException;
 import com.orvix.api.mentorship.service.LiveKitRoomService;
 import com.orvix.api.mentorship.service.MeetProviderException;
 import com.orvix.api.ops.IntegrationStatus.State;
@@ -63,6 +65,7 @@ public class IntegrationStatusService {
     private final Environment env;
     private final UserRepository userRepository;
     private final LiveKitRoomService meetProvider;
+    private final EngineeringIntelligenceProvider mentorProvider;
     private final IntegrationSignals signals;
     private final ObjectProvider<JavaMailSender> mailSender;
     private final ObjectProvider<JdbcTemplate> jdbc;
@@ -74,6 +77,7 @@ public class IntegrationStatusService {
     public IntegrationStatusService(Environment env,
                                     UserRepository userRepository,
                                     LiveKitRoomService meetProvider,
+                                    EngineeringIntelligenceProvider mentorProvider,
                                     IntegrationSignals signals,
                                     ObjectProvider<JavaMailSender> mailSender,
                                     ObjectProvider<JdbcTemplate> jdbc,
@@ -84,6 +88,7 @@ public class IntegrationStatusService {
         this.env = env;
         this.userRepository = userRepository;
         this.meetProvider = meetProvider;
+        this.mentorProvider = mentorProvider;
         this.signals = signals;
         this.mailSender = mailSender;
         this.jdbc = jdbc;
@@ -113,6 +118,7 @@ public class IntegrationStatusService {
             case "database" -> checkDatabase(base);
             case "email" -> checkEmail(base);
             case "meet" -> checkMeet(base);
+            case "ai_mentor" -> checkMentor(base);
             case "github_oauth" -> checkGitHubOAuth(base);
             case "error_monitoring" -> checkErrorMonitoring(base);
             default -> base;
@@ -159,6 +165,7 @@ public class IntegrationStatusService {
         all.add(githubOAuth());
         all.add(githubWebhook(api));
         all.add(meet(api));
+        all.add(aiMentor());
         all.add(calendly(api));
         all.add(errorMonitoring());
         return all;
@@ -297,6 +304,25 @@ public class IntegrationStatusService {
         return withWebhookTraffic(status, traffic, "LiveKit", "ORVIX_MEET_API_KEY / ORVIX_MEET_API_SECRET");
     }
 
+    private IntegrationStatus aiMentor() {
+        Map<String, String> details = new LinkedHashMap<>();
+        put(details, "provider", mentorProvider.providerName());
+        put(details, "model", get("orvix.mentor.model"));
+        put(details, "effort", get("orvix.mentor.effort"));
+        put(details, "monthlyLimitPerEngineer", get("orvix.mentor.monthly-limit"));
+        List<String> vars = List.of("ORVIX_MENTOR_PROVIDER=claude", "ANTHROPIC_API_KEY", "ORVIX_MENTOR_MODEL (optional)",
+                "ORVIX_MENTOR_MONTHLY_LIMIT (optional)");
+        IntegrationStatus base = new IntegrationStatus("ai_mentor", "AI mentor (Claude)", State.CONFIGURED, false,
+                "Claude answers mentor questions. The live check asks Anthropic about the model (no tokens are used).",
+                vars, details, true);
+        return switch (mentorProvider.providerName()) {
+            case "claude" -> base;
+            case "mock" -> base.with(isProd() ? State.MISCONFIGURED : State.CONFIGURED,
+                    "Scripted replies for local development (ORVIX_MENTOR_PROVIDER=mock). Not a real mentor.");
+            default -> base.with(State.OFF, "Not configured. Engineers are told the AI mentor isn't switched on yet.");
+        };
+    }
+
     private IntegrationStatus calendly(String api) {
         Map<String, String> details = new LinkedHashMap<>();
         put(details, "webhookUrl", api == null ? null : api + "/api/v1/integrations/scheduling/webhook");
@@ -364,6 +390,16 @@ public class IntegrationStatusService {
             return base.with(State.OK, "The SMTP server accepted the connection and the credentials. No email was sent.");
         } catch (Exception e) {
             return base.with(State.FAILING, "The SMTP server refused the connection or the credentials: " + safeMessage(e));
+        }
+    }
+
+    private IntegrationStatus checkMentor(IntegrationStatus base) {
+        if (!"claude".equals(mentorProvider.providerName())) return base;
+        try {
+            mentorProvider.checkConnection();
+            return base.with(State.OK, "Anthropic accepted the API key and knows the model.");
+        } catch (MentorUnavailableException e) {
+            return base.with(State.FAILING, e.getMessage());
         }
     }
 

@@ -20,6 +20,14 @@ public interface GitHubApiClient {
 
     GitHubPRDetails fetchPullRequest(String accessToken, String owner, String repo, int pullNumber);
 
+    /**
+     * The files changed by a pull request with their unified-diff patches (GET /pulls/{n}/files, first
+     * {@code maxFiles} files). GitHub omits the patch for binary and very large files.
+     */
+    default List<GitHubPRFile> fetchPullRequestFiles(String accessToken, String owner, String repo, int pullNumber, int maxFiles) {
+        return List.of();
+    }
+
     record GitHubUserProfile(
         Long id,
         String login,
@@ -38,6 +46,14 @@ public interface GitHubApiClient {
         boolean isPrivate,
         String htmlUrl,
         String updatedAt
+    ) {}
+
+    record GitHubPRFile(
+        String filename,
+        String status,
+        int additions,
+        int deletions,
+        String patch
     ) {}
 
     record GitHubPRDetails(

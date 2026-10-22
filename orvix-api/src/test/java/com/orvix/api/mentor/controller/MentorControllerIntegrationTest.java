@@ -26,6 +26,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -156,5 +158,94 @@ class MentorControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/mentor/sessions/" + sessionIdStr)
                 .header("Authorization", tokenB))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void hintsStopAtThreeAndUsageIsRecorded() throws Exception {
+        UUID assignmentId = enrollAndGetAssignment(tokenA, engineerA);
+        String sessionId = openSession(tokenA, assignmentId, MentorMode.DURING_WORK);
+
+        for (int level = 1; level <= 3; level++) {
+            mockMvc.perform(post("/api/v1/mentor/sessions/" + sessionId + "/hints").header("Authorization", tokenA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.hintLevel").value(level));
+        }
+        mockMvc.perform(post("/api/v1/mentor/sessions/" + sessionId + "/hints").header("Authorization", tokenA))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("all 3 hints")));
+
+        // Session opening + 3 hints = 4 replies this month.
+        mockMvc.perform(get("/api/v1/mentor/quota").header("Authorization", tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.used").value(4))
+                .andExpect(jsonPath("$.limit").value(150));
+        mockMvc.perform(get("/api/v1/mentor/quota").header("Authorization", tokenB))
+                .andExpect(jsonPath("$.used").value(0));
+    }
+
+    @Test
+    void incidentMentorAnswersOnlyTheIncidentOwner() throws Exception {
+        String incident = mockMvc.perform(post("/api/v1/incidents/start/80000000-0000-0000-0000-000000000001")
+                        .header("Authorization", tokenA))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String incidentId = objectMapper.readTree(incident).get("id").asText();
+        String body = """
+                {"prompt":"Where should I look first?","history":[{"role":"user","text":"Hi"},{"role":"mentor","text":"Hello."}]}""";
+
+        mockMvc.perform(post("/api/v1/mentor/incidents/" + incidentId + "/ask")
+                        .header("Authorization", tokenA).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.response").isNotEmpty())
+                .andExpect(jsonPath("$.responseType").exists());
+
+        mockMvc.perform(post("/api/v1/mentor/incidents/" + incidentId + "/ask")
+                        .header("Authorization", tokenB).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsEmptyAndOversizedMessages() throws Exception {
+        UUID assignmentId = enrollAndGetAssignment(tokenA, engineerA);
+        String sessionId = openSession(tokenA, assignmentId, MentorMode.BEFORE_WORK);
+        for (String content : new String[]{" ", "x".repeat(4001)}) {
+            mockMvc.perform(post("/api/v1/mentor/sessions/" + sessionId + "/messages")
+                            .header("Authorization", tokenA).contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new MentorMessageRequest(content))))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void workspaceCanOpenTheMentorWithTheEngineersOwnAssignmentId() throws Exception {
+        UUID workAssignmentId = enrollAndGetAssignment(tokenA, engineerA);
+        UUID engineerAssignmentId = assignmentRepository.findByUserId(engineerA.getId()).orElseThrow().getId();
+
+        String viaWorkspace = openSession(tokenA, engineerAssignmentId, MentorMode.BEFORE_WORK);
+        assertEquals(viaWorkspace, openSession(tokenA, workAssignmentId, MentorMode.BEFORE_WORK));
+
+        // Another engineer's assignment id is not resolved for them.
+        mockMvc.perform(post("/api/v1/mentor/sessions").header("Authorization", tokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateMentorSessionRequest(engineerAssignmentId, MentorMode.BEFORE_WORK))))
+                .andExpect(status().isNotFound());
+    }
+
+    private UUID enrollAndGetAssignment(String token, User user) throws Exception {
+        mockMvc.perform(post("/api/v1/journey/companies/00000000-0000-0000-0000-000000000001/enroll")
+                        .header("Authorization", token))
+                .andExpect(status().isCreated());
+        return assignmentRepository.findByUserId(user.getId()).orElseThrow().getWorkAssignmentId();
+    }
+
+    private String openSession(String token, UUID assignmentId, MentorMode mode) throws Exception {
+        String result = mockMvc.perform(post("/api/v1/mentor/sessions")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateMentorSessionRequest(assignmentId, mode))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(result).get("id").asText();
     }
 }

@@ -13,13 +13,4 @@ class MentorRateLimiterServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.validateSessionMessageCount(50));
         assertDoesNotThrow(() -> service.validateSessionMessageCount(49));
     }
-
-    @Test
-    void trimsContextWhenTooLong() {
-        String longText = "A".repeat(10000);
-        String trimmed = service.trimContext(longText);
-
-        assertTrue(trimmed.length() < 10000);
-        assertTrue(trimmed.contains("[Context trimmed for length]"));
-    }
 }

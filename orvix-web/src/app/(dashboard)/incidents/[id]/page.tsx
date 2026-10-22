@@ -157,7 +157,7 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
   // Mentor Chat
   const [mentorQuery, setMentorQuery] = useState("");
   const [mentorMessages, setMentorMessages] = useState<{ role: string; text: string }[]>([
-    { role: "mentor", text: "Start with the evidence: what stands out in the logs or metrics? Mention a topic (latency, retries, timeouts) for a prompt about it." }
+    { role: "mentor", text: "Start with the evidence: what stands out in the logs or metrics? Tell me what you're seeing and I'll help you work out where to look next." }
   ]);
   const [askingMentor, setAskingMentor] = useState(false);
 
@@ -286,21 +286,22 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
     if (!mentorQuery.trim() || askingMentor) return;
 
     const userText = mentorQuery.trim();
+    // The conversation so far (without our own status notes); the mentor keeps no state between questions.
+    const history = mentorMessages.filter(m => m.role !== "system");
     setMentorMessages(prev => [...prev, { role: "user", text: userText }]);
     setMentorQuery("");
     setAskingMentor(true);
 
     try {
-      const response = await fetchWithAuth(`/mentor/ask`, {
+      const response = await fetchWithAuth<{ response: string }>(`/mentor/incidents/${id}/ask`, {
         method: "POST",
-        body: JSON.stringify({ prompt: userText }),
+        body: JSON.stringify({ prompt: userText, history }),
       });
       setMentorMessages(prev => [...prev, { role: "mentor", text: response.response }]);
     } catch (err) {
-      console.error("Failed to get mentor response:", err);
       setMentorMessages(prev => [
         ...prev,
-        { role: "system", text: "Couldn't load a hint just now. Try again." }
+        { role: "system", text: (err instanceof Error && err.message) || "The mentor couldn't answer just now. Try again." }
       ]);
     } finally {
       setAskingMentor(false);
@@ -673,28 +674,28 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
           <Card className="h-[480px] gap-0 py-0">
             <div className="flex items-center gap-2 border-b px-4 py-3">
               <MessageSquare className="size-4 text-muted-foreground" />
-              <span className="type-label">Guided hints</span>
+              <span className="type-label">AI mentor</span>
             </div>
             <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-4">
               {mentorMessages.map((msg, i) => (
                 <div
                   key={i}
                   className={cn(
-                    "type-small flex flex-col gap-1 rounded-lg p-3",
+                    "type-small flex flex-col gap-1 whitespace-pre-wrap rounded-lg p-3",
                     msg.role === "user" && "ml-6 bg-primary text-primary-foreground",
                     msg.role === "mentor" && "mr-4 border bg-surface",
                     msg.role === "system" && "border border-dashed text-muted-foreground"
                   )}
                 >
                   {msg.role !== "system" && (
-                    <span className="text-[11px] font-medium opacity-70">{msg.role === "user" ? "You" : "Hint"}</span>
+                    <span className="text-[11px] font-medium opacity-70">{msg.role === "user" ? "You" : "Mentor"}</span>
                   )}
                   {msg.text}
                 </div>
               ))}
               {askingMentor && (
                 <span className="type-small flex items-center gap-2 text-muted-foreground">
-                  <Spinner /> Finding a prompt
+                  <Spinner /> Thinking
                 </span>
               )}
             </div>
@@ -702,11 +703,12 @@ export default function IncidentCommandCenterPage({ params }: { params: Promise<
               <Input
                 value={mentorQuery}
                 onChange={e => setMentorQuery(e.target.value)}
-                placeholder="What are you looking at? e.g. latency, retries"
-                aria-label="Topic for a hint"
+                placeholder="What are you seeing? What's your theory?"
+                aria-label="Ask the mentor"
+                maxLength={4000}
                 className="flex-1"
               />
-              <Button type="submit" size="icon" disabled={askingMentor} aria-label="Send">
+              <Button type="submit" size="icon" disabled={askingMentor || !mentorQuery.trim()} aria-label="Send">
                 <Send />
               </Button>
             </form>
