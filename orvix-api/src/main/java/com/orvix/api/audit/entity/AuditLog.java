@@ -29,6 +29,17 @@ public class AuditLog {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** What an action was done to, e.g. USER, MENTOR_PROFILE, SESSION (V41). Null for self-service events. */
+    @Column(name = "target_type")
+    private String targetType;
+
+    @Column(name = "target_id")
+    private UUID targetId;
+
+    /** Short human-readable description; never secrets or tokens. */
+    @Column
+    private String details;
+
     public AuditLog() {
     }
 
@@ -55,6 +66,16 @@ public class AuditLog {
 
     public String getUserAgent() { return userAgent; }
     public void setUserAgent(String userAgent) { this.userAgent = userAgent; }
+
+    public String getTargetType() { return targetType; }
+    public UUID getTargetId() { return targetId; }
+    public String getDetails() { return details; }
+
+    public void setTarget(String targetType, UUID targetId, String details) {
+        this.targetType = targetType;
+        this.targetId = targetId;
+        this.details = details == null || details.length() <= 1000 ? details : details.substring(0, 1000);
+    }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

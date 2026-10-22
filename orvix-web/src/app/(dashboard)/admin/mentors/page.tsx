@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, ShieldCheck, UserCheck } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { AdminNav } from "@/components/admin/AdminChrome";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,7 @@ export default function MentorApprovalsPage() {
   return (
     <PageBody className="max-w-4xl">
       {header}
+      <AdminNav />
 
       <Tabs value={status} onValueChange={(v) => { setProfiles(null); setStatus(v as Status); }}>
         <TabsList>

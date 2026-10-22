@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { CornerDownLeft, Search } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { APP_NAV } from "./app-nav";
+import { useMe } from "@/lib/me";
+import { visibleNav } from "./app-nav";
 
-const COMMANDS = APP_NAV.flatMap((section) =>
-  section.items.map((item) => ({ ...item, section: section.label, icon: section.icon }))
-);
+function commandsFor(isAdmin: boolean) {
+  return visibleNav(isAdmin).flatMap((section) =>
+    section.items.map((item) => ({ ...item, section: section.label, icon: section.icon }))
+  );
+}
 
 /**
  * Quick navigation (⌘K). Opened many times a day, so it appears instantly with no animation.
@@ -24,17 +27,19 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const isAdmin = useMe()?.role === "ADMIN";
+  const commands = useMemo(() => commandsFor(isAdmin), [isAdmin]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return COMMANDS;
-    return COMMANDS.filter(
+    if (!q) return commands;
+    return commands.filter(
       (cmd) =>
         cmd.label.toLowerCase().includes(q) ||
         cmd.section.toLowerCase().includes(q) ||
         cmd.description.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, commands]);
 
   const go = (href: string) => {
     router.push(href);

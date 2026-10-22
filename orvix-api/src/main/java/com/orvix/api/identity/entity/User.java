@@ -50,6 +50,13 @@ public class User {
     @Column(name = "token_version", nullable = false)
     private int tokenVersion = 0;
 
+    /** Set while an administrator has suspended the account (V41); a suspended user has no sessions. */
+    @Column(name = "suspended_at")
+    private java.time.OffsetDateTime suspendedAt;
+
+    @Column(name = "suspended_reason")
+    private String suspendedReason;
+
     public User() {
     }
 
@@ -72,6 +79,22 @@ public class User {
         this.createdAt = createdAt;
     }
 
+
+    public boolean isSuspended() { return suspendedAt != null; }
+    public java.time.OffsetDateTime getSuspendedAt() { return suspendedAt; }
+    public String getSuspendedReason() { return suspendedReason; }
+
+    /** Suspends the account and ends every session it has (access tokens stop working immediately). */
+    public void suspend(String reason) {
+        this.suspendedAt = java.time.OffsetDateTime.now();
+        this.suspendedReason = reason;
+        bumpTokenVersion();
+    }
+
+    public void reinstate() {
+        this.suspendedAt = null;
+        this.suspendedReason = null;
+    }
 
     public int getTokenVersion() { return tokenVersion; }
     /** Invalidates all access tokens issued so far. */

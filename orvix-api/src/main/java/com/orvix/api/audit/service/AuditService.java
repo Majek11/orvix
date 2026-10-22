@@ -28,6 +28,20 @@ public class AuditService {
     }
 
     public void logEvent(UUID userId, String event, String ipAddress, String userAgent) {
+        auditLogRepository.save(build(userId, event, ipAddress, userAgent));
+    }
+
+    /**
+     * An action an administrator took on something: {@code targetType} names what (USER,
+     * MENTOR_PROFILE, SESSION, INTEGRATION) and {@code details} says what changed, in plain words.
+     */
+    public void logAdminAction(UUID adminId, String event, String targetType, UUID targetId, String details) {
+        AuditLog entry = build(adminId, event, null, null);
+        entry.setTarget(targetType, targetId, details);
+        auditLogRepository.save(entry);
+    }
+
+    private AuditLog build(UUID userId, String event, String ipAddress, String userAgent) {
         if (ipAddress == null || userAgent == null) {
             try {
                 ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
@@ -49,6 +63,6 @@ public class AuditService {
             userAgent,
             LocalDateTime.now()
         );
-        auditLogRepository.save(auditLog);
+        return auditLog;
     }
 }

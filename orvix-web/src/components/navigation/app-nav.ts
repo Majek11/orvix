@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Building2, GraduationCap, House, Hammer, TrendingUp, Users } from "lucide-react";
+import { Building2, GraduationCap, House, Hammer, ShieldCheck, TrendingUp, Users } from "lucide-react";
 
 export interface AppNavItem {
   href: string;
@@ -14,6 +14,8 @@ export interface AppNavSection {
   label: string;
   icon: LucideIcon;
   items: AppNavItem[];
+  /** Shown only to administrators (the API enforces access regardless). */
+  adminOnly?: boolean;
 }
 
 /** Single source for the sidebar, the mobile menu and the command bar. */
@@ -79,11 +81,28 @@ export const APP_NAV: AppNavSection[] = [
     items: [
       { href: "/reviewer", label: "Review queue", description: "Submissions waiting for your review" },
       { href: "/mentor/scheduling", label: "Mentor hub", description: "Your mentor profile and scheduling" },
-      { href: "/admin/mentors", label: "Mentor approvals", description: "Approve mentor profiles (administrators)" },
-      { href: "/admin/integrations", label: "Integrations", description: "External services and credentials (administrators)" },
+    ],
+  },
+  {
+    id: "admin",
+    label: "Administration",
+    icon: ShieldCheck,
+    adminOnly: true,
+    items: [
+      { href: "/admin", label: "Overview", description: "Users, AI mentor usage and sessions at a glance", exact: true },
+      { href: "/admin/users", label: "Users", description: "Find accounts, change roles, suspend or sign out" },
+      { href: "/admin/sessions", label: "Mentor sessions", description: "Booked sessions; cancel one if needed" },
+      { href: "/admin/mentors", label: "Mentor approvals", description: "Approve mentor profiles" },
+      { href: "/admin/audit", label: "Audit log", description: "Who did what, and to whom" },
+      { href: "/admin/integrations", label: "Integrations", description: "External services and credentials" },
     ],
   },
 ];
+
+/** The sections this user sees. */
+export function visibleNav(isAdmin: boolean): AppNavSection[] {
+  return APP_NAV.filter((section) => !section.adminOnly || isAdmin);
+}
 
 export function isNavItemActive(item: AppNavItem, pathname: string | null): boolean {
   if (!pathname) return false;

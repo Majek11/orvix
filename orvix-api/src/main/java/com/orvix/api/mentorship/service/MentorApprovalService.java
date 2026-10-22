@@ -91,7 +91,8 @@ public class MentorApprovalService {
         HumanMentorProfile saved = profileRepository.save(profile);
         // Admins may review their own profile (they hold the authority); it is always audited.
         String self = adminId.equals(profile.getUserId()) ? " (own profile)" : "";
-        auditService.logEvent(adminId, auditEvent + self + " " + profile.getId(), null, null);
+        auditService.logAdminAction(adminId, auditEvent + self, "MENTOR_PROFILE", profile.getId(),
+                displayName(profile.getUserId()) + (trimmed == null || trimmed.isEmpty() ? "" : ": " + trimmed));
         return HumanMentorResponse.from(saved, displayName(saved.getUserId()), true);
     }
 

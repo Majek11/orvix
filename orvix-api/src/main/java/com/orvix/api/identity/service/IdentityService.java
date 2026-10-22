@@ -105,6 +105,13 @@ public class IdentityService {
         return new SignupResponse(null, null, false, user.getFirstName(), user.getLastName());
     }
 
+    @Transactional(readOnly = true)
+    public MeResponse me(UUID userId) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new IdentityException("User not found."));
+        return new MeResponse(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
+                user.getRole().name(), user.isEmailVerified());
+    }
+
     @Transactional
     public LoginResponse login(LoginRequest request) {
         if (request == null || request.email() == null || request.password() == null) {
@@ -123,6 +130,10 @@ public class IdentityService {
             throw new IdentityException("Invalid email or password.");
         }
         // Checked only after the password, so this does not reveal anything to someone without it.
+        if (user.isSuspended()) {
+            auditService.logEvent(user.getId(), "Login Refused (suspended)", null, null);
+            throw new com.orvix.api.identity.exception.AccountSuspendedException();
+        }
         if (!user.isEmailVerified()) {
             auditService.logEvent(user.getId(), "Login Refused (unverified)", null, null);
             throw new com.orvix.api.identity.exception.EmailNotVerifiedException();
@@ -183,6 +194,9 @@ public class IdentityService {
 
         User user = userRepository.findById(refreshToken.getUserId())
                 .orElseThrow(() -> new IdentityException("User not found."));
+        if (user.isSuspended()) {
+            throw new com.orvix.api.identity.exception.AccountSuspendedException();
+        }
         if (!user.isEmailVerified()) {
             throw new com.orvix.api.identity.exception.EmailNotVerifiedException();
         }

@@ -34,6 +34,13 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(), java.time.LocalDateTime.now(), "EMAIL_NOT_VERIFIED"));
     }
 
+    @ExceptionHandler(com.orvix.api.identity.exception.AccountSuspendedException.class)
+    public ResponseEntity<StandardErrorResponse> handleAccountSuspended(com.orvix.api.identity.exception.AccountSuspendedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new StandardErrorResponse(
+                HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), ex.getMessage(),
+                request.getRequestURI(), java.time.LocalDateTime.now(), "ACCOUNT_SUSPENDED"));
+    }
+
     @ExceptionHandler(IdentityException.class)
     public ResponseEntity<StandardErrorResponse> handleIdentityException(IdentityException ex, HttpServletRequest request) {
         StandardErrorResponse response = new StandardErrorResponse(

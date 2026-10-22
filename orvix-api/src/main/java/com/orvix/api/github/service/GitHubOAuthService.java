@@ -201,6 +201,10 @@ public class GitHubOAuthService {
         connectionRepository.save(connection);
 
         // 6. Issue JWT & Refresh Token
+        if (user.isSuspended()) {
+            auditService.logEvent(user.getId(), "Login Refused (suspended)", null, null);
+            throw new com.orvix.api.identity.exception.AccountSuspendedException();
+        }
         String token = jwtService.generateToken(user);
         String rawRefreshToken = jwtService.generateRefreshToken();
         createRefreshToken(user, rawRefreshToken);

@@ -28,6 +28,16 @@ public class IdentityController {
         this.passwordResetService = passwordResetService;
     }
 
+    /** The signed-in user. /auth/** is public, so an anonymous call answers 401 here. */
+    @GetMapping("/me")
+    public ResponseEntity<MeResponse> me(@AuthenticationPrincipal String userId) {
+        // Without a valid token the principal is Spring Security's anonymous user.
+        if (userId == null || "anonymousUser".equals(userId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(identityService.me(UUID.fromString(userId)));
+    }
+
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
     public SignupResponse signup(@RequestBody SignupRequest request) {

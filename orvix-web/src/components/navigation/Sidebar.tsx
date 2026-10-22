@@ -11,7 +11,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { fetchWithAuth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useStoredUserName } from "@/lib/useStoredUserName";
-import { APP_NAV, findActiveNav, isNavItemActive } from "./app-nav";
+import { useMe } from "@/lib/me";
+import { findActiveNav, isNavItemActive, visibleNav } from "./app-nav";
 
 export interface UserProfile {
   companyName: string;
@@ -76,16 +77,18 @@ export function SidebarNav({
 }) {
   const pathname = usePathname();
   const { section: activeSection } = findActiveNav(pathname);
+  const sections = visibleNav(useMe()?.role === "ADMIN");
   // Sections open on demand; the one holding the current page is open by default.
   const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({});
 
   return (
     <nav className="flex flex-col gap-1 p-3" aria-label="Main">
-      {APP_NAV.map((section, index) => {
+      {sections.map((section) => {
         const Icon = section.icon;
         const isActiveSection = activeSection?.id === section.id;
         const open = openOverride[section.id] ?? isActiveSection;
-        const isToolsSection = index === APP_NAV.length - 1;
+        // Tools for mentors, reviewers and administrators sit below a divider.
+        const isToolsSection = section.id === "teach" || section.id === "admin";
 
         if (collapsed) {
           return (
