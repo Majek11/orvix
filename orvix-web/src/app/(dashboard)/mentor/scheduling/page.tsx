@@ -116,9 +116,43 @@ export default function MentorSchedulingConfigPage() {
     );
   }
 
+  const approval = profile?.approvalStatus ?? "PENDING";
+  const approvalCopy: Record<string, { title: string; body: string; variant?: "destructive" }> = {
+    PENDING: {
+      title: "Pending review",
+      body: "An Orvix administrator reviews every mentor profile before engineers can find or book it. Changing your headline, company, role, experience or scheduling link sends an approved profile back for review.",
+    },
+    APPROVED: { title: "Approved", body: "Your profile is approved. While it is published, engineers can find and book you." },
+    REJECTED: {
+      title: "Not approved",
+      body: "Update your profile and save it to submit it for review again.",
+      variant: "destructive",
+    },
+    SUSPENDED: {
+      title: "Suspended",
+      body: "An administrator has suspended your profile. Engineers cannot find or book you. Contact us if you think this is a mistake.",
+      variant: "destructive",
+    },
+  };
+
   return (
     <PageBody className="max-w-4xl">
       {header}
+
+      <Alert variant={approvalCopy[approval].variant}>
+        <AlertTitle className="flex items-center gap-2">
+          Profile status
+          <Badge variant={approval === "APPROVED" ? "success" : approval === "PENDING" ? "secondary" : "alert"}>
+            {approvalCopy[approval].title}
+          </Badge>
+        </AlertTitle>
+        <AlertDescription className="flex flex-col gap-1">
+          <span>{approvalCopy[approval].body}</span>
+          {profile?.reviewNote && approval !== "APPROVED" && (
+            <span>Note from the reviewer: &ldquo;{profile.reviewNote}&rdquo;</span>
+          )}
+        </AlertDescription>
+      </Alert>
 
       {message && (
         <Alert>
@@ -250,7 +284,7 @@ export default function MentorSchedulingConfigPage() {
               />
               <div className="flex flex-col gap-1">
                 <FieldLabel htmlFor="isPublished">Publish my profile</FieldLabel>
-                <FieldDescription>When on, engineers can find your profile and book sessions with you.</FieldDescription>
+                <FieldDescription>When on and approved by an administrator, engineers can find your profile and book sessions with you.</FieldDescription>
               </div>
             </Field>
           </CardContent>

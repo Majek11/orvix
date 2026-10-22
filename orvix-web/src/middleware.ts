@@ -28,6 +28,7 @@ const PROTECTED_PREFIXES = [
   '/sessions',
   '/onboarding',
   '/meet',
+  '/admin',
 ];
 
 const AUTH_PATHS = ['/login'];
@@ -38,9 +39,9 @@ const matches = (pathname: string, prefixes: string[]) =>
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Read the access token from cookies (set by api.ts on login/signup)
-  const token = request.cookies.get('orvix_token')?.value;
-  const isAuthenticated = Boolean(token);
+  // Session cookies are HttpOnly (set by the /api/backend proxy); the server can still read them.
+  // A refresh cookie alone counts: the proxy renews the access token on the next API call.
+  const isAuthenticated = Boolean(request.cookies.get('orvix_at')?.value || request.cookies.get('orvix_rt')?.value);
 
   // Authenticated users should not see the login page
   if (isAuthenticated && matches(pathname, AUTH_PATHS)) {

@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { fetchWithAuth } from "@/lib/api";
 import { useStoredUserName } from "@/lib/useStoredUserName";
 import { findActiveNav } from "@/components/navigation/app-nav";
 import { Sidebar, SidebarNav, initialsOf, useSidebarMeta } from "@/components/navigation/Sidebar";
@@ -57,20 +56,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const handleLogout = async () => {
     try {
-      const match = document.cookie.match(new RegExp("(^|;)\\s*orvix_refresh_token\\s*=\\s*([^;]+)"));
-      const refreshToken = match ? match.pop() : "";
-
-      if (refreshToken) {
-        await fetchWithAuth("/auth/logout", {
-          method: "POST",
-          body: JSON.stringify({ refreshToken }),
-        });
-      }
+      // The proxy revokes the refresh token server-side and clears the HttpOnly session cookies.
+      await fetch("/api/backend/auth/logout", { method: "POST", credentials: "same-origin" });
     } catch (e) {
       console.error("Logout failed:", e);
     } finally {
-      document.cookie = "orvix_token=; path=/; max-age=0";
-      document.cookie = "orvix_refresh_token=; path=/; max-age=0";
       try {
         localStorage.removeItem("orvix_user_name");
       } catch {

@@ -70,6 +70,10 @@ export default function EngineeringMentorPanel({
   const [messages, setMessages] = useState<MentorMessage[]>([]);
   const [inputContent, setInputContent] = useState('');
   const [loading, setLoading] = useState(false);
+  // Which assignment/mode the loaded session belongs to; while it differs, the panel is loading.
+  const sessionKey = `${assignmentId}:${activeMode}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const busy = loading || (Boolean(assignmentId) && loadedKey !== sessionKey);
   const [hintLoading, setHintLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -80,15 +84,13 @@ export default function EngineeringMentorPanel({
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, loading]);
+  }, [messages, busy]);
 
   // Load or create session whenever mode or assignmentId changes
   useEffect(() => {
     if (!assignmentId) return;
 
     let isMounted = true;
-    setLoading(true);
-    setError(null);
 
     fetchWithAuth('/mentor/sessions', {
       method: 'POST',
@@ -99,6 +101,7 @@ export default function EngineeringMentorPanel({
     })
       .then((res) => {
         if (isMounted) {
+          setError(null);
           setSession(res);
           setMessages(res.messages || []);
         }
@@ -109,7 +112,7 @@ export default function EngineeringMentorPanel({
         }
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (isMounted) setLoadedKey(`${assignmentId}:${activeMode}`);
       });
 
     return () => {
@@ -119,7 +122,7 @@ export default function EngineeringMentorPanel({
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputContent.trim() || !session || loading) return;
+    if (!inputContent.trim() || !session || busy) return;
 
     const userText = inputContent.trim();
     setInputContent('');
@@ -209,7 +212,7 @@ export default function EngineeringMentorPanel({
 
       {/* Thread */}
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
-        {messages.length === 0 && !loading && (
+        {messages.length === 0 && !busy && (
           <div className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center">
             <p className="type-body font-medium">Describe what you&apos;re stuck on</p>
             <p className="type-small max-w-md text-muted-foreground">
@@ -240,7 +243,7 @@ export default function EngineeringMentorPanel({
           );
         })}
 
-        {loading && (
+        {busy && (
           <span className="type-small flex items-center gap-2 text-muted-foreground">
             <Spinner /> Finding a prompt
           </span>
@@ -276,10 +279,10 @@ export default function EngineeringMentorPanel({
             onChange={(e) => setInputContent(e.target.value)}
             placeholder="What are you working on? e.g. retries, caching, idempotency"
             aria-label="Describe what you are working on"
-            disabled={loading}
+            disabled={busy}
             className="flex-1"
           />
-          <Button type="submit" disabled={loading || !inputContent.trim()}>
+          <Button type="submit" disabled={busy || !inputContent.trim()}>
             <Send data-icon="inline-start" />
             Send
           </Button>

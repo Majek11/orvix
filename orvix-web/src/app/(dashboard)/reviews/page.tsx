@@ -31,8 +31,10 @@ interface ReceivedReview {
 }
 
 export default function ReviewsPage() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'received'>('pending');
+  const [activeTab, setActiveTab] = useState<'pending' | 'received'>('received');
   const [pending, setPending] = useState<PendingReview[]>([]);
+  // Only reviewers may see other engineers' submissions; the API refuses the queue for everyone else.
+  const [canReview, setCanReview] = useState(false);
   const [received, setReceived] = useState<ReceivedReview[]>([]);
   const [loading, setLoading] = useState(true);
   // Record the "review received" milestone once per visit.
@@ -40,21 +42,23 @@ export default function ReviewsPage() {
   const router = useRouter();
 
   useEffect(() => {
-    Promise.all([
+    Promise.allSettled([
       fetchWithAuth('/reviews/pending'),
       fetchWithAuth('/reviews/received')
     ])
-    .then(([pendingData, receivedData]) => {
-      setPending(pendingData);
-      setReceived(receivedData);
-      setLoading(false);
-    })
-    .catch(err => {
-      if (err.message.includes('failed') || err.message.includes('token')) {
-        router.push('/login');
-      } else {
-        setLoading(false);
+    .then(([pendingResult, receivedResult]) => {
+      if (pendingResult.status === 'fulfilled') {
+        setPending(pendingResult.value);
+        setCanReview(true);
+        setActiveTab('pending');
       }
+      if (receivedResult.status === 'fulfilled') {
+        setReceived(receivedResult.value);
+      } else if (receivedResult.reason?.message?.includes('token')) {
+        router.push('/login');
+        return;
+      }
+      setLoading(false);
     });
   }, [router]);
 
@@ -71,7 +75,9 @@ export default function ReviewsPage() {
   const header = (
     <PageHeader
       title="Reviews"
-      description="Feedback on your own submissions, and submissions from other engineers waiting for your review."
+      description={canReview
+        ? "Feedback on your own submissions, and submissions waiting for your review."
+        : "Feedback reviewers have given on your submissions."}
     />
   );
 
@@ -95,6 +101,7 @@ export default function ReviewsPage() {
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "pending" | "received")}>
         <TabsList>
+          {canReview && (
           <TabsTrigger value="pending">
             Waiting for your review
             {pending.length > 0 && (
@@ -103,6 +110,7 @@ export default function ReviewsPage() {
               </Badge>
             )}
           </TabsTrigger>
+          )}
           <TabsTrigger value="received">Feedback you received</TabsTrigger>
         </TabsList>
 

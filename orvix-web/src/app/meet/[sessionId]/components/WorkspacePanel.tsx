@@ -63,20 +63,20 @@ export default function WorkspacePanel({
   const privateNotesTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // ── Load workspace ──────────────────────────────────────────────────────────
-  const loadWorkspaceData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await fetchSessionWorkspace(sessionId);
-      setWorkspace(data);
-      setSharedNotesDraft(data.sharedNotes || "");
-      setNextStepsDraft(data.nextSteps || "");
-      setError(null);
-    } catch (err) {
-      console.error("[WorkspacePanel] Failed to fetch workspace:", err);
-      setError("Failed to load workspace data.");
-    } finally {
-      setLoading(false);
-    }
+  // The first load shows the skeleton (loading starts true); peer-triggered refreshes update in place.
+  const loadWorkspaceData = useCallback(() => {
+    return fetchSessionWorkspace(sessionId)
+      .then((data) => {
+        setWorkspace(data);
+        setSharedNotesDraft(data.sharedNotes || "");
+        setNextStepsDraft(data.nextSteps || "");
+        setError(null);
+      })
+      .catch((err) => {
+        console.error("[WorkspacePanel] Failed to fetch workspace:", err);
+        setError("Failed to load workspace data.");
+      })
+      .finally(() => setLoading(false));
   }, [sessionId]);
 
   useEffect(() => {

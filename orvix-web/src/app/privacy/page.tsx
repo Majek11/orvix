@@ -69,6 +69,11 @@ export default function PrivacyPage() {
           <li>An email delivery provider that sends account and notification emails.</li>
           <li>GitHub, if you choose to connect your account.</li>
           <li>Calendly, when you book a session with a mentor who schedules through it.</li>
+          <li>LiveKit, which carries the audio, video and chat of live mentoring sessions in Orvix Meet. Sessions are not recorded.</li>
+          <li>
+            An error-monitoring provider (Sentry), which receives technical details when something breaks. We configure it
+            not to receive your cookies, request contents or email address.
+          </li>
         </ul>
         <p>
           Some providers store data outside {SITE.country}, including in the United States and the European Union. Where
@@ -83,7 +88,8 @@ export default function PrivacyPage() {
       <LegalSection id="cookies" title="Cookies and browser storage">
         <p>
           We use only what is needed to keep you signed in and remember your preferences: two sign-in cookies
-          (<code>orvix_token</code> and <code>orvix_refresh_token</code>) and browser storage for your theme and display name.
+          (<code>orvix_at</code> and <code>orvix_rt</code>, which page scripts cannot read), a cookie that only records that you
+          are signed in (<code>orvix_session</code>), and browser storage for your theme and display name.
           There are no advertising or analytics cookies, so there is nothing to opt out of.
         </p>
       </LegalSection>

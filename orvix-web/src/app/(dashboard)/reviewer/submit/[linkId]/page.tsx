@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useParams, useSearchParams } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, Check, ExternalLink, MessageSquare, Plus, RotateCcw, X } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -79,9 +79,7 @@ const DECISION_OPTIONS: { value: ReviewDecision; label: string; icon: typeof Che
 export default function SubmitReviewPage() {
   const router = useRouter();
   const params = useParams();
-  const searchParams = useSearchParams();
   const linkId = params.linkId as string;
-  const assignmentId = searchParams.get("assignmentId") || "";
 
   const [queueItem, setQueueItem] = useState<ReviewQueueItem | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);

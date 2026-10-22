@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberGitHubOAuthState } from "@/lib/githubOAuthState";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { AuthShell } from "@/components/app/AuthShell";
-import { API_BASE_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -65,7 +66,8 @@ export default function AuthPage() {
   const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent">("idle");
 
 
-  const hasMinLength = password.length >= 8;
+  // BCrypt uses at most 72 bytes; the API refuses longer passwords rather than truncating them.
+  const hasMinLength = password.length >= 8 && new TextEncoder().encode(password).length <= 72;
   const hasUpper = /[A-Z]/.test(password);
   const hasLower = /[a-z]/.test(password);
   const hasNumber = /\d/.test(password);
@@ -89,9 +91,10 @@ export default function AuthPage() {
     setIsGitHubLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API_BASE_URL}/github/login-url`);
+      const res = await apiFetch("/github/login-url");
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed to initiate GitHub login.");
+      rememberGitHubOAuthState(data.state);
       window.location.href = data.authorizeUrl;
     } catch (err) {
       setError((err instanceof Error && err.message) || "Failed to start GitHub login.");
@@ -125,50 +128,34 @@ export default function AuthPage() {
       : { email, password, firstName: firstName.trim(), lastName: lastName.trim() };
 
     try {
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      // Same-origin proxy: on login it stores the session in HttpOnly cookies; no token reaches this page.
+      const res = await apiFetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.code === "EMAIL_NOT_VERIFIED") {
+        // Correct password, unverified email: no session is created until the address is confirmed.
+        setUnverifiedEmail(email);
+        setShowUnverifiedBanner(true);
+        return;
+      }
+      if (res.status === 429) {
+        throw new Error("Too many attempts. Please wait a minute and try again.");
+      }
       if (!res.ok) {
         throw new Error(data.message || data.error || `${isLogin ? 'Login' : 'Signup'} failed`);
       }
 
-      // Store tokens. SameSite=Strict blocks cross-site sends; Secure is added on HTTPS so the
-      // tokens are never transmitted over plain HTTP in production.
-      const cookieSuffix = `path=/; SameSite=Strict${location.protocol === "https:" ? "; Secure" : ""}`;
-      document.cookie = `orvix_token=${data.token}; ${cookieSuffix}; max-age=86400`;
-      document.cookie = `orvix_refresh_token=${data.refreshToken}; ${cookieSuffix}; max-age=604800`;
-      
-      // Store user metadata
-      if (data.firstName) localStorage.setItem("orvix_user_name", `${data.firstName} ${data.lastName}`);
-      
       if (!isLogin) {
-        try {
-          await fetch(`${API_BASE_URL}/journey/milestone`, {
-            method: "POST",
-            headers: { 
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${data.token}`
-            },
-            body: JSON.stringify({ milestone: "signup_completed" }),
-          });
-        } catch (err) {
-          console.error("Failed to record milestone", err);
-        }
-
+        // Signup never signs you in: the account is usable once the email is verified.
         router.push(`/verify-email-sent?email=${encodeURIComponent(email)}`);
         return;
       }
 
-      if (data.emailVerified === false) {
-        setUnverifiedEmail(email);
-        setShowUnverifiedBanner(true);
-      } else {
-        router.push(afterLoginPath());
-      }
+      if (data.firstName) localStorage.setItem("orvix_user_name", `${data.firstName} ${data.lastName}`);
+      router.push(afterLoginPath());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
@@ -179,15 +166,10 @@ export default function AuthPage() {
   const handleResendVerification = async () => {
     setResendStatus("sending");
     try {
-      // Resend the verification email via the authenticated endpoint. A login attempt with an
-      // unverified account still issues a token, which is stored in the orvix_token cookie.
-      const token = document.cookie.match(/(?:^|;)\s*orvix_token\s*=\s*([^;]+)/)?.[1];
-      await fetch(`${API_BASE_URL}/auth/resend-verification`, {
+      // Public and non-enumerating: unverified accounts have no session.
+      await apiFetch("/auth/resend-verification", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        body: JSON.stringify({ email: unverifiedEmail }),
       });
       setResendStatus("sent");
     } catch {
@@ -216,16 +198,14 @@ export default function AuthPage() {
               <AlertTitle>Verify your email address</AlertTitle>
               <AlertDescription className="flex flex-col gap-3">
                 <span>
-                  We sent a confirmation link to <span className="font-medium text-foreground">{unverifiedEmail}</span>.
+                  Open the confirmation link we sent to <span className="font-medium text-foreground">{unverifiedEmail}</span>, then log in.
                 </span>
                 <span className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={handleResendVerification} disabled={resendStatus !== "idle"}>
                     {resendStatus === "sending" && <Spinner data-icon="inline-start" />}
                     {resendStatus === "sent" ? "Email sent" : resendStatus === "sending" ? "Sending" : "Resend email"}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => router.push(afterLoginPath())}>
-                    Continue for now
-                  </Button>
+
                 </span>
               </AlertDescription>
             </Alert>
@@ -308,7 +288,7 @@ export default function AuthPage() {
                 </div>
                 {!isLogin && password.length > 0 && (
                   <ul className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1" aria-label="Password requirements">
-                    <PasswordRule met={hasMinLength} label="8 or more characters" />
+                    <PasswordRule met={hasMinLength} label="8 to 72 characters" />
                     <PasswordRule met={hasUpper} label="An uppercase letter" />
                     <PasswordRule met={hasLower} label="A lowercase letter" />
                     <PasswordRule met={hasNumber} label="A number" />

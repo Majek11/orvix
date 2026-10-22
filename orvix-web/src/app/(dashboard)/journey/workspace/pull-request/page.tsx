@@ -25,12 +25,35 @@ const PR_STATUS: Record<string, { label: string; variant: "success" | "alert" | 
 
 const humanise = (value: string) => value.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
+/** The engineer's contribution (simulated pull request), as returned by /journey/contributions. */
+interface PullRequestData {
+  id: string;
+  status: string;
+  branch: string;
+  title: string;
+  description: string;
+  commitReference: string;
+}
+
+interface PullRequestReviewComment {
+  id: string;
+  content: string;
+}
+
+interface PullRequestReviewData {
+  id: string;
+  reviewer: string;
+  decision: string;
+  summary: string;
+  comments?: PullRequestReviewComment[];
+}
+
 export default function PullRequestPage() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [prData, setPrData] = useState<any>(null);
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [prData, setPrData] = useState<PullRequestData | null>(null);
+  const [reviews, setReviews] = useState<PullRequestReviewData[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [formData, setFormData] = useState({
@@ -89,6 +112,7 @@ export default function PullRequestPage() {
   };
 
   const handleSimulateReview = async () => {
+    if (!prData) return;
     setSubmitting(true);
     try {
       await fetchWithAuth(`/journey/pull-requests/${prData.id}/reviews/simulate`, {
@@ -109,6 +133,7 @@ export default function PullRequestPage() {
 
   const handleRevision = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!prData) return;
     setSubmitting(true);
     try {
       await fetchWithAuth(`/journey/pull-requests/${prData.id}/revisions`, {
@@ -175,7 +200,7 @@ export default function PullRequestPage() {
                       <p className="type-body">{review.summary}</p>
                       {review.comments && review.comments.length > 0 && (
                         <ul className="flex flex-col gap-2 border-t pt-3">
-                          {review.comments.map((c: any) => (
+                          {review.comments.map((c) => (
                             <li key={c.id} className="type-small rounded-lg bg-surface p-3">
                               {c.content}
                             </li>

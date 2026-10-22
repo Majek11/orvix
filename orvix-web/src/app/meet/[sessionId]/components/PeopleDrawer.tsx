@@ -5,10 +5,8 @@ import { RemoteParticipant, LocalParticipant, Track } from "livekit-client";
 interface PeopleDrawerProps {
   localParticipant: LocalParticipant | null;
   localName: string;
-  localRole: string;
   remoteParticipants: RemoteParticipant[];
   otherParticipantName: string;
-  otherParticipantRole: string;
   handRaised: boolean;
   partnerHandRaised: boolean;
   isScreenSharing: boolean;
@@ -19,6 +17,12 @@ interface PeopleDrawerProps {
   onToggleLockMeeting?: () => void;
   onMuteParticipant?: (participantId: string) => void;
   onDisableCamera?: (participantId: string) => void;
+  onAllowMicrophone?: (participantId: string) => void;
+  onAllowCamera?: (participantId: string) => void;
+  /** Host restrictions currently saved on the server for the engineer. */
+  remoteRestrictions?: { muted: boolean; cameraDisabled: boolean };
+  /** The local participant's own restrictions (engineer view). */
+  localRestricted?: { mic: boolean; camera: boolean };
   onRemoveParticipant?: (participantId: string) => void;
   onAdmitParticipant?: (participantId: string) => void;
   onRejectParticipant?: (participantId: string) => void;
@@ -35,10 +39,8 @@ function getParticipantCount(
 export default function PeopleDrawer({
   localParticipant,
   localName,
-  localRole,
   remoteParticipants,
   otherParticipantName,
-  otherParticipantRole,
   handRaised,
   partnerHandRaised,
   isScreenSharing,
@@ -48,6 +50,10 @@ export default function PeopleDrawer({
   onToggleLockMeeting,
   onMuteParticipant,
   onDisableCamera,
+  onAllowMicrophone,
+  onAllowCamera,
+  remoteRestrictions = { muted: false, cameraDisabled: false },
+  localRestricted = { mic: false, camera: false },
   onRemoveParticipant,
   onAdmitParticipant,
   onRejectParticipant,
@@ -134,9 +140,9 @@ export default function PeopleDrawer({
               <span className="text-emerald-400 font-bold">● Connected</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-gray-400">
-              <span>{localMicEnabled ? "🎙 Mic On" : "🎙 Muted"}</span>
+              <span>{localMicEnabled ? "🎙 Mic On" : localRestricted.mic ? "🎙 Muted by host" : "🎙 Muted"}</span>
               <span>·</span>
-              <span>{localCamEnabled ? "📹 Cam On" : "📹 Cam Off"}</span>
+              <span>{localCamEnabled ? "📹 Cam On" : localRestricted.camera ? "📹 Off by host" : "📹 Cam Off"}</span>
               {isScreenSharing && (
                 <>
                   <span>·</span>
@@ -184,20 +190,40 @@ export default function PeopleDrawer({
                   {/* Host Action Buttons for Remote Participant */}
                   {isHost && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-gray-800/80">
-                      <button
-                        onClick={() => onMuteParticipant?.(p.identity)}
-                        className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-bold transition"
-                        title="Mute participant"
-                      >
-                        🎙 Mute
-                      </button>
-                      <button
-                        onClick={() => onDisableCamera?.(p.identity)}
-                        className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-bold transition"
-                        title="Disable camera"
-                      >
-                        📹 Stop Cam
-                      </button>
+                      {remoteRestrictions.muted ? (
+                        <button
+                          onClick={() => onAllowMicrophone?.(p.identity)}
+                          className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-amber-300 text-[10px] font-bold transition"
+                          title="Let them turn their microphone back on"
+                        >
+                          🎙 Allow mic
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => onMuteParticipant?.(p.identity)}
+                          className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-bold transition"
+                          title="Turn off their microphone (they can't turn it back on until you allow it)"
+                        >
+                          🎙 Mute
+                        </button>
+                      )}
+                      {remoteRestrictions.cameraDisabled ? (
+                        <button
+                          onClick={() => onAllowCamera?.(p.identity)}
+                          className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-amber-300 text-[10px] font-bold transition"
+                          title="Let them turn their camera back on"
+                        >
+                          📹 Allow cam
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => onDisableCamera?.(p.identity)}
+                          className="py-1 px-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-bold transition"
+                          title="Turn off their camera (they can't turn it back on until you allow it)"
+                        >
+                          📹 Stop Cam
+                        </button>
+                      )}
                       <button
                         onClick={() => onRemoveParticipant?.(p.identity)}
                         className="py-1 px-2 rounded bg-rose-950/60 border border-rose-700/50 hover:bg-rose-900 text-rose-300 text-[10px] font-bold transition"

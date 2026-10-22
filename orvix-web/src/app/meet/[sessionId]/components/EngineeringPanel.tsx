@@ -50,7 +50,7 @@ export default function EngineeringPanel({
     );
   }
 
-  const { company, track, sprint, experience, submission, reviews } = contextData;
+  const { company, track, sprint, experience, submission, reviews, sessionContext } = contextData;
 
   return (
     <aside className="w-96 border-l border-gray-800 bg-gray-900/95 backdrop-blur-md p-6 flex flex-col z-30 font-mono text-xs text-white">
@@ -58,7 +58,7 @@ export default function EngineeringPanel({
       <div className="flex items-center justify-between border-b border-gray-800 pb-4">
         <h3 className="font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
           <span>⚡ Context</span>
-          <span className="text-[10px] text-gray-400 font-normal">({company.name})</span>
+          {company && <span className="text-[10px] text-gray-400 font-normal">({company.name})</span>}
         </h3>
         <button onClick={onClose} className="text-gray-400 hover:text-white" aria-label="Close context panel">
           ✕ CLOSE
@@ -105,52 +105,79 @@ export default function EngineeringPanel({
       <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1">
         {activeView === "SUMMARY" && (
           <div className="space-y-4">
-            {/* Company & Track */}
-            <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-indigo-400 font-bold uppercase tracking-wider text-[10px]">Company</span>
-                <span className="text-gray-400 text-[10px]">{company.industry}</span>
+            {/* What the engineer asked to discuss (from the booking) */}
+            {sessionContext && (
+              <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
+                <span className="text-indigo-400 font-bold uppercase tracking-wider text-[10px]">Engineer&apos;s note</span>
+                <p className="text-[11px] text-gray-300 leading-relaxed whitespace-pre-wrap">{sessionContext}</p>
               </div>
-              <p className="text-sm font-black text-white">{company.name}</p>
-              <p className="text-[11px] text-gray-400 leading-relaxed">{company.architectureSummary}</p>
-            </div>
+            )}
+
+            {/* Company */}
+            {company && (
+              <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-indigo-400 font-bold uppercase tracking-wider text-[10px]">Company</span>
+                  {company.industry && <span className="text-gray-400 text-[10px]">{company.industry}</span>}
+                </div>
+                <p className="text-sm font-black text-white">{company.name}</p>
+                {company.architectureSummary && (
+                  <p className="text-[11px] text-gray-400 leading-relaxed">{company.architectureSummary}</p>
+                )}
+              </div>
+            )}
 
             {/* Track & Sprint */}
-            <div className="grid grid-cols-2 gap-3 text-[11px]">
-              <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
-                <span className="text-gray-500 font-bold uppercase text-[9px]">Track</span>
-                <p className="font-bold text-white">{track.name}</p>
-                <p className="text-[10px] text-gray-400">{track.level}</p>
+            {(track || sprint) && (
+              <div className="grid grid-cols-2 gap-3 text-[11px]">
+                {track && (
+                  <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+                    <span className="text-gray-500 font-bold uppercase text-[9px]">Track</span>
+                    <p className="font-bold text-white">{track.name}</p>
+                    <p className="text-[10px] text-gray-400">{track.level}</p>
+                  </div>
+                )}
+                {sprint && (
+                  <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+                    <span className="text-gray-500 font-bold uppercase text-[9px]">Sprint</span>
+                    <p className="font-bold text-white">{sprint.name}</p>
+                    <p className="text-[10px] text-gray-400">{sprint.objective}</p>
+                  </div>
+                )}
               </div>
-              <div className="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
-                <span className="text-gray-500 font-bold uppercase text-[9px]">Sprint</span>
-                <p className="font-bold text-white">{sprint.name}</p>
-                <p className="text-[10px] text-gray-400">{sprint.objective}</p>
-              </div>
-            </div>
+            )}
 
             {/* Experience Overview */}
-            <div className="p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-indigo-300 font-bold uppercase tracking-wider text-[10px]">Experience Challenge</span>
-                <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">
-                  {experience.complexity}
-                </span>
+            {experience ? (
+              <div className="p-3.5 rounded-2xl bg-indigo-950/40 border border-indigo-500/30 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-indigo-300 font-bold uppercase tracking-wider text-[10px]">Experience Challenge</span>
+                  {experience.complexity && (
+                    <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">
+                      {experience.complexity}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs font-bold text-white">{experience.title}</p>
+                <button
+                  onClick={() => setActiveView("CHALLENGE")}
+                  className="w-full mt-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] transition text-center"
+                >
+                  View Full Challenge ↗
+                </button>
               </div>
-              <p className="text-xs font-bold text-white">{experience.title}</p>
-              <button
-                onClick={() => setActiveView("CHALLENGE")}
-                className="w-full mt-2 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] transition text-center"
-              >
-                View Full Challenge ↗
-              </button>
-            </div>
+            ) : (
+              <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-1">
+                <span className="text-indigo-300 font-bold uppercase tracking-wider text-[10px]">Experience Challenge</span>
+                <p className="text-[11px] text-gray-500 italic">No challenge was linked to this booking.</p>
+              </div>
+            )}
 
             {/* Submission Quick Access */}
             <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-emerald-400 font-bold uppercase tracking-wider text-[10px]">Engineer Solution</span>
-                <span className="text-gray-400 text-[10px]">{submission ? submission.language : "Pending"}</span>
+                <span className="text-gray-400 text-[10px]">{submission ? submission.status : experience ? "Pending" : "—"}</span>
               </div>
               {submission ? (
                 <>
@@ -163,20 +190,31 @@ export default function EngineeringPanel({
                   </button>
                 </>
               ) : (
-                <p className="text-[11px] text-gray-500 italic">No submission has been made for this experience yet.</p>
+                <p className="text-[11px] text-gray-500 italic">
+                  {experience ? "No submission has been made for this experience yet." : "Link a challenge when booking to see the engineer's submission here."}
+                </p>
               )}
             </div>
           </div>
         )}
 
-        {activeView === "CHALLENGE" && (
+        {activeView === "CHALLENGE" && !experience && (
+          <div className="p-6 rounded-2xl bg-gray-950 border border-gray-800 text-center space-y-2">
+            <p className="text-gray-400 font-bold">No challenge linked</p>
+            <p className="text-[11px] text-gray-500">This session was booked without linking a challenge.</p>
+          </div>
+        )}
+
+        {activeView === "CHALLENGE" && experience && (
           <div className="space-y-4">
             <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-indigo-400 font-bold text-[10px] uppercase">Problem Statement</span>
-                <span className="px-2 py-0.5 rounded bg-indigo-900/60 text-indigo-300 text-[9px] font-bold">
-                  {experience.complexity}
-                </span>
+                {experience.complexity && (
+                  <span className="px-2 py-0.5 rounded bg-indigo-900/60 text-indigo-300 text-[9px] font-bold">
+                    {experience.complexity}
+                  </span>
+                )}
               </div>
               <h4 className="text-sm font-bold text-white">{experience.title}</h4>
               <p className="text-[11px] text-gray-300 leading-relaxed whitespace-pre-wrap">{experience.context}</p>
@@ -211,8 +249,8 @@ export default function EngineeringPanel({
               <div className="space-y-3">
                 <div className="flex items-center justify-between p-3 rounded-xl bg-gray-950 border border-gray-800">
                   <div>
-                    <span className="text-[10px] text-gray-500 font-bold uppercase">Language / Stack</span>
-                    <p className="font-bold text-white">{submission.language}</p>
+                    <span className="text-[10px] text-gray-500 font-bold uppercase">Submitted</span>
+                    <p className="font-bold text-white">{new Date(submission.createdAt).toLocaleString()}</p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
                     {submission.status}
@@ -220,7 +258,7 @@ export default function EngineeringPanel({
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
-                  <span className="text-gray-400 font-bold text-[10px] uppercase">Submitted Source Code / Solution</span>
+                  <span className="text-gray-400 font-bold text-[10px] uppercase">Submitted solution</span>
                   <pre className="p-3 rounded-xl bg-gray-900 border border-gray-800 text-[11px] text-indigo-200 overflow-x-auto whitespace-pre-wrap font-mono max-h-96">
                     {submission.content}
                   </pre>
@@ -245,7 +283,7 @@ export default function EngineeringPanel({
                 <div key={rev.id} className="p-3.5 rounded-2xl bg-gray-950 border border-gray-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-white">{rev.reviewerName}</span>
-                    <span className="text-[10px] text-indigo-400">{rev.decision}</span>
+                    <span className="text-[10px] text-indigo-400">{rev.decision ?? rev.reviewerRole ?? ""}</span>
                   </div>
                   <p className="text-[11px] text-gray-300">{rev.overallAssessment}</p>
                 </div>
@@ -255,7 +293,7 @@ export default function EngineeringPanel({
                 <span className="text-2xl">💬</span>
                 <p className="text-gray-400 font-bold">No Previous Reviews</p>
                 <p className="text-[11px] text-gray-500">
-                  No previous reviews yet for this session/submission.
+                  No reviews yet for this submission.
                 </p>
               </div>
             )}

@@ -196,9 +196,7 @@ export function useMeetDataChannel(
 
     const onDataReceived = (
       payload: Uint8Array,
-      participant: RemoteParticipant | undefined,
-      _kind?: unknown,
-      _topic?: string
+      participant: RemoteParticipant | undefined
     ) => {
       let event: MeetDataEvent;
       try {
@@ -312,7 +310,7 @@ export function useMeetDataChannel(
       } else if (event.type === "WORKSPACE_UPDATED") {
         onWorkspaceUpdatedRef.current?.();
       } else {
-        console.warn("[MeetDataChannel] Unknown event type — ignoring", (event as any).type);
+        console.warn("[MeetDataChannel] Unknown event type — ignoring", (event as { type?: string }).type);
       }
     };
 

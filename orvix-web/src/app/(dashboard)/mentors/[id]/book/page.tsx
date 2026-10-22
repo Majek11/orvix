@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +21,18 @@ import {
   BookingContext,
   TOPIC_LABELS,
 } from "@/lib/mentorshipApi";
+
+/** Adds the Orvix booking reference to the calendar link as Calendly UTM tracking. */
+function withBookingReference(url: string, reference: string): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set("utm_source", "orvix");
+    u.searchParams.set("utm_content", reference);
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
 
 export default function BookMentorSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: mentorId } = use(params);
@@ -33,6 +46,13 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
   const [topic, setTopic] = useState("SYSTEM_DESIGN");
   const [context, setContext] = useState("");
   const [linkExperience, setLinkExperience] = useState(true);
+
+  // The time the engineer booked on the mentor's calendar.
+  const [startLocal, setStartLocal] = useState("");
+  const [durationMinutes, setDurationMinutes] = useState(30);
+  // Sent in the calendar link and with the booking, so the signed Calendly webhook can attach the
+  // real booking (time, meeting link) to this session.
+  const [bookingReference] = useState(() => crypto.randomUUID());
 
   // Flow Step: 1 = Context Input, 2 = Provider Scheduling / Confirmation
   const [step, setStep] = useState<1 | 2>(1);
@@ -63,6 +83,11 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
 
   const handleConfirmBooking = async () => {
     if (!bookingCtx) return;
+    const start = startLocal ? new Date(startLocal) : null;
+    if (!start || Number.isNaN(start.getTime())) {
+      setError("Enter the date and time you booked on the calendar.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -70,6 +95,9 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
         topic,
         context,
         experienceId: linkExperience && bookingCtx.activeExperience ? bookingCtx.activeExperience.id : undefined,
+        bookingReference,
+        scheduledStart: start.toISOString(),
+        scheduledEnd: new Date(start.getTime() + durationMinutes * 60_000).toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       });
       router.push("/sessions?confirmed=true");
@@ -161,7 +189,7 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
                 />
                 <div className="flex flex-col gap-1">
                   <FieldLabel htmlFor="linkExp">Share what you&apos;re working on: {bookingCtx.activeExperience.title}</FieldLabel>
-                  <FieldDescription>Attaches the title of your current experience to the session notes.</FieldDescription>
+                  <FieldDescription>During the call your mentor can see this challenge, your submission for it and its reviews.</FieldDescription>
                 </div>
               </Field>
             )}
@@ -208,18 +236,48 @@ export default function BookMentorSessionPage({ params }: { params: Promise<{ id
               Choose an available time on {bookingCtx.mentorName}&apos;s calendar, then confirm the session here.
             </p>
             {bookingCtx.calendlyUrl && (
-              <a href={bookingCtx.calendlyUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline" }))}>
+              <a href={withBookingReference(bookingCtx.calendlyUrl, bookingReference)} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ variant: "outline" }))}>
                 Open {bookingCtx.mentorName}&apos;s calendar
                 <ArrowUpRight data-icon="inline-end" />
               </a>
             )}
           </div>
 
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="session-start">When is your session?</FieldLabel>
+              <Input
+                id="session-start"
+                type="datetime-local"
+                required
+                value={startLocal}
+                onChange={(e) => setStartLocal(e.target.value)}
+              />
+              <FieldDescription>Use the same time you picked on the calendar, in your local time zone.</FieldDescription>
+            </Field>
+            <FieldSet>
+              <FieldLegend variant="label">Length</FieldLegend>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Session length">
+                {[30, 45, 60].map((m) => (
+                  <Button
+                    key={m}
+                    type="button"
+                    variant={durationMinutes === m ? "default" : "outline"}
+                    aria-pressed={durationMinutes === m}
+                    onClick={() => setDurationMinutes(m)}
+                  >
+                    {m} minutes
+                  </Button>
+                ))}
+              </div>
+            </FieldSet>
+          </FieldGroup>
+
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" onClick={() => setStep(1)}>
               Back
             </Button>
-            <Button type="button" onClick={handleConfirmBooking} disabled={submitting}>
+            <Button type="button" onClick={handleConfirmBooking} disabled={submitting || !startLocal}>
               {submitting && <Spinner data-icon="inline-start" />}
               {submitting ? "Confirming" : "Confirm session"}
             </Button>

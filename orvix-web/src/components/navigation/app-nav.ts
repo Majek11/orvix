@@ -79,6 +79,8 @@ export const APP_NAV: AppNavSection[] = [
     items: [
       { href: "/reviewer", label: "Review queue", description: "Submissions waiting for your review" },
       { href: "/mentor/scheduling", label: "Mentor hub", description: "Your mentor profile and scheduling" },
+      { href: "/admin/mentors", label: "Mentor approvals", description: "Approve mentor profiles (administrators)" },
+      { href: "/admin/integrations", label: "Integrations", description: "External services and credentials (administrators)" },
     ],
   },
 ];

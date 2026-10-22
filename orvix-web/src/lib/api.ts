@@ -1,112 +1,77 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1';
-
-function getCookie(name: string) {
-  const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
-  return match ? match.pop() : '';
-}
-
-function setCookie(name: string, value: string, days: number = 7) {
-  const d = new Date();
-  d.setTime(d.getTime() + (days*24*60*60*1000));
-  const secure = typeof location !== "undefined" && location.protocol === "https:" ? ";Secure" : "";
-  document.cookie = `${name}=${value};expires=${d.toUTCString()};path=/;SameSite=Strict${secure}`;
-}
-
 /**
- * End the local session and send the user to log in. Cookies must be cleared with the same
- * path they were set with (path=/), otherwise the browser keeps them and the middleware keeps
- * treating the user as logged in, bouncing /login back into the app.
+ * All browser calls go to the same-origin backend-for-frontend proxy (app/api/backend), which holds
+ * the session in HttpOnly cookies and forwards to the Orvix API. No token is readable by page scripts.
  */
-function clearSessionAndRedirect(expired: boolean) {
-  document.cookie = 'orvix_token=; path=/; max-age=0';
-  document.cookie = 'orvix_refresh_token=; path=/; max-age=0';
+export const API_BASE_URL = "/api/backend";
+
+/** An API error with the HTTP status and, when the API provides one, a machine-readable code. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/** Plain same-origin call for public endpoints (signup, login, password reset...). */
+export async function apiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  return fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(options.headers as Record<string, string>) },
+  });
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const data = await response.json().catch(() => ({} as Record<string, unknown>));
+  // Never expose raw backend exceptions to the user; use the API's message fields.
+  const message = (data.message as string) || (data.error as string) || "An unexpected error occurred. Please try again.";
+  return new ApiError(message, response.status, data.code as string | undefined);
+}
+
+/** Ends the local session (server clears the HttpOnly cookies) and sends the user to log in. */
+export async function endSession(expired: boolean) {
+  await fetch(`${API_BASE_URL}/auth/logout`, { method: "POST", credentials: "same-origin" }).catch(() => undefined);
   try {
-    localStorage.removeItem('orvix_user_name');
+    localStorage.removeItem("orvix_user_name");
   } catch {
     // Storage unavailable; nothing to clear.
   }
   const from = encodeURIComponent(location.pathname + location.search);
-  window.location.href = `/login?${expired ? 'expired=true&' : ''}from=${from}`;
+  // A full page load (not router.push) so no in-memory state from the ended session survives.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  location.assign(`/login?${expired ? "expired=true&" : ""}from=${from}`);
 }
 
-let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
+/**
+ * Authenticated call through the proxy. The proxy renews expired sessions itself; a 401 here means
+ * the session is over (except RETRY: a parallel request was renewing it, so try once more).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- callers type the JSON they expect
+export async function fetchWithAuth<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  let response = await apiFetch(endpoint, options);
 
-function onRefreshed(token: string) {
-  refreshSubscribers.map(cb => cb(token));
-  refreshSubscribers = [];
-}
-
-export async function fetchWithAuth(endpoint: string, options: RequestInit = {}): Promise<any> {
-  const token = getCookie('orvix_token');
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-
-  let response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  // Handle 401 Unauthorized with Automatic Refresh
-  if (response.status === 401 && endpoint !== '/auth/login' && endpoint !== '/auth/refresh') {
-    const refreshToken = getCookie('orvix_refresh_token');
-    
-    if (refreshToken) {
-      if (!isRefreshing) {
-        isRefreshing = true;
-        try {
-          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refreshToken })
-          });
-          
-          if (refreshRes.ok) {
-            const data = await refreshRes.json();
-            setCookie('orvix_token', data.token);
-            setCookie('orvix_refresh_token', data.refreshToken);
-            isRefreshing = false;
-            onRefreshed(data.token);
-          } else {
-            // Refresh failed: the session is over.
-            clearSessionAndRedirect(true);
-            throw new Error('Session expired');
-          }
-        } catch (e) {
-          isRefreshing = false;
-          throw e;
-        }
-      }
-      
-      // Wait for refresh to complete, then retry
-      const newToken = await new Promise<string>(resolve => {
-        refreshSubscribers.push(resolve);
-      });
-      
-      headers['Authorization'] = `Bearer ${newToken}`;
-      response = await fetch(`${API_BASE_URL}${endpoint}`, {
-        ...options,
-        headers,
-      });
-    } else {
-      clearSessionAndRedirect(true);
-      throw new Error('Session expired');
+  if (response.status === 401) {
+    const data = await response.clone().json().catch(() => ({}));
+    if (data.code === "RETRY") {
+      await new Promise((r) => setTimeout(r, 300));
+      response = await apiFetch(endpoint, options);
     }
   }
-
+  if (response.status === 401) {
+    await endSession(true);
+    throw new ApiError("Session expired", 401);
+  }
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    // Never expose raw backend exceptions to user, map standard error fields
-    const message = errorData.message || errorData.error || 'An unexpected error occurred. Please try again.';
-    throw new Error(message);
+    const error = await toApiError(response);
+    if (error.code === "EMAIL_NOT_VERIFIED") {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- leave the app shell entirely
+      location.assign("/verify-email-sent");
+    }
+    throw error;
   }
 
   const text = await response.text();
-  return text ? JSON.parse(text) : null;
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 // ── GitHub Workflow API Helpers ──────────────────────────────────────────────

@@ -1,12 +1,18 @@
 "use client";
 
+import { useEffect } from "react";
 import "./globals.css";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * Last-resort boundary for errors in the root layout itself. It replaces the whole document,
  * so it brings its own <html>/<body> and stays deliberately simple.
  */
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
+
   return (
     <html lang="en">
       <body className="flex min-h-screen items-center bg-background px-4 font-sans text-foreground sm:px-8">

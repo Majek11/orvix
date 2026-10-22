@@ -1,5 +1,6 @@
 'use client';
 
+import { rememberGitHubOAuthState } from '@/lib/githubOAuthState';
 import React, { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { getGitHubStatus, getGitHubConnectUrl, disconnectGitHub } from '@/lib/api';
@@ -33,18 +34,15 @@ export function GitHubConnectWidget() {
   const [error, setError] = useState<string | null>(null);
 
 
-  const loadStatus = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getGitHubStatus();
-      setStatus(data);
-    } catch (e: unknown) {
-      setError((e instanceof Error && e.message) || 'Failed to check GitHub status');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Loading starts true; state is only set from the request's callbacks.
+  const loadStatus = () =>
+    getGitHubStatus()
+      .then((data) => {
+        setStatus(data);
+        setError(null);
+      })
+      .catch((e: unknown) => setError((e instanceof Error && e.message) || 'Failed to check GitHub status'))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     loadStatus();
@@ -54,7 +52,8 @@ export function GitHubConnectWidget() {
     setConnecting(true);
     setError(null);
     try {
-      const { authorizeUrl } = await getGitHubConnectUrl();
+      const { authorizeUrl, state } = await getGitHubConnectUrl();
+      rememberGitHubOAuthState(state);
       window.location.href = authorizeUrl;
     } catch (e: unknown) {
       setError((e instanceof Error && e.message) || 'Failed to initiate GitHub connect');

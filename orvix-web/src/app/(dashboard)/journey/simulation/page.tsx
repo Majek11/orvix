@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { fetchWithAuth } from "@/lib/api";
+import { ApiError, fetchWithAuth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function humanize(value: string) {
@@ -49,12 +49,14 @@ export default function SimulationPage() {
         setData(res);
         setLoading(false);
       })
-      .catch(err => {
-        if (err.message.includes('failed') || err.message.includes('token')) {
-          router.push('/login');
-        } else {
+      .catch((err: unknown) => {
+        // No simulation assigned yet: choose a company first. Expired sessions are handled by fetchWithAuth.
+        if (err instanceof ApiError && err.status === 404) {
           router.push('/journey/catalog');
+          return;
         }
+        setError(err instanceof Error ? err.message : "Unknown error");
+        setLoading(false);
       });
   }, [router]);
 

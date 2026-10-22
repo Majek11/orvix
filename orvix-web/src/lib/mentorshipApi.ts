@@ -15,6 +15,10 @@ export interface HumanMentor {
   expertise: string[];
   canBook: boolean;
   createdAt: string;
+  /** Curated mentors: only APPROVED profiles are discoverable and bookable. Set by administrators. */
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+  /** The administrator's note (owner's own view only). */
+  reviewNote: string | null;
 }
 
 export interface UpdateMentorProfilePayload {
@@ -54,11 +58,12 @@ export interface CreateBookingPayload {
   topic: string;
   context?: string;
   experienceId?: string;
-  externalBookingId?: string;
-  scheduledStart?: string;
-  scheduledEnd?: string;
+  /** Random id also placed in the calendar link (utm_content) so Calendly's webhook can match the booking. */
+  bookingReference?: string;
+  /** The time the engineer booked on the mentor's calendar (ISO 8601). Required. */
+  scheduledStart: string;
+  scheduledEnd: string;
   timezone?: string;
-  meetingUrl?: string;
 }
 
 export interface BookedSession {

@@ -6,11 +6,13 @@ import { RotateCcw } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { mailto } from "@/lib/site-config";
+import { reportError } from "@/lib/monitoring/report";
 
 /** Shown when a page crashes. Production errors carry a digest we can match in server logs. */
 export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportError(error);
   }, [error]);
 
   const reference = error.digest ? `Reference: ${error.digest}` : null;

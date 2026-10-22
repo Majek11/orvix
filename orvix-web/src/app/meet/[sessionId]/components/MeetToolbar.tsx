@@ -8,6 +8,9 @@ interface MeetToolbarProps {
   isMicMuted: boolean;
   isCameraOff: boolean;
   isScreenSharing: boolean;
+  /** The host has turned off this participant's mic / camera; the server refuses to publish it. */
+  micLocked?: boolean;
+  cameraLocked?: boolean;
   showChat: boolean;
   showPeoplePanel: boolean;
   showEngineeringPanel: boolean;
@@ -38,6 +41,8 @@ export default function MeetToolbar({
   isMicMuted,
   isCameraOff,
   isScreenSharing,
+  micLocked = false,
+  cameraLocked = false,
   showChat,
   showPeoplePanel,
   showEngineeringPanel,
@@ -70,29 +75,33 @@ export default function MeetToolbar({
       {/* Mic */}
       <button
         onClick={onToggleMic}
-        aria-label={isMicMuted ? "Unmute microphone" : "Mute microphone"}
-        className={`p-3.5 rounded-2xl border text-xs font-bold font-mono transition-all flex items-center gap-2 ${
+        disabled={micLocked}
+        title={micLocked ? "The host turned off your microphone" : undefined}
+        aria-label={micLocked ? "Microphone turned off by the host" : isMicMuted ? "Unmute microphone" : "Mute microphone"}
+        className={`p-3.5 rounded-2xl border text-xs font-bold font-mono transition-all flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60 ${
           isMicMuted
             ? "bg-red-500/20 border-red-500/40 text-red-400 hover:bg-red-500/30"
             : "bg-gray-800 border-gray-700 text-white hover:bg-gray-700"
         }`}
       >
         <span>{isMicMuted ? "🎤" : "🎙️"}</span>
-        <span className="hidden sm:inline">{isMicMuted ? "Unmute" : "Mic On"}</span>
+        <span className="hidden sm:inline">{micLocked ? "Muted by host" : isMicMuted ? "Unmute" : "Mic On"}</span>
       </button>
 
       {/* Camera */}
       <button
         onClick={onToggleCamera}
-        aria-label={isCameraOff ? "Start camera" : "Stop camera"}
-        className={`p-3.5 rounded-2xl border text-xs font-bold font-mono transition-all flex items-center gap-2 ${
+        disabled={cameraLocked}
+        title={cameraLocked ? "The host turned off your camera" : undefined}
+        aria-label={cameraLocked ? "Camera turned off by the host" : isCameraOff ? "Start camera" : "Stop camera"}
+        className={`p-3.5 rounded-2xl border text-xs font-bold font-mono transition-all flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60 ${
           isCameraOff
             ? "bg-red-500/20 border-red-500/40 text-red-400 hover:bg-red-500/30"
             : "bg-gray-800 border-gray-700 text-white hover:bg-gray-700"
         }`}
       >
         <span>{isCameraOff ? "📷" : "📹"}</span>
-        <span className="hidden sm:inline">{isCameraOff ? "Start Video" : "Cam On"}</span>
+        <span className="hidden sm:inline">{cameraLocked ? "Off by host" : isCameraOff ? "Start Video" : "Cam On"}</span>
       </button>
 
       {/* Screen Share */}

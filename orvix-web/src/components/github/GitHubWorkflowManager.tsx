@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   getGitHubStatus,
   getGitHubRepositories,
@@ -79,32 +79,30 @@ export function GitHubWorkflowManager({ assignmentId }: Props) {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
 
-  const loadWorkflow = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const statusData = await getGitHubStatus();
-      setIsConnected(statusData.connected);
-
-      if (statusData.connected) {
-        const [stateRes, reposRes] = await Promise.all([
-          getWorkState(assignmentId).catch(() => null),
-          getGitHubRepositories().catch(() => [])
-        ]);
-
-        if (stateRes) setWorkStateData(stateRes);
-        if (reposRes) setRepos(reposRes);
-      }
-    } catch (e: unknown) {
-      setError((e instanceof Error && e.message) || 'Failed to load GitHub workflow');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // State changes happen in the request callbacks, so a reload does not cascade renders.
+  const loadWorkflow = useCallback(
+    () =>
+      getGitHubStatus()
+        .then(async (statusData) => {
+          setError(null);
+          setIsConnected(statusData.connected);
+          if (statusData.connected) {
+            const [stateRes, reposRes] = await Promise.all([
+              getWorkState(assignmentId).catch(() => null),
+              getGitHubRepositories().catch(() => []),
+            ]);
+            if (stateRes) setWorkStateData(stateRes);
+            if (reposRes) setRepos(reposRes);
+          }
+        })
+        .catch((e: unknown) => setError((e instanceof Error && e.message) || 'Failed to load GitHub workflow'))
+        .finally(() => setLoading(false)),
+    [assignmentId]
+  );
 
   useEffect(() => {
     loadWorkflow();
-  }, [assignmentId]);
+  }, [loadWorkflow]);
 
   const handleConnectRepo = async () => {
     if (!selectedRepoFullName) return;

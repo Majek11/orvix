@@ -33,15 +33,8 @@ export default function ReviewSubmissionPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchWithAuth(`/reviews/pending`)
-      .then((data: PendingReview[]) => {
-        const found = data.find(s => s.submissionId === submissionId);
-        if (found) {
-          setSubmission(found);
-        } else {
-          setError("Submission not found or already reviewed.");
-        }
-      })
+    fetchWithAuth(`/reviews/pending/${submissionId}`)
+      .then((data: PendingReview) => setSubmission(data))
       .catch(err => setError(err.message));
   }, [submissionId]);
 

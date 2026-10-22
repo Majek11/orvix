@@ -95,7 +95,7 @@ function ResetPasswordForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <FieldDescription>At least 8 characters, with an uppercase letter, a lowercase letter and a number.</FieldDescription>
+            <FieldDescription>8 to 72 characters, with an uppercase letter, a lowercase letter and a number.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="confirmPassword">Confirm password</FieldLabel>
