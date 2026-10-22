@@ -8,6 +8,8 @@ import { AdminForbidden, ConfirmAction } from "@/components/admin/AdminChrome";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -29,7 +31,13 @@ import {
 import { useMe } from "@/lib/me";
 
 const ROLE_ITEMS = ROLES.map((r) => ({ label: humanRole(r), value: r }));
-type Dialog = "suspend" | "reinstate" | "signOut" | null;
+type Dialog = "suspend" | "reinstate" | "signOut" | "grantPro" | "revokePro" | null;
+
+function inDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 export default function AdminUserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -42,6 +50,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
   const [savingRole, setSavingRole] = useState(false);
   const [resending, setResending] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [grantUntil, setGrantUntil] = useState(inDays(90));
 
   const load = useCallback(() => {
     return adminApi
@@ -147,6 +156,14 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
             <Fact label="AI mentor replies this month" value={formatCount(detail.mentorRepliesThisMonth)} />
             <Fact label="AI mentor cost, all time" value={formatUsd(detail.mentorCostMicrosAllTime)} />
             <Fact label="Incidents started" value={formatCount(detail.incidentsStarted)} />
+            <Fact
+              label="Plan"
+              value={
+                detail.proSource
+                  ? `Pro until ${formatDate(detail.proUntil as string)}${detail.proSource === "COMP" ? " (granted)" : " (paying)"}`
+                  : "Free"
+              }
+            />
           </dl>
         </CardContent>
       </Card>
@@ -208,6 +225,17 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
             <Button variant="outline" onClick={() => setDialog("signOut")}>
               Sign out everywhere
             </Button>
+            {detail.proSource === "COMP" ? (
+              <Button variant="outline" onClick={() => setDialog("revokePro")}>
+                Revoke granted Pro
+              </Button>
+            ) : (
+              !detail.proSource && (
+                <Button variant="outline" onClick={() => setDialog("grantPro")}>
+                  Grant Pro
+                </Button>
+              )
+            )}
             {!u.emailVerified && (
               <Button
                 variant="outline"
@@ -262,6 +290,33 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
         description="They can sign in again straight away."
         confirmLabel="Reinstate account"
         onConfirm={() => run(() => adminApi.reinstate(u.id), "Account reinstated.")}
+      />
+      <ConfirmAction
+        open={dialog === "grantPro"}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title={`Grant Pro to ${userName(u)}?`}
+        description="They get every Pro feature at no charge until the date you choose. They aren't charged and nothing renews."
+        confirmLabel="Grant Pro"
+        reasonLabel="Why"
+        onConfirm={(reason) =>
+          run(() => adminApi.grantPro(u.id, new Date(`${grantUntil}T23:59:59`).toISOString(), reason), `Pro granted until ${formatDate(grantUntil)}.`)
+        }
+      >
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="grant-until">Pro until</FieldLabel>
+            <Input id="grant-until" type="date" min={inDays(1)} value={grantUntil} onChange={(e) => setGrantUntil(e.target.value)} />
+          </Field>
+        </FieldGroup>
+      </ConfirmAction>
+      <ConfirmAction
+        open={dialog === "revokePro"}
+        onOpenChange={(o) => !o && setDialog(null)}
+        title="Revoke granted Pro?"
+        description="They move to the Free plan straight away."
+        confirmLabel="Revoke Pro"
+        destructive
+        onConfirm={() => run(() => adminApi.revokePro(u.id), "Granted Pro revoked.")}
       />
       <ConfirmAction
         open={dialog === "signOut"}

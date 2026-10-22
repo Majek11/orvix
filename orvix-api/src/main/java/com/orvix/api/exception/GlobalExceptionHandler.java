@@ -41,6 +41,13 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(), java.time.LocalDateTime.now(), "ACCOUNT_SUSPENDED"));
     }
 
+    @ExceptionHandler(com.orvix.api.billing.service.PlanRequiredException.class)
+    public ResponseEntity<StandardErrorResponse> handlePlanRequired(com.orvix.api.billing.service.PlanRequiredException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(new StandardErrorResponse(
+                HttpStatus.PAYMENT_REQUIRED.value(), HttpStatus.PAYMENT_REQUIRED.getReasonPhrase(), ex.getMessage(),
+                request.getRequestURI(), java.time.LocalDateTime.now(), "PLAN_REQUIRED"));
+    }
+
     @ExceptionHandler(IdentityException.class)
     public ResponseEntity<StandardErrorResponse> handleIdentityException(IdentityException ex, HttpServletRequest request) {
         StandardErrorResponse response = new StandardErrorResponse(

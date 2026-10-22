@@ -44,6 +44,9 @@ export interface AdminUserDetail {
   mentorCostMicrosAllTime: number;
   sessionsBookedAsEngineer: number;
   incidentsStarted: number;
+  /** PAYSTACK (paying) or COMP (granted), while the user has Pro. */
+  proSource: "PAYSTACK" | "COMP" | null;
+  proUntil: string | null;
   recentActivity: AuditRow[];
   adminActions: AuditRow[];
 }
@@ -101,6 +104,9 @@ export const adminApi = {
   reinstate: (id: string) => fetchWithAuth(`/admin/users/${id}/reinstate`, { method: "POST" }),
   signOut: (id: string) => fetchWithAuth(`/admin/users/${id}/sign-out`, { method: "POST" }),
   resendVerification: (id: string) => fetchWithAuth(`/admin/users/${id}/resend-verification`, { method: "POST" }),
+  grantPro: (id: string, until: string, note: string) =>
+    fetchWithAuth(`/admin/users/${id}/grant-pro`, { method: "POST", body: JSON.stringify({ until, note }) }),
+  revokePro: (id: string) => fetchWithAuth(`/admin/users/${id}/revoke-pro`, { method: "POST" }),
   sessions: (p: { status?: string; page: number }) =>
     fetchWithAuth<Page<AdminSessionRow>>(`/admin/sessions${query({ ...p, size: 25 })}`),
   cancelSession: (id: string, reason: string) =>

@@ -69,6 +69,18 @@ services:
       - key: CALENDLY_WEBHOOK_SIGNING_KEY
         sync: false
 
+      # Payments (Paystack). Off until set up; see docs/engineering/CREDENTIALS_CHECKLIST.md section 9.
+      - key: ORVIX_BILLING_PROVIDER
+        value: none
+      - key: PAYSTACK_SECRET_KEY
+        sync: false # Paystack dashboard -> Settings -> API Keys & Webhooks (sk_live_...)
+      - key: PAYSTACK_PLAN_PRO_NGN
+        sync: false # PLN_... (Payments -> Plans)
+      - key: PAYSTACK_PLAN_PRO_USD
+        sync: false
+      - key: ORVIX_PAID_PLANS_START
+        sync: false # e.g. 2026-12-01T00:00:00+01:00; leave unset until you announce the date
+
       # AI mentor (Claude). Off until an Anthropic API key is set: then change ORVIX_MENTOR_PROVIDER
       # to claude. (provider=claude without a key stops the API from starting.)
       - key: ORVIX_MENTOR_PROVIDER

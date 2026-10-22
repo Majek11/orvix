@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { LogOut, Menu, Moon, Search, Sun, UserRound } from "lucide-react";
+import { CreditCard, LogOut, Menu, Moon, Search, Sun, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { useStoredUserName } from "@/lib/useStoredUserName";
 import { findActiveNav } from "@/components/navigation/app-nav";
 import { Sidebar, SidebarNav, initialsOf, useSidebarMeta } from "@/components/navigation/Sidebar";
 import { CommandBar } from "@/components/navigation/CommandBar";
+import { PaidPlansNotice } from "@/components/billing/PaidPlansNotice";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -147,6 +148,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <UserRound />
                     Engineering record
                   </DropdownMenuItem>
+                  <DropdownMenuItem render={<Link href="/billing" />}>
+                    <CreditCard />
+                    Plan and billing
+                  </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
@@ -160,6 +165,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
+        <PaidPlansNotice />
         <main id="main" tabIndex={-1} className="flex w-full flex-1 flex-col outline-none">{children}</main>
       </div>
 

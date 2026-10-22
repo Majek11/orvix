@@ -56,6 +56,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/integrations/scheduling/webhook").permitAll()
                 // LiveKit webhooks: verified by signature in MeetWebhookController, not by user JWT.
                 .requestMatchers("/api/v1/meet/livekit/webhook").permitAll()
+                // Paystack webhooks: verified by HMAC-SHA512 signature in BillingController.
+                .requestMatchers("/api/v1/billing/paystack/webhook").permitAll()
                 // Every other endpoint needs a VERIFIED account (email confirmed); see JwtAuthenticationFilter.
                 .anyRequest().hasAuthority(JwtAuthenticationFilter.VERIFIED)
             )

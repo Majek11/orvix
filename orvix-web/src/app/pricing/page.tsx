@@ -17,6 +17,21 @@ const EARLY_ACCESS_FEATURES = [
   "Book sessions with mentors as they join",
 ];
 
+// What the plans will include once early access ends (the limits the API enforces then). Shown as
+// upcoming: nothing is charged until paid plans start, and the Terms promise notice before that.
+const AFTER_EARLY_ACCESS = [
+  {
+    name: "Free",
+    price: "₦0 / $0",
+    features: ["Work in one company", "30 AI mentor replies a month", "Reviews, incidents and your engineering record"],
+  },
+  {
+    name: "Pro",
+    price: "₦10,000 / $10 a month",
+    features: ["Everything in Free", "Work in every company", "300 AI mentor replies a month"],
+  },
+];
+
 export const metadata: Metadata = {
   title: "Pricing",
   description: "Orvix is free during early access. Every scenario, review and mentor booking feature, no card required.",
@@ -56,6 +71,34 @@ export default function PricingPage() {
             </Link>
           </div>
         </div>
+
+        <section aria-labelledby="after-early-access" className="mt-24 flex flex-col gap-8">
+          <div className="flex flex-col gap-3">
+            <h2 id="after-early-access" className="type-h2">After early access</h2>
+            <p className="type-body max-w-[60ch] text-muted-foreground">
+              When early access ends there will be two plans. We&apos;ll tell you the date in advance, and nothing is
+              charged before then. Pay in naira or US dollars through Paystack; cancel any time.
+            </p>
+          </div>
+          <div className="grid max-w-3xl gap-4 md:grid-cols-2">
+            {AFTER_EARLY_ACCESS.map((plan) => (
+              <div key={plan.name} className="flex flex-col gap-4 rounded-2xl border bg-card p-6">
+                <div className="flex flex-col gap-1">
+                  <p className="type-label">{plan.name}</p>
+                  <p className="type-h3">{plan.price}</p>
+                </div>
+                <ul className="type-body flex flex-col gap-2">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-center gap-3">
+                      <span className="size-1.5 shrink-0 rounded-full bg-primary" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
 
       <MarketingFooter />

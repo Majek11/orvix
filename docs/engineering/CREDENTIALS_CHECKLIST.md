@@ -153,6 +153,30 @@ production: the API refuses to start with `ORVIX_MENTOR_PROVIDER=mock`.
   - Then ask the mentor one question in the workspace. To test from a machine:
     `ANTHROPIC_API_KEY=... ./mvnw test -Dtest=ClaudeMentorProviderLiveTest` (two real calls, under a cent).
 
+## 9. Payments: Paystack (optional at launch)
+
+Until then nobody can subscribe and nothing is restricted. Prices: Pro is ₦10,000 / $10 a month; Free
+gets one company and 30 AI mentor replies a month, Pro every company and 300.
+
+- **Get:** a Paystack business account (verification can take days, so start early; USD needs it
+  approved separately). Dashboard -> Settings -> API Keys & Webhooks: the **secret key**.
+- **Plans:** Dashboard -> Payments -> Plans -> create **Orvix Pro (NGN)**, monthly, ₦10,000, and
+  **Orvix Pro (USD)**, monthly, $10. Copy each plan code (`PLN_...`).
+- **API:** `PAYSTACK_SECRET_KEY`, `PAYSTACK_PLAN_PRO_NGN`, `PAYSTACK_PLAN_PRO_USD` (either may be left
+  out to sell in one currency), then **`ORVIX_BILLING_PROVIDER=paystack`**. If the plan prices differ
+  from the defaults, also set `ORVIX_PRO_PRICE_NGN_MINOR` / `ORVIX_PRO_PRICE_USD_MINOR` (kobo/cents),
+  so the price engineers see matches what Paystack charges.
+- **Webhook:** Paystack -> Settings -> API Keys & Webhooks -> Webhook URL = *webhookUrl* from the
+  *Payments (Paystack)* card. Renewals, failed payments and cancellations arrive only this way.
+- **Paid plans start:** the Terms promise notice before paid plans. Choose a date (e.g. 30 days out),
+  set `ORVIX_PAID_PLANS_START` (ISO-8601, e.g. `2026-12-01T00:00:00+01:00`) and announce it. Until that
+  date everyone keeps full access and the app shows a banner with the date; from it, Free limits apply.
+- **Confirm:**
+  - *Payments (Paystack)* -> Run live check -> **Working** (Paystack accepted the key).
+  - With a **test** key first: subscribe on /billing with a Paystack test card, return to Orvix, see
+    "You're on Pro"; the card then reports webhooks arriving. Switch to the live key afterwards.
+  - Admins can grant Pro without payment from a user's page (audited), e.g. for scholarships.
+
 ---
 
 ## Month-end order of work

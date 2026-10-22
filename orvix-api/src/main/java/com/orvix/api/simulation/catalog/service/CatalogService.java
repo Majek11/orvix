@@ -29,18 +29,21 @@ public class CatalogService {
     private final TaskRepository taskRepository;
     private final WorkAssignmentRepository workAssignmentRepository;
     private final TimelineService timelineService;
+    private final com.orvix.api.billing.service.EntitlementService entitlementService;
 
     public CatalogService(CompanyRepository companyRepository,
                           CompanyEnrollmentRepository enrollmentRepository,
                           EngineerAssignmentRepository assignmentRepository,
                           TaskRepository taskRepository,
                           WorkAssignmentRepository workAssignmentRepository,
-                          TimelineService timelineService) {
+                          TimelineService timelineService,
+                          com.orvix.api.billing.service.EntitlementService entitlementService) {
         this.companyRepository = companyRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.assignmentRepository = assignmentRepository;
         this.taskRepository = taskRepository;
         this.workAssignmentRepository = workAssignmentRepository;
+        this.entitlementService = entitlementService;
         this.timelineService = timelineService;
     }
 
@@ -63,6 +66,7 @@ public class CatalogService {
         if (enrollmentRepository.findByUserId(userId).isPresent()) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "User is already enrolled in a company.");
         }
+        entitlementService.requireCompanyAccess(userId, companyId);
 
         CompanyEnrollment enrollment = new CompanyEnrollment(
                 UUID.randomUUID(),

@@ -115,6 +115,7 @@ export function ConfirmAction({
   destructive = false,
   reasonLabel,
   onConfirm,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -124,6 +125,8 @@ export function ConfirmAction({
   destructive?: boolean;
   reasonLabel?: string;
   onConfirm: (reason: string) => Promise<void>;
+  /** Extra fields, shown above the reason. */
+  children?: React.ReactNode;
 }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,6 +163,7 @@ export function ConfirmAction({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         {needsReason && (
           <FieldGroup>
             <Field>

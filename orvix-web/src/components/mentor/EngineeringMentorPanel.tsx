@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { PlanRequiredAlert, isPlanRequired } from '@/components/billing/PlanRequiredAlert';
 import { fetchWithAuth } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -86,6 +87,7 @@ export default function EngineeringMentorPanel({
   const busy = loading || (Boolean(assignmentId) && loadedKey !== sessionKey);
   const [hintLoading, setHintLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [planRequired, setPlanRequired] = useState(false);
   const [quota, setQuota] = useState<MentorQuota | null>(null);
   const unavailable = quota !== null && !quota.available;
   const outOfReplies = quota?.limit != null && quota.used >= quota.limit;
@@ -167,6 +169,7 @@ export default function EngineeringMentorPanel({
       setSession(updatedSession);
       setMessages(updatedSession.messages || []);
     } catch (err: unknown) {
+      setPlanRequired(isPlanRequired(err));
       setError((err instanceof Error && err.message) || "The mentor couldn't answer. Try again.");
     } finally {
       setLoading(false);
@@ -187,6 +190,7 @@ export default function EngineeringMentorPanel({
       setSession((prev) => (prev ? { ...prev, currentHintLevel: hintRes.hintLevel } : null));
       setMessages((prev) => [...prev, hintRes.hintMessage]);
     } catch (err: unknown) {
+      setPlanRequired(isPlanRequired(err));
       setError((err instanceof Error && err.message) || "Couldn't get a hint. Try again.");
     } finally {
       setHintLoading(false);
@@ -286,7 +290,8 @@ export default function EngineeringMentorPanel({
           </span>
         )}
 
-        {error && !unavailable && (
+        {error && !unavailable && planRequired && <PlanRequiredAlert message={error} />}
+        {error && !unavailable && !planRequired && (
           <div className="type-small flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-destructive">
             <span>{error}</span>
             <Button variant="ghost" size="icon-xs" onClick={() => setError(null)} aria-label="Dismiss error">

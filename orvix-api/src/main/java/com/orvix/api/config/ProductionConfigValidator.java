@@ -89,6 +89,17 @@ public class ProductionConfigValidator {
             log.warn("Orvix Meet is DISABLED (orvix.meet.enabled=false): meeting tokens will not be issued.");
         }
 
+        if ("paystack".equals(get("orvix.billing.provider"))) {
+            requireSecret(problems, "orvix.billing.paystack.secret-key", 20);
+            String key = get("orvix.billing.paystack.secret-key");
+            if (key != null && key.startsWith("sk_test_")) {
+                log.warn("Paystack is using a TEST secret key: no real money moves.");
+            }
+            if (isBlank(get("orvix.billing.paystack.plan-pro-ngn")) && isBlank(get("orvix.billing.paystack.plan-pro-usd"))) {
+                problems.add("orvix.billing.provider=paystack needs at least one Pro plan code (PAYSTACK_PLAN_PRO_NGN / _USD)");
+            }
+        }
+
         String mentorProvider = get("orvix.mentor.provider");
         if ("mock".equals(mentorProvider)) {
             problems.add("orvix.mentor.provider=mock serves scripted replies; use claude or none in production");

@@ -101,6 +101,24 @@ orvix:
     max-retries: ${ORVIX_MENTOR_MAX_RETRIES:2}
     # Mentor replies per engineer per calendar month (UTC); 0 = unlimited.
     monthly-limit: ${ORVIX_MENTOR_MONTHLY_LIMIT:150}
+  billing:
+    # "none" (default: nobody can subscribe and nothing is restricted) or "paystack".
+    provider: ${ORVIX_BILLING_PROVIDER:none}
+    # When Free-tier limits begin (ISO-8601, e.g. 2026-12-01T00:00:00+01:00). Until then everyone keeps
+    # full access and the web app announces the date (the Terms promise notice before paid plans).
+    paid-plans-start: ${ORVIX_PAID_PLANS_START:}
+    paystack:
+      secret-key: ${PAYSTACK_SECRET_KEY:}
+      # Plan codes from the Paystack dashboard (Payments -> Plans), one per currency on sale.
+      plan-pro-ngn: ${PAYSTACK_PLAN_PRO_NGN:}
+      plan-pro-usd: ${PAYSTACK_PLAN_PRO_USD:}
+    # Shown to engineers; must match the Paystack plans' amounts (minor units: kobo, cents).
+    pro-price-ngn-minor: ${ORVIX_PRO_PRICE_NGN_MINOR:1000000}
+    pro-price-usd-minor: ${ORVIX_PRO_PRICE_USD_MINOR:1000}
+    free:
+      mentor-replies: ${ORVIX_FREE_MENTOR_REPLIES:30}
+    pro:
+      mentor-replies: ${ORVIX_PRO_MENTOR_REPLIES:300}
   scheduling:
     calendly:
       # Webhook signing key from Calendly's webhook subscription. Unset = the scheduling webhook is disabled.

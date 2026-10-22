@@ -47,6 +47,7 @@ public class AdminUserService {
     private final IdentityService identityService;
     private final GitHubConnectionRepository gitHubConnectionRepository;
     private final MentorUsageRepository mentorUsageRepository;
+    private final com.orvix.api.billing.repository.SubscriptionRepository subscriptionRepository;
     // Admin-only queries live in their own repositories: several unit tests implement the main
     // repositories by hand, and admin reporting should not force changes on them.
     private final AdminUserQueries userQueries;
@@ -57,7 +58,8 @@ public class AdminUserService {
                             AuditLogRepository auditLogRepository, AuditService auditService, IdentityService identityService,
                             GitHubConnectionRepository gitHubConnectionRepository, MentorUsageRepository mentorUsageRepository,
                             AdminUserQueries userQueries, AdminSessionQueries sessionQueries,
-                            AdminIncidentQueries incidentQueries) {
+                            AdminIncidentQueries incidentQueries,
+                            com.orvix.api.billing.repository.SubscriptionRepository subscriptionRepository) {
         this.access = access;
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -69,6 +71,7 @@ public class AdminUserService {
         this.userQueries = userQueries;
         this.sessionQueries = sessionQueries;
         this.incidentQueries = incidentQueries;
+        this.subscriptionRepository = subscriptionRepository;
     }
 
     /**
@@ -121,12 +124,14 @@ public class AdminUserService {
                 cb.equal(root.get("targetType"), "USER"), cb.equal(root.get("targetId"), userId));
         List<AuditLog> activity = auditLogRepository.findAll(byUser, ten).getContent();
         List<AuditLog> adminActions = auditLogRepository.findAll(aboutUser, ten).getContent();
+        var pro = subscriptionRepository.findByUserId(userId).filter(s -> s.isPro(OffsetDateTime.now())).orElse(null);
 
         return new UserDetail(row(user), user.getSuspendedAt(), user.getSuspendedReason(), lastSignIn, github,
                 mentorUsageRepository.countByUserIdAndCreatedAtGreaterThanEqual(userId, monthStart),
                 mentorUsageRepository.sumCostMicrosByUserId(userId),
                 sessionQueries.countByEngineerId(userId),
                 incidentQueries.countByUserId(userId),
+                pro == null ? null : pro.getProvider().name(), pro == null ? null : pro.getCurrentPeriodEnd(),
                 auditRows(activity), auditRows(adminActions));
     }
 

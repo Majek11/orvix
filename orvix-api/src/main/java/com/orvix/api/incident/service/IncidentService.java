@@ -31,7 +31,8 @@ public class IncidentService {
                            IncidentHypothesisRepository hypothesisRepository,
                            IncidentNoteRepository noteRepository,
                            IncidentPostmortemRepository postmortemRepository,
-                           CompetencyService competencyService) {
+                           CompetencyService competencyService,
+                           com.orvix.api.billing.service.EntitlementService entitlementService) {
         this.scenarioRepository = scenarioRepository;
         this.evidenceRepository = evidenceRepository;
         this.incidentRepository = incidentRepository;
@@ -39,7 +40,10 @@ public class IncidentService {
         this.noteRepository = noteRepository;
         this.postmortemRepository = postmortemRepository;
         this.competencyService = competencyService;
+        this.entitlementService = entitlementService;
     }
+
+    private final com.orvix.api.billing.service.EntitlementService entitlementService;
 
     public List<IncidentScenarioResponse> getAvailableScenarios(UUID companyId) {
         List<IncidentScenario> scenarios;
@@ -60,6 +64,8 @@ public class IncidentService {
 
         Incident incident = incidentRepository.findByUserIdAndScenarioId(userId, scenarioId)
                 .orElseGet(() -> {
+                    // Free accounts start new work only in their one company; existing incidents stay open to them.
+                    entitlementService.requireCompanyAccess(userId, scenario.getCompanyId());
                     Incident newIncident = new Incident(
                             UUID.randomUUID(),
                             userId,

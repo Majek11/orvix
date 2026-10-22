@@ -29,6 +29,7 @@ const PROTECTED_PREFIXES = [
   '/onboarding',
   '/meet',
   '/admin',
+  '/billing',
 ];
 
 const AUTH_PATHS = ['/login'];

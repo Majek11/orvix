@@ -92,6 +92,7 @@ export const APP_NAV: AppNavSection[] = [
       { href: "/admin", label: "Overview", description: "Users, AI mentor usage and sessions at a glance", exact: true },
       { href: "/admin/users", label: "Users", description: "Find accounts, change roles, suspend or sign out" },
       { href: "/admin/sessions", label: "Mentor sessions", description: "Booked sessions; cancel one if needed" },
+      { href: "/admin/billing", label: "Billing", description: "Subscriptions, payments and granted Pro" },
       { href: "/admin/mentors", label: "Mentor approvals", description: "Approve mentor profiles" },
       { href: "/admin/audit", label: "Audit log", description: "Who did what, and to whom" },
       { href: "/admin/integrations", label: "Integrations", description: "External services and credentials" },

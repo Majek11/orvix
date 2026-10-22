@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronRight, Siren } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { PlanRequiredAlert, isPlanRequired } from "@/components/billing/PlanRequiredAlert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -66,6 +68,7 @@ export default function IncidentsPage() {
   const [myIncidents, setMyIncidents] = useState<UserIncident[]>([]);
   const [loading, setLoading] = useState(true);
   const [startingScenarioId, setStartingScenarioId] = useState<string | null>(null);
+  const [startError, setStartError] = useState<{ message: string; planRequired: boolean } | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -87,13 +90,17 @@ export default function IncidentsPage() {
 
   const handleStartIncident = async (scenarioId: string) => {
     setStartingScenarioId(scenarioId);
+    setStartError(null);
     try {
       const incident = await fetchWithAuth(`/incidents/start/${scenarioId}`, {
         method: "POST",
       });
       router.push(`/incidents/${incident.id}`);
     } catch (err) {
-      console.error("Failed to start incident:", err);
+      setStartError({
+        message: (err instanceof Error && err.message) || "Couldn't start the incident. Try again.",
+        planRequired: isPlanRequired(err),
+      });
       setStartingScenarioId(null);
     }
   };
@@ -124,6 +131,14 @@ export default function IncidentsPage() {
   return (
     <PageBody>
       {header}
+      {startError &&
+        (startError.planRequired ? (
+          <PlanRequiredAlert message={startError.message} />
+        ) : (
+          <Alert variant="destructive">
+            <AlertDescription>{startError.message}</AlertDescription>
+          </Alert>
+        ))}
 
       {active.length > 0 && (
         <section className="flex flex-col gap-3">

@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @Component
 public class IntegrationSignals {
 
-    public enum Source { LIVEKIT_WEBHOOK, GITHUB_WEBHOOK, CALENDLY_WEBHOOK, WEB_PROXY }
+    public enum Source { LIVEKIT_WEBHOOK, GITHUB_WEBHOOK, CALENDLY_WEBHOOK, PAYSTACK_WEBHOOK, WEB_PROXY }
 
     public record Snapshot(Instant lastAccepted, long accepted, Instant lastRejected, long rejected) {
         /** Rejections that happened after the last success: the integration is currently misconfigured. */

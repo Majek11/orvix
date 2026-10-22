@@ -6,6 +6,9 @@ import com.orvix.api.config.ProductionConfigValidator;
 import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.billing.paystack.PaystackClient;
+import com.orvix.api.billing.paystack.PaystackException;
+import com.orvix.api.billing.service.BillingSettings;
 import com.orvix.api.mentor.provider.EngineeringIntelligenceProvider;
 import com.orvix.api.mentor.provider.MentorUnavailableException;
 import com.orvix.api.mentorship.service.LiveKitRoomService;
@@ -66,6 +69,8 @@ public class IntegrationStatusService {
     private final UserRepository userRepository;
     private final LiveKitRoomService meetProvider;
     private final EngineeringIntelligenceProvider mentorProvider;
+    private final ObjectProvider<PaystackClient> paystack;
+    private final ObjectProvider<BillingSettings> billing;
     private final IntegrationSignals signals;
     private final ObjectProvider<JavaMailSender> mailSender;
     private final ObjectProvider<JdbcTemplate> jdbc;
@@ -78,6 +83,8 @@ public class IntegrationStatusService {
                                     UserRepository userRepository,
                                     LiveKitRoomService meetProvider,
                                     EngineeringIntelligenceProvider mentorProvider,
+                                    ObjectProvider<PaystackClient> paystack,
+                                    ObjectProvider<BillingSettings> billing,
                                     IntegrationSignals signals,
                                     ObjectProvider<JavaMailSender> mailSender,
                                     ObjectProvider<JdbcTemplate> jdbc,
@@ -89,6 +96,8 @@ public class IntegrationStatusService {
         this.userRepository = userRepository;
         this.meetProvider = meetProvider;
         this.mentorProvider = mentorProvider;
+        this.paystack = paystack;
+        this.billing = billing;
         this.signals = signals;
         this.mailSender = mailSender;
         this.jdbc = jdbc;
@@ -119,6 +128,7 @@ public class IntegrationStatusService {
             case "email" -> checkEmail(base);
             case "meet" -> checkMeet(base);
             case "ai_mentor" -> checkMentor(base);
+            case "payments" -> checkPayments(base);
             case "github_oauth" -> checkGitHubOAuth(base);
             case "error_monitoring" -> checkErrorMonitoring(base);
             default -> base;
@@ -166,6 +176,7 @@ public class IntegrationStatusService {
         all.add(githubWebhook(api));
         all.add(meet(api));
         all.add(aiMentor());
+        all.add(payments(api));
         all.add(calendly(api));
         all.add(errorMonitoring());
         return all;
@@ -323,6 +334,34 @@ public class IntegrationStatusService {
         };
     }
 
+    private IntegrationStatus payments(String api) {
+        BillingSettings settings = billing.getIfAvailable();
+        Map<String, String> details = new LinkedHashMap<>();
+        put(details, "webhookUrl", api == null ? null : api + "/api/v1/billing/paystack/webhook");
+        put(details, "planNGN", get("orvix.billing.paystack.plan-pro-ngn"));
+        put(details, "planUSD", get("orvix.billing.paystack.plan-pro-usd"));
+        put(details, "paidPlansStart", get("orvix.billing.paid-plans-start"));
+        IntegrationSignals.Snapshot traffic = signals.snapshot(IntegrationSignals.Source.PAYSTACK_WEBHOOK);
+        addTraffic(details, "webhooks", traffic);
+        List<String> vars = List.of("ORVIX_BILLING_PROVIDER=paystack", "PAYSTACK_SECRET_KEY", "PAYSTACK_PLAN_PRO_NGN",
+                "PAYSTACK_PLAN_PRO_USD", "ORVIX_PAID_PLANS_START");
+        IntegrationStatus base = new IntegrationStatus("payments", "Payments (Paystack)", State.CONFIGURED, false,
+                "Engineers can subscribe to Pro. No signed Paystack webhook has arrived since this server started: set the "
+                        + "webhook URL below in Paystack (Settings -> API Keys & Webhooks), or renewals are not recorded.",
+                vars, details, true);
+        if (settings == null || !"paystack".equals(settings.provider())) {
+            return base.with(State.OFF, "Not configured. Nobody can subscribe, and nothing is restricted.");
+        }
+        if (!settings.available()) {
+            return base.with(State.MISCONFIGURED, "Paystack is selected but the secret key or the Pro plan codes are missing.");
+        }
+        String key = get("orvix.billing.paystack.secret-key");
+        if (isProd() && key != null && key.startsWith("sk_test_")) {
+            put(details, "mode", "TEST: no real money moves");
+        }
+        return withWebhookTraffic(base, traffic, "Paystack", "PAYSTACK_SECRET_KEY");
+    }
+
     private IntegrationStatus calendly(String api) {
         Map<String, String> details = new LinkedHashMap<>();
         put(details, "webhookUrl", api == null ? null : api + "/api/v1/integrations/scheduling/webhook");
@@ -399,6 +438,17 @@ public class IntegrationStatusService {
             mentorProvider.checkConnection();
             return base.with(State.OK, "Anthropic accepted the API key and knows the model.");
         } catch (MentorUnavailableException e) {
+            return base.with(State.FAILING, e.getMessage());
+        }
+    }
+
+    private IntegrationStatus checkPayments(IntegrationStatus base) {
+        PaystackClient client = paystack.getIfAvailable();
+        if (client == null) return base;
+        try {
+            client.checkConnection();
+            return base.with(State.OK, "Paystack accepted the secret key.");
+        } catch (PaystackException e) {
             return base.with(State.FAILING, e.getMessage());
         }
     }

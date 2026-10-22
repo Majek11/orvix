@@ -18,6 +18,7 @@ public final class AdminDtos {
                              LocalDateTime lastSignInAt, String githubUsername,
                              long mentorRepliesThisMonth, long mentorCostMicrosAllTime,
                              long sessionsBookedAsEngineer, long incidentsStarted,
+                             String proSource, OffsetDateTime proUntil,
                              List<AuditRow> recentActivity, List<AuditRow> adminActions) {}
 
     public record AuditRow(UUID id, LocalDateTime createdAt, UUID actorId, String actorEmail, String event,

@@ -6,7 +6,8 @@ import com.orvix.api.mentor.provider.CompletionResponse;
 import com.orvix.api.mentor.repository.MentorUsageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import com.orvix.api.billing.service.EntitlementService;
+import com.orvix.api.billing.service.PlanRequiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,7 +21,7 @@ import java.util.UUID;
 
 /**
  * Records every mentor reply with its token usage and cost, and enforces the monthly reply quota
- * (calendar month, UTC). A limit of 0 means unlimited.
+ * (calendar month, UTC), which depends on the user's plan (EntitlementService). A limit of 0 means unlimited.
  */
 @Service
 public class MentorUsageService {
@@ -44,28 +45,30 @@ public class MentorUsageService {
     }
 
     private final MentorUsageRepository repository;
-    private final int monthlyLimit;
+    private final EntitlementService entitlements;
 
-    public MentorUsageService(MentorUsageRepository repository,
-                              @Value("${orvix.mentor.monthly-limit:150}") int monthlyLimit) {
+    public MentorUsageService(MentorUsageRepository repository, EntitlementService entitlements) {
         this.repository = repository;
-        this.monthlyLimit = monthlyLimit;
+        this.entitlements = entitlements;
     }
 
     public Quota quota(UUID userId) {
         OffsetDateTime monthStart = OffsetDateTime.now(ZoneOffset.UTC)
                 .withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
         long used = repository.countByUserIdAndCreatedAtGreaterThanEqual(userId, monthStart);
-        return new Quota(used, monthlyLimit, monthStart.plusMonths(1));
+        return new Quota(used, entitlements.mentorRepliesPerMonth(userId), monthStart.plusMonths(1));
     }
 
     /** @throws ResponseStatusException 429 when this month's replies are used up */
     public void checkQuota(UUID userId) {
         Quota quota = quota(userId);
         if (!quota.unlimited() && quota.used() >= quota.limit()) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "You've used all " + quota.limit() + " mentor replies for this month. They reset on "
-                            + quota.resetsAt().format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)) + ".");
+            String message = "You've used all " + quota.limit() + " mentor replies for this month. They reset on "
+                    + quota.resetsAt().format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)) + ".";
+            if (entitlements.tier(userId) == EntitlementService.Tier.FREE) {
+                throw new PlanRequiredException(message + " Pro includes " + entitlements.proMentorReplies() + " a month.");
+            }
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, message);
         }
     }
 
