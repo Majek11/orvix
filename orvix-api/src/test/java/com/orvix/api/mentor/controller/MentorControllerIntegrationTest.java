@@ -105,7 +105,7 @@ class MentorControllerIntegrationTest {
                 .header("Authorization", tokenA))
                 .andExpect(status().isCreated());
 
-        UUID activeAssignmentId = assignmentRepository.findByUserId(engineerA.getId()).orElseThrow().getWorkAssignmentId();
+        UUID activeAssignmentId = assignmentRepository.findActiveByUserId(engineerA.getId()).orElseThrow().getWorkAssignmentId();
 
         // 1. Create BEFORE_WORK Mentor Session
         CreateMentorSessionRequest sessionReq = new CreateMentorSessionRequest(activeAssignmentId, MentorMode.BEFORE_WORK);
@@ -220,7 +220,7 @@ class MentorControllerIntegrationTest {
     @Test
     void workspaceCanOpenTheMentorWithTheEngineersOwnAssignmentId() throws Exception {
         UUID workAssignmentId = enrollAndGetAssignment(tokenA, engineerA);
-        UUID engineerAssignmentId = assignmentRepository.findByUserId(engineerA.getId()).orElseThrow().getId();
+        UUID engineerAssignmentId = assignmentRepository.findActiveByUserId(engineerA.getId()).orElseThrow().getId();
 
         String viaWorkspace = openSession(tokenA, engineerAssignmentId, MentorMode.BEFORE_WORK);
         assertEquals(viaWorkspace, openSession(tokenA, workAssignmentId, MentorMode.BEFORE_WORK));
@@ -236,7 +236,7 @@ class MentorControllerIntegrationTest {
         mockMvc.perform(post("/api/v1/journey/companies/00000000-0000-0000-0000-000000000001/enroll")
                         .header("Authorization", token))
                 .andExpect(status().isCreated());
-        return assignmentRepository.findByUserId(user.getId()).orElseThrow().getWorkAssignmentId();
+        return assignmentRepository.findActiveByUserId(user.getId()).orElseThrow().getWorkAssignmentId();
     }
 
     private String openSession(String token, UUID assignmentId, MentorMode mode) throws Exception {

@@ -16,6 +16,13 @@ public class CompletionRequirement {
 
     public CompletionRequirement() {}
 
+    public CompletionRequirement(UUID workAssignmentId, String requirementType, String description) {
+        this.id = UUID.randomUUID();
+        this.workAssignmentId = workAssignmentId;
+        this.requirementType = requirementType;
+        this.description = description;
+    }
+
     public UUID getId() { return id; }
     public UUID getWorkAssignmentId() { return workAssignmentId; }
     public String getRequirementType() { return requirementType; }

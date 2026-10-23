@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, GitPullRequest, MessageSquare } from "lucide-react";
+import { ArrowRight, Check, CheckCircle2, GitPullRequest, MessageSquare } from "lucide-react";
 import { PageBody } from "@/components/app/PageHeader";
 import { GitHubWorkflowManager } from "@/components/github/GitHubWorkflowManager";
 import { EngineerReviewPanel } from "@/components/review/EngineerReviewPanel";
@@ -54,6 +54,8 @@ interface WorkspaceData {
     engineeringNotes: string[];
     completionRequirements: string[];
   };
+  /** currentFinished: approved or merged. nextTitle: the ticket "Start next ticket" gives, or null when none is left. */
+  next?: { currentFinished: boolean; nextTitle: string | null };
 }
 
 type WorkspaceTab = "spec" | "repo" | "workflow" | "mentor";
@@ -64,7 +66,25 @@ export default function WorkspacePage() {
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("spec");
   const [completedCriteria, setCompletedCriteria] = useState<Record<number, boolean>>({});
+  const [startingNext, setStartingNext] = useState(false);
+  const [nextError, setNextError] = useState("");
   const router = useRouter();
+
+  const startNextTicket = async () => {
+    setStartingNext(true);
+    setNextError("");
+    try {
+      const res = await fetchWithAuth<WorkspaceData>("/journey/workspace/next", { method: "POST" });
+      setData(res);
+      setCompletedCriteria({});
+      setActiveTab("spec");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      setNextError((err instanceof Error && err.message) || "Your next ticket couldn't be started.");
+    } finally {
+      setStartingNext(false);
+    }
+  };
 
   useEffect(() => {
     fetchWithAuth('/journey/workspace')
@@ -121,7 +141,40 @@ export default function WorkspacePage() {
   const percentDone = totalCriteria ? Math.round((doneCriteriaCount / totalCriteria) * 100) : 0;
 
   return (
-    <PageBody>
+    // Keyed by assignment: moving to the next ticket remounts the PR, review and mentor panels.
+    <PageBody key={data.id}>
+      {data.next?.currentFinished && (
+        <Alert className="border-success/40">
+          <CheckCircle2 className="text-success" />
+          <AlertTitle>This ticket is done</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            {data.next.nextTitle ? (
+              <>
+                <span>
+                  Your next ticket at {data.company.name} is ready: <span className="font-medium text-foreground">{data.next.nextTitle}</span>
+                </span>
+                <Button className="self-start" onClick={startNextTicket} disabled={startingNext}>
+                  {startingNext ? "Starting…" : "Start next ticket"}
+                  <ArrowRight data-icon="inline-end" />
+                </Button>
+                {nextError && <span className="text-destructive">{nextError}</span>}
+              </>
+            ) : (
+              <>
+                <span>
+                  You&apos;ve finished every ticket at {data.company.name} for now. New tickets are on the way; meanwhile, try a
+                  scenario or a production incident.
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <Link href="/experiences" className={buttonVariants({ variant: "outline", size: "sm" })}>Scenarios</Link>
+                  <Link href="/incidents" className={buttonVariants({ variant: "outline", size: "sm" })}>Incidents</Link>
+                </span>
+              </>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Assignment header */}
       <div className="flex flex-col gap-4 border-b pb-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">

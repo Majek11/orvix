@@ -43,7 +43,7 @@ public class SimulationService {
 
     @Transactional(readOnly = true)
     public SimulationResponse getOrCreateSimulation(UUID userId) {
-        EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
+        EngineerAssignment assignment = assignmentRepository.findActiveByUserId(userId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active simulation assignment found. Please enter a simulation first."));
 
         if (assignment.getWorkAssignmentId() != null) {

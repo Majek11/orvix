@@ -6,5 +6,13 @@ import java.util.UUID;
 import java.util.Optional;
 
 public interface EngineerAssignmentRepository extends JpaRepository<EngineerAssignment, UUID> {
-    Optional<EngineerAssignment> findByUserId(UUID userId);
+
+    Optional<EngineerAssignment> findFirstByUserIdAndStatusOrderByAssignedAtDesc(UUID userId, String status);
+
+    /** The ticket the engineer is working on now. Finished tickets are COMPLETED (one ACTIVE per user, V44). */
+    default Optional<EngineerAssignment> findActiveByUserId(UUID userId) {
+        return findFirstByUserIdAndStatusOrderByAssignedAtDesc(userId, "ACTIVE");
+    }
+
+    long countByWorkAssignmentId(UUID workAssignmentId);
 }

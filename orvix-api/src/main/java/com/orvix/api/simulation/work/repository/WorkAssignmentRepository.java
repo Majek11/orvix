@@ -8,9 +8,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface WorkAssignmentRepository extends JpaRepository<WorkAssignment, UUID> {
-    @Query("SELECT wa FROM WorkAssignment wa JOIN Sprint s ON wa.sprintId = s.id JOIN Team tm ON s.teamId = tm.id WHERE tm.companyId = :companyId AND wa.id NOT IN (SELECT ea.workAssignmentId FROM EngineerAssignment ea WHERE ea.userId = :userId AND ea.workAssignmentId IS NOT NULL) ORDER BY wa.id ASC LIMIT 1")
+    @Query("SELECT wa FROM WorkAssignment wa JOIN Sprint s ON wa.sprintId = s.id JOIN Team tm ON s.teamId = tm.id WHERE tm.companyId = :companyId AND wa.publication = 'PUBLISHED' AND wa.id NOT IN (SELECT ea.workAssignmentId FROM EngineerAssignment ea WHERE ea.userId = :userId AND ea.workAssignmentId IS NOT NULL) ORDER BY wa.sequence ASC, wa.createdAt ASC, wa.id ASC LIMIT 1")
     Optional<WorkAssignment> findFirstUnassignedWorkAssignmentForUser(@Param("companyId") UUID companyId, @Param("userId") UUID userId);
 
-    @Query("SELECT wa FROM WorkAssignment wa JOIN Sprint s ON wa.sprintId = s.id JOIN Team tm ON s.teamId = tm.id WHERE tm.companyId = :companyId AND wa.status = :status ORDER BY wa.id ASC LIMIT 1")
+    @Query("SELECT wa FROM WorkAssignment wa JOIN Sprint s ON wa.sprintId = s.id JOIN Team tm ON s.teamId = tm.id WHERE tm.companyId = :companyId AND wa.status = :status AND wa.publication = 'PUBLISHED' ORDER BY wa.sequence ASC, wa.createdAt ASC, wa.id ASC LIMIT 1")
     Optional<WorkAssignment> findFirstAvailableWorkAssignmentByCompanyId(@Param("companyId") UUID companyId, @Param("status") String status);
 }

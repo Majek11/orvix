@@ -48,7 +48,7 @@ public class ContributionService {
 
     @Transactional
     public PullRequestResponse submitContribution(UUID userId, SubmitContributionRequest request) {
-        EngineerAssignment assignment = assignmentRepository.findByUserId(userId)
+        EngineerAssignment assignment = assignmentRepository.findActiveByUserId(userId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active assignment found"));
                 
         UUID repositoryId = null;

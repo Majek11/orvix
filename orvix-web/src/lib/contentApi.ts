@@ -1,0 +1,101 @@
+import { fetchWithAuth } from "@/lib/api";
+import { query, type Page } from "@/lib/adminApi";
+
+/** The admin content editor API (/api/v1/admin/content). Every write is audited server-side. */
+
+export type Publication = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export interface TicketRow {
+  id: string;
+  title: string;
+  companyName: string | null;
+  teamName: string | null;
+  sprintTitle: string | null;
+  category: string | null;
+  difficulty: string;
+  sequence: number;
+  publication: Publication;
+  startedBy: number;
+  updatedAt: string | null;
+}
+
+export interface TicketNote {
+  authorRole: string | null;
+  content: string;
+}
+
+export interface TicketRequirement {
+  requirementType: string;
+  description: string;
+}
+
+export interface TicketFields {
+  sprintId: string | null;
+  repositoryId: string | null;
+  categoryId: string | null;
+  title: string;
+  description: string;
+  businessContext: string;
+  engineeringContext: string;
+  requirements: string;
+  estimatedMinutes: number;
+  difficulty: string;
+  sequence: number | null;
+  acceptanceCriteria: string[];
+  notes: TicketNote[];
+  completionRequirements: TicketRequirement[];
+}
+
+export interface TicketDetail extends TicketFields {
+  id: string;
+  companyId: string | null;
+  teamId: string | null;
+  publication: Publication;
+  startedBy: number;
+}
+
+export interface Option {
+  id: string;
+  label: string;
+}
+
+export interface TicketOptions {
+  companies: {
+    id: string;
+    name: string;
+    teams: { id: string; name: string; sprints: Option[] }[];
+    repositories: { id: string; name: string; language: string | null; framework: string | null; productName: string | null }[];
+  }[];
+  categories: Option[];
+  difficulties: string[];
+  requirementTypes: string[];
+}
+
+export const contentApi = {
+  ticketOptions: () => fetchWithAuth<TicketOptions>("/admin/content/tickets/options"),
+  tickets: (p: { q?: string; companyId?: string; publication?: string; page: number }) =>
+    fetchWithAuth<Page<TicketRow>>(`/admin/content/tickets${query({ ...p, size: 25 })}`),
+  ticket: (id: string) => fetchWithAuth<TicketDetail>(`/admin/content/tickets/${id}`),
+  createTicket: (fields: TicketFields) =>
+    fetchWithAuth<TicketDetail>("/admin/content/tickets", { method: "POST", body: JSON.stringify(fields) }),
+  updateTicket: (id: string, fields: TicketFields) =>
+    fetchWithAuth<TicketDetail>(`/admin/content/tickets/${id}`, { method: "PUT", body: JSON.stringify(fields) }),
+  setTicketPublication: (id: string, publication: Publication) =>
+    fetchWithAuth<TicketDetail>(`/admin/content/tickets/${id}/publication`, {
+      method: "POST",
+      body: JSON.stringify({ publication }),
+    }),
+};
+
+export const PUBLICATION_LABEL: Record<Publication, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  ARCHIVED: "Archived",
+};
+
+/** "TESTS_PASSING" -> "Tests passing". */
+export function humanEnum(value: string | null | undefined): string {
+  if (!value) return "";
+  const s = value.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

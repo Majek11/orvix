@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface AcceptanceCriteriaRepository extends JpaRepository<AcceptanceCriteria, UUID> {
     List<AcceptanceCriteria> findByWorkAssignmentIdOrderBySortOrderAsc(UUID workAssignmentId);
+
+    void deleteByWorkAssignmentId(UUID workAssignmentId);
 }

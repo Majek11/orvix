@@ -15,7 +15,7 @@ import { fetchWithAuth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useStoredUserName } from "@/lib/useStoredUserName";
 
-type ActionKind = "INCIDENT" | "REVISION" | "ASSIGNMENT" | "SCENARIO";
+type ActionKind = "INCIDENT" | "REVISION" | "ASSIGNMENT" | "NEXT_TICKET" | "SCENARIO";
 type ItemKind = "PULL_REQUEST" | "DECISION" | "SUBMISSION";
 
 interface TodayData {
@@ -28,6 +28,7 @@ const ACTION_META: Record<ActionKind, { label: string; icon: LucideIcon; badge: 
   INCIDENT: { label: "Incident in progress", icon: Siren, badge: "alert" },
   REVISION: { label: "Changes requested", icon: GitPullRequest, badge: "alert" },
   ASSIGNMENT: { label: "Your assignment", icon: Hammer, badge: "secondary" },
+  NEXT_TICKET: { label: "Next ticket", icon: Hammer, badge: "secondary" },
   SCENARIO: { label: "Next scenario", icon: FileText, badge: "secondary" },
 };
 

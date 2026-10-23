@@ -5,8 +5,14 @@ public record WorkspaceResponse(
     CompanyWorkspaceDTO company,
     ProductWorkspaceDTO product,
     RepositoryWorkspaceDTO repository,
-    WorkAssignmentDTO assignment
+    WorkAssignmentDTO assignment,
+    NextTicketDTO next
 ) {
+    /**
+     * currentFinished: the ticket was approved or merged. nextTitle: what "Start next ticket" gives,
+     * or null when the company has no ticket left for this engineer.
+     */
+    public record NextTicketDTO(boolean currentFinished, String nextTitle) {}
     public record CompanyWorkspaceDTO(String name, String teamName) {}
     public record ProductWorkspaceDTO(String name, String description) {}
     public record RepositoryWorkspaceDTO(String name, String language, String framework) {}

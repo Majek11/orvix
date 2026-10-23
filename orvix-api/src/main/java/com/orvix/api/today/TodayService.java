@@ -24,6 +24,7 @@ import com.orvix.api.review.entity.Review;
 import com.orvix.api.review.repository.ReviewRepository;
 import com.orvix.api.simulation.assignment.entity.EngineerAssignment;
 import com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository;
+import com.orvix.api.simulation.assignment.service.NextTicketService;
 import com.orvix.api.simulation.work.entity.WorkAssignment;
 import com.orvix.api.simulation.work.repository.WorkAssignmentRepository;
 import com.orvix.api.today.TodayResponse.InReviewItem;
@@ -68,6 +69,8 @@ public class TodayService {
     private final DecisionReviewRepository decisionReviewRepository;
     private final ObjectMapper objectMapper;
 
+    private final NextTicketService nextTicketService;
+
     public TodayService(IncidentRepository incidentRepository,
                         IncidentScenarioRepository incidentScenarioRepository,
                         EngineerAssignmentRepository engineerAssignmentRepository,
@@ -79,7 +82,8 @@ public class TodayService {
                         ReviewRepository reviewRepository,
                         ArchitectureDecisionRepository decisionRepository,
                         DecisionReviewRepository decisionReviewRepository,
-                        ObjectMapper objectMapper) {
+                        ObjectMapper objectMapper,
+                        NextTicketService nextTicketService) {
         this.incidentRepository = incidentRepository;
         this.incidentScenarioRepository = incidentScenarioRepository;
         this.engineerAssignmentRepository = engineerAssignmentRepository;
@@ -91,12 +95,13 @@ public class TodayService {
         this.reviewRepository = reviewRepository;
         this.decisionRepository = decisionRepository;
         this.decisionReviewRepository = decisionReviewRepository;
+        this.nextTicketService = nextTicketService;
         this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
     public TodayResponse getToday(UUID userId) {
-        Optional<EngineerAssignment> assignment = engineerAssignmentRepository.findByUserId(userId);
+        Optional<EngineerAssignment> assignment = engineerAssignmentRepository.findActiveByUserId(userId);
         Optional<WorkRepositoryLink> link = assignment.flatMap(a -> linkRepository.findByAssignmentId(a.getId()));
         String assignmentTitle = assignment
                 .flatMap(a -> Optional.ofNullable(a.getWorkAssignmentId()))
@@ -148,6 +153,14 @@ public class TodayService {
                 return new NextAction("ASSIGNMENT", assignmentTitle, "Pick up where you left off on your sprint ticket.",
                         "/journey/workspace", "Continue assignment");
             }
+        }
+
+        // 3b. Ticket finished (or none yet): the next ticket at the engineer's company.
+        Optional<WorkAssignment> nextTicket = nextTicketService.preview(userId);
+        if (nextTicket.isPresent()) {
+            return new NextAction("NEXT_TICKET", nextTicket.get().getTitle(),
+                    "Your last ticket is done. Your next sprint ticket is ready to start in your workspace.",
+                    "/journey/workspace", "Start next ticket");
         }
 
         // 4. The first scenario without a submission.

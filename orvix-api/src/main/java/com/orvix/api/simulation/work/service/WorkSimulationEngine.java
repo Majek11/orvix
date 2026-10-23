@@ -34,6 +34,7 @@ public class WorkSimulationEngine {
     private final TeamRepository teamRepository;
     private final CompanyRepository companyRepository;
     private final ProductRepository productRepository;
+    private final com.orvix.api.simulation.assignment.service.NextTicketService nextTicketService;
 
     public WorkSimulationEngine(WorkAssignmentService workAssignmentService,
                                 AcceptanceCriteriaService acceptanceCriteriaService,
@@ -45,7 +46,8 @@ public class WorkSimulationEngine {
                                 SprintRepository sprintRepository,
                                 TeamRepository teamRepository,
                                 CompanyRepository companyRepository,
-                                ProductRepository productRepository) {
+                                ProductRepository productRepository,
+                                com.orvix.api.simulation.assignment.service.NextTicketService nextTicketService) {
         this.workAssignmentService = workAssignmentService;
         this.acceptanceCriteriaService = acceptanceCriteriaService;
         this.completionService = completionService;
@@ -57,11 +59,12 @@ public class WorkSimulationEngine {
         this.teamRepository = teamRepository;
         this.companyRepository = companyRepository;
         this.productRepository = productRepository;
+        this.nextTicketService = nextTicketService;
     }
 
     @Transactional(readOnly = true)
     public WorkspaceResponse loadWorkSimulation(UUID userId) {
-        EngineerAssignment assignment = engineerAssignmentRepository.findByUserId(userId)
+        EngineerAssignment assignment = engineerAssignmentRepository.findActiveByUserId(userId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "No active simulation assignment found."));
 
         if (assignment.getWorkAssignmentId() == null) {
@@ -98,6 +101,10 @@ public class WorkSimulationEngine {
                         criteria.stream().map(c -> c.getDescription()).toList(),
                         notes.stream().map(n -> n.getAuthorRole() + ": " + n.getContent()).toList(),
                         completionReqs.stream().map(cr -> cr.getDescription()).toList()
+                ),
+                new WorkspaceResponse.NextTicketDTO(
+                        nextTicketService.isCurrentFinished(userId),
+                        nextTicketService.preview(userId).map(WorkAssignment::getTitle).orElse(null)
                 )
         );
     }

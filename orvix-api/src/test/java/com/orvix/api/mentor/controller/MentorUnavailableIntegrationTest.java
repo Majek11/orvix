@@ -58,7 +58,7 @@ class MentorUnavailableIntegrationTest {
         mockMvc.perform(post("/api/v1/journey/companies/00000000-0000-0000-0000-000000000001/enroll")
                         .header("Authorization", token))
                 .andExpect(status().isCreated());
-        UUID assignmentId = assignmentRepository.findByUserId(engineer.getId()).orElseThrow().getWorkAssignmentId();
+        UUID assignmentId = assignmentRepository.findActiveByUserId(engineer.getId()).orElseThrow().getWorkAssignmentId();
 
         mockMvc.perform(post("/api/v1/mentor/sessions").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -21,6 +21,8 @@ public class EngineerAssignment {
     private String status;
     @Column(name = "assigned_at")
     private LocalDateTime assignedAt;
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
 
     public EngineerAssignment() {}
 
@@ -44,4 +46,11 @@ public class EngineerAssignment {
     public UUID getWorkAssignmentId() { return workAssignmentId; }
     public String getStatus() { return status; }
     public LocalDateTime getAssignedAt() { return assignedAt; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+
+    /** The engineer moved on to their next ticket; this one stays in their history. */
+    public void complete() {
+        this.status = "COMPLETED";
+        this.completedAt = LocalDateTime.now();
+    }
 }

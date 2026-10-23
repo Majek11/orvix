@@ -84,7 +84,7 @@ public class MentorWorkContextService {
 
     /** Context sections about the engineer's pull request and reviews; empty if they have none yet. */
     public String describe(UUID userId, UUID workAssignmentId) {
-        Optional<WorkRepositoryLink> linkOpt = engineerAssignmentRepository.findByUserId(userId)
+        Optional<WorkRepositoryLink> linkOpt = engineerAssignmentRepository.findActiveByUserId(userId)
                 .filter(ea -> workAssignmentId.equals(ea.getWorkAssignmentId()))
                 .flatMap(ea -> linkRepository.findByAssignmentId(ea.getId()));
         if (linkOpt.isEmpty()) return "";

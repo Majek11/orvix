@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface EngineeringNoteRepository extends JpaRepository<EngineeringNote, UUID> {
     List<EngineeringNote> findByWorkAssignmentIdOrderBySortOrderAsc(UUID workAssignmentId);
+
+    void deleteByWorkAssignmentId(UUID workAssignmentId);
 }

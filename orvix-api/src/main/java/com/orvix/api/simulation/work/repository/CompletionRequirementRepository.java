@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface CompletionRequirementRepository extends JpaRepository<CompletionRequirement, UUID> {
     List<CompletionRequirement> findByWorkAssignmentId(UUID workAssignmentId);
+
+    void deleteByWorkAssignmentId(UUID workAssignmentId);
 }

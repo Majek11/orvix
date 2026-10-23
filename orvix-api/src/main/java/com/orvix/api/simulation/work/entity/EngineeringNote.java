@@ -18,6 +18,14 @@ public class EngineeringNote {
 
     public EngineeringNote() {}
 
+    public EngineeringNote(UUID workAssignmentId, String content, String authorRole, int sortOrder) {
+        this.id = UUID.randomUUID();
+        this.workAssignmentId = workAssignmentId;
+        this.content = content;
+        this.authorRole = authorRole;
+        this.sortOrder = sortOrder;
+    }
+
     public UUID getId() { return id; }
     public UUID getWorkAssignmentId() { return workAssignmentId; }
     public String getContent() { return content; }
