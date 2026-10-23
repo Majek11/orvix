@@ -253,3 +253,127 @@ export const decisionApi = {
       body: JSON.stringify({ publication }),
     }),
 };
+
+export interface CompanyRow {
+  id: string;
+  name: string;
+  industry: string;
+  tagline: string | null;
+  brandColor: string | null;
+  publication: Publication;
+  teams: number;
+  sprints: number;
+  publishedTickets: number;
+  engineers: number;
+  updatedAt: string | null;
+}
+
+export interface SprintDetail {
+  id: string;
+  title: string;
+  goal: string | null;
+  status: string;
+  startDate: string | null;
+  endDate: string | null;
+  tickets: number;
+}
+
+export interface TeamDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  responsibilities: string | null;
+  currentInitiative: string | null;
+  sprints: SprintDetail[];
+}
+
+export interface RepositoryDetail {
+  id: string;
+  name: string;
+  language: string | null;
+  framework: string | null;
+  tickets: number;
+}
+
+export interface ProductDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  businessPurpose: string | null;
+  targetUsers: string | null;
+  technicalContext: string | null;
+  architectureOverview: string | null;
+  repositories: RepositoryDetail[];
+}
+
+export interface CompanyFields {
+  name: string;
+  industry: string | null;
+  description: string;
+  mission: string;
+  engineeringCulture: string;
+  technicalPhilosophy: string;
+  tagline: string;
+  brandColor: string;
+  headquarters: string;
+  foundedYear: number | null;
+  employeeCount: string | null;
+  stage: string | null;
+  customers: string;
+  techStack: string;
+  values: string;
+}
+
+export interface CompanyDetail extends CompanyFields {
+  id: string;
+  publication: Publication;
+  engineers: number;
+  publishedTickets: number;
+  teams: TeamDetail[];
+  products: ProductDetail[];
+}
+
+export interface CompanyOptions {
+  industries: string[];
+  employeeCounts: string[];
+  stages: string[];
+  sprintStatuses: string[];
+  languages: string[];
+}
+
+export type TeamFields = { name: string; description: string; responsibilities: string; currentInitiative: string };
+export type SprintFields = { title: string; goal: string; status: string; startDate: string | null; endDate: string | null };
+export type ProductFields = {
+  name: string;
+  description: string;
+  businessPurpose: string;
+  targetUsers: string;
+  technicalContext: string;
+  architectureOverview: string;
+};
+export type RepositoryFields = { name: string; language: string; framework: string };
+
+const send = <T,>(path: string, method: string, body?: unknown) =>
+  fetchWithAuth<T>(`/admin/content${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const companyApi = {
+  options: () => fetchWithAuth<CompanyOptions>("/admin/content/companies/options"),
+  list: (p: { q?: string; publication?: string; page: number }) =>
+    fetchWithAuth<Page<CompanyRow>>(`/admin/content/companies${query({ ...p, size: 25 })}`),
+  get: (id: string) => fetchWithAuth<CompanyDetail>(`/admin/content/companies/${id}`),
+  create: (f: CompanyFields) => send<CompanyDetail>("/companies", "POST", f),
+  update: (id: string, f: CompanyFields) => send<CompanyDetail>(`/companies/${id}`, "PUT", f),
+  setPublication: (id: string, publication: Publication) => send<CompanyDetail>(`/companies/${id}/publication`, "POST", { publication }),
+  addTeam: (companyId: string, f: TeamFields) => send<CompanyDetail>(`/companies/${companyId}/teams`, "POST", f),
+  updateTeam: (id: string, f: TeamFields) => send<CompanyDetail>(`/teams/${id}`, "PUT", f),
+  deleteTeam: (id: string) => send<CompanyDetail>(`/teams/${id}`, "DELETE"),
+  addSprint: (teamId: string, f: SprintFields) => send<CompanyDetail>(`/teams/${teamId}/sprints`, "POST", f),
+  updateSprint: (id: string, f: SprintFields) => send<CompanyDetail>(`/sprints/${id}`, "PUT", f),
+  deleteSprint: (id: string) => send<CompanyDetail>(`/sprints/${id}`, "DELETE"),
+  addProduct: (companyId: string, f: ProductFields) => send<CompanyDetail>(`/companies/${companyId}/products`, "POST", f),
+  updateProduct: (id: string, f: ProductFields) => send<CompanyDetail>(`/products/${id}`, "PUT", f),
+  deleteProduct: (id: string) => send<CompanyDetail>(`/products/${id}`, "DELETE"),
+  addRepository: (productId: string, f: RepositoryFields) => send<CompanyDetail>(`/products/${productId}/repositories`, "POST", f),
+  updateRepository: (id: string, f: RepositoryFields) => send<CompanyDetail>(`/repositories/${id}`, "PUT", f),
+  deleteRepository: (id: string) => send<CompanyDetail>(`/repositories/${id}`, "DELETE"),
+};

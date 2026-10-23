@@ -76,7 +76,8 @@ class CatalogControllerIntegrationTest {
         mockMvc.perform(get("/api/v1/journey/catalog")
                 .header("Authorization", tokenA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3)) // PayFlow, StreamBox, MarketHub
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(13))) // every seeded company with live tickets
+                .andExpect(jsonPath("$[?(@.name=='PayFlow')].brand.brandColor").exists())
                 .andExpect(jsonPath("$[0].name").exists());
 
         // Assuming PayFlow is the first one or we can just pick one ID. 

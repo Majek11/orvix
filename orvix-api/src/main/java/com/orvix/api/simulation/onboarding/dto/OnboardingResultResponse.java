@@ -4,5 +4,7 @@ public record OnboardingResultResponse(
     String companyName,
     String role,
     String teamName,
-    String sprintTitle
+    String sprintTitle,
+    String brandColor,
+    String tagline
 ) {}

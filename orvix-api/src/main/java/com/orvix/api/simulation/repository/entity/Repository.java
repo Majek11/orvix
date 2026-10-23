@@ -24,4 +24,17 @@ public class Repository {
     public String getName() { return name; }
     public String getLanguage() { return language; }
     public String getFramework() { return framework; }
+
+    public static Repository create(UUID productId) {
+        Repository r = new Repository();
+        r.id = UUID.randomUUID();
+        r.productId = productId;
+        return r;
+    }
+
+    public void edit(String name, String language, String framework) {
+        this.name = name;
+        this.language = language;
+        this.framework = framework;
+    }
 }

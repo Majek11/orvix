@@ -37,4 +37,21 @@ public class Product {
     public String getTargetUsers() { return targetUsers; }
     public String getTechnicalContext() { return technicalContext; }
     public String getArchitectureOverview() { return architectureOverview; }
+
+    public static Product create(UUID companyId) {
+        Product p = new Product();
+        p.id = UUID.randomUUID();
+        p.companyId = companyId;
+        return p;
+    }
+
+    public void edit(String name, String description, String businessPurpose, String targetUsers,
+                     String technicalContext, String architectureOverview) {
+        this.name = name;
+        this.description = description;
+        this.businessPurpose = businessPurpose;
+        this.targetUsers = targetUsers;
+        this.technicalContext = technicalContext;
+        this.architectureOverview = architectureOverview;
+    }
 }

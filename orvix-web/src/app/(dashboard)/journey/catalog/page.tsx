@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { CompanyMark, companyFacts, type CompanyBrand } from "@/components/company/CompanyMark";
 import { fetchWithAuth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ interface Company {
   name: string;
   industry: string;
   description: string;
+  brand?: CompanyBrand;
 }
 
 export default function CatalogPage() {
@@ -119,16 +121,37 @@ export default function CatalogPage() {
           {companies.map((company) => {
             const isMine = company.id === enrolledId;
             return (
-              <Card key={company.id} className={cn(isMine && "border-primary/50")}>
+              <Card
+                key={company.id}
+                className={cn("border-t-4", isMine && "border-x-primary/50 border-b-primary/50")}
+                // Brand edge: each company's own colour.
+                style={{ borderTopColor: company.brand?.brandColor ?? undefined }}
+              >
                 <CardHeader>
-                  <CardTitle>{company.name}</CardTitle>
-                  <CardDescription className="flex flex-wrap gap-1.5">
+                  <div className="flex items-start gap-3">
+                    <CompanyMark name={company.name} color={company.brand?.brandColor} />
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <CardTitle>{company.name}</CardTitle>
+                      {company.brand?.tagline && <span className="type-small text-muted-foreground">{company.brand.tagline}</span>}
+                    </div>
+                  </div>
+                  <CardDescription className="flex flex-wrap gap-1.5 pt-1">
                     <Badge variant="secondary">{company.industry}</Badge>
                     {isMine && <Badge>Your company</Badge>}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="flex-1">
+                <CardContent className="flex flex-1 flex-col gap-3">
                   <p className="type-body text-muted-foreground">{company.description}</p>
+                  {companyFacts(company.brand) && <p className="type-small text-muted-foreground">{companyFacts(company.brand)}</p>}
+                  {company.brand && company.brand.techStack.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {company.brand.techStack.slice(0, 5).map((t) => (
+                        <Badge key={t} variant="outline" className="font-mono text-[11px]">
+                          {t}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
                 </CardContent>
                 <CardFooter className="flex flex-col items-stretch gap-2">
                   {isMine ? (

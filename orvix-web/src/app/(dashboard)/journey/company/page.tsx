@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CompanyMark, companyFacts, type CompanyBrand } from "@/components/company/CompanyMark";
 import { cn } from "@/lib/utils";
 
 interface CompanyHome {
@@ -19,6 +20,7 @@ interface CompanyHome {
   name: string;
   industry: string;
   description: string;
+  brand?: CompanyBrand;
   mission: string;
   engineeringCulture: string;
   technicalPhilosophy: string;
@@ -118,11 +120,18 @@ export default function CompanyHomePage() {
 
   return (
     <PageBody>
-      <PageHeader
-        title={data.name}
-        description={data.description}
-        actions={<Badge variant="secondary">{data.industry}</Badge>}
-      />
+      <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-start">
+        <CompanyMark name={data.name} color={data.brand?.brandColor} size="lg" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="type-h1">{data.name}</h1>
+            <Badge variant="secondary">{data.industry}</Badge>
+          </div>
+          {data.brand?.tagline && <p className="type-lead text-foreground">{data.brand.tagline}</p>}
+          <p className="type-body max-w-[70ch] text-muted-foreground">{data.description}</p>
+          {companyFacts(data.brand) && <p className="type-small text-muted-foreground">{companyFacts(data.brand)}</p>}
+        </div>
+      </header>
 
       {data.mission && (
         <blockquote className="type-lead max-w-[64ch] border-l-2 border-primary pl-5 text-foreground">
@@ -204,6 +213,42 @@ export default function CompanyHomePage() {
         </div>
 
         <div className="flex flex-col gap-8">
+          {data.brand && (data.brand.customers || data.brand.techStack.length > 0 || data.brand.values.length > 0) && (
+            <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
+              <h2 className="type-h3">At a glance</h2>
+              {data.brand.customers && (
+                <div className="flex flex-col gap-1">
+                  <span className="type-label">Who it serves</span>
+                  <p className="type-small text-muted-foreground">{data.brand.customers}</p>
+                </div>
+              )}
+              {data.brand.techStack.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="type-label">Stack</span>
+                  <div className="flex flex-wrap gap-1">
+                    {data.brand.techStack.map((t) => (
+                      <Badge key={t} variant="outline" className="font-mono text-[11px]">
+                        {t}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {data.brand.values.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <span className="type-label">How we work</span>
+                  <ul className="flex flex-col gap-1.5">
+                    {data.brand.values.map((v) => (
+                      <li key={v} className="type-small flex items-start gap-2">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ backgroundColor: data.brand?.brandColor ?? undefined }} />
+                        {v}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
           <section className="flex flex-col gap-3">
             <h2 className="type-h3">Workspace</h2>
             <Link href="/journey/workspace" className={cn(buttonVariants({ size: "lg" }), "w-full justify-between")}>

@@ -6,5 +6,6 @@ public record CatalogResponse(
     UUID id,
     String name,
     String industry,
-    String description
+    String description,
+    com.orvix.api.company.dto.CompanyBrandDTO brand
 ) {}

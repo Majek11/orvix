@@ -167,7 +167,8 @@ class AdminTicketEditorIntegrationTest {
 
         // Work through the company's published tickets until "TASK-950" comes up.
         String title = null;
-        for (int i = 0; i < 10 && !"TASK-950: Your second ticket".equals(title); i++) {
+        // PayFlow's seeded tickets come first (sequence < 100000); walk through them all.
+        for (int i = 0; i < 40 && !"TASK-950: Your second ticket".equals(title); i++) {
             finish(assignmentRepository.findActiveByUserId(engineer.getId()).orElseThrow());
             as(engineer, get("/api/v1/today"))
                     .andExpect(jsonPath("$.nextAction.kind").value("NEXT_TICKET"))

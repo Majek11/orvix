@@ -14,5 +14,6 @@ public record CompanyHomeDTO(
     TeamSummaryDTO myTeam,
     List<InitiativeSummaryDTO> activeInitiatives,
     List<String> engineeringConstraints,
-    List<HistoryEventDTO> history
+    List<HistoryEventDTO> history,
+    CompanyBrandDTO brand
 ) {}

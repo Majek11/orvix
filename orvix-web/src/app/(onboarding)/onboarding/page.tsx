@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { AuthShell } from "@/components/app/AuthShell";
+import { CompanyMark } from "@/components/company/CompanyMark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -26,8 +27,8 @@ const INTERESTS = [
   "Data Engineering", "Real-time Systems", "Microservices"
 ];
 const INDUSTRIES = [
-  "FinTech", "Healthcare", "Media", "Cloud Infrastructure",
-  "Artificial Intelligence", "E-commerce", "Supply Chain"
+  "FinTech", "Artificial Intelligence", "Healthcare", "E-commerce", "Media", "Cloud Infrastructure",
+  "Supply Chain", "Mobility", "Education", "Cybersecurity", "Energy"
 ];
 const EXPERIENCES = ["Beginner", "Intermediate", "Advanced"];
 
@@ -36,6 +37,8 @@ interface OnboardingResult {
   role?: string;
   teamName?: string;
   sprintTitle?: string;
+  brandColor?: string | null;
+  tagline?: string | null;
 }
 
 export default function OnboardingPage() {
@@ -158,10 +161,14 @@ export default function OnboardingPage() {
             <Sparkles className="size-5" />
           </span>
           <h1 className="type-h1">You&apos;re in</h1>
-          <p className="type-body text-muted-foreground">
-            You&apos;ve joined <span className="font-medium text-foreground">{result?.companyName}</span>. Your first sprint
-            ticket is waiting.
-          </p>
+          <p className="type-body text-muted-foreground">Your first sprint ticket is waiting.</p>
+        </div>
+        <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
+          <CompanyMark name={result?.companyName ?? "?"} color={result?.brandColor} />
+          <div className="flex min-w-0 flex-col">
+            <span className="font-medium text-foreground">{result?.companyName}</span>
+            {result?.tagline && <span className="type-small text-muted-foreground">{result.tagline}</span>}
+          </div>
         </div>
         <dl className="flex flex-col divide-y rounded-xl border bg-card">
           {[

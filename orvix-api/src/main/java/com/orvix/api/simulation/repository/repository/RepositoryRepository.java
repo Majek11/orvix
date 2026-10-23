@@ -10,4 +10,6 @@ import java.util.List;
 public interface RepositoryRepository extends JpaRepository<Repository, UUID> {
     @Query("SELECT r FROM Repository r JOIN Product p ON r.productId = p.id WHERE p.companyId = :companyId")
     List<Repository> findByCompanyId(@Param("companyId") UUID companyId);
+
+    List<Repository> findByProductId(UUID productId);
 }

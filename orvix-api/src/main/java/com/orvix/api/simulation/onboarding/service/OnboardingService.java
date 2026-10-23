@@ -84,22 +84,24 @@ public class OnboardingService {
         timelineService.recordEvent(userId, "COMPLETED_ONBOARDING", profile.getId());
 
         // 2. Recommend Company
-        List<Company> allCompanies = companyRepository.findAll();
+        // Only companies ready for engineers: published, with at least one published ticket.
+        List<Company> allCompanies = companyRepository.findAll().stream()
+                .filter(c -> "PUBLISHED".equals(c.getPublication()))
+                .filter(c -> workAssignmentRepository.existsPublishedTicketForCompany(c.getId()))
+                .toList();
+        // The industry the engineer chose decides first; their technologies break ties (one point per
+        // matching repository, capped so a company with many repositories can't outvote the industry).
         Company recommendedCompany = allCompanies.stream()
-                .max(Comparator.comparingInt(c -> {
+                .max(Comparator.comparingInt((Company c) -> {
                     int score = 0;
                     if (request.industries() != null && request.industries().contains(c.getIndustry())) {
-                        score += 5;
+                        score += 30;
                     }
-                    
                     List<Repository> repos = repositoryRepository.findByCompanyId(c.getId());
-                    for (Repository repo : repos) {
-                        if (matchesTech(request.technologies(), repo)) {
-                            score += 15; // Tech stack match is highly prioritized
-                        }
-                    }
+                    long matching = repos.stream().filter(repo -> matchesTech(request.technologies(), repo)).count();
+                    score += (int) Math.min(matching, 2) * 10;
                     return score;
-                }))
+                }).thenComparing(Company::getName, Comparator.reverseOrder()))
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "No companies available"));
 
         // 3. Determine Role
@@ -149,7 +151,9 @@ public class OnboardingService {
                 recommendedCompany.getName(),
                 role,
                 team.getName(),
-                sprint.getTitle()
+                sprint.getTitle(),
+                recommendedCompany.getBrandColor(),
+                recommendedCompany.getTagline()
         );
     }
     

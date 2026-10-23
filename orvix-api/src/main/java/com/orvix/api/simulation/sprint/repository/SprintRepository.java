@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface SprintRepository extends JpaRepository<Sprint, UUID> {
     List<Sprint> findByTeamIdAndStatus(UUID teamId, String status);
+
+    List<Sprint> findByTeamId(UUID teamId);
 }

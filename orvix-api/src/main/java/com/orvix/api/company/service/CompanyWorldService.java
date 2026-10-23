@@ -30,6 +30,9 @@ public class CompanyWorldService {
     private final ArchitectureComponentRepository componentRepository;
     private final ArchitectureRelationshipRepository relationshipRepository;
     private final CompanyHistoryEventRepository historyRepository;
+    private final com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository assignmentRepository;
+    private final com.orvix.api.simulation.work.repository.WorkAssignmentRepository ticketRepository;
+    private final com.orvix.api.simulation.sprint.repository.SprintRepository sprintRepository;
 
     public CompanyWorldService(
             CompanyEnrollmentRepository enrollmentRepository,
@@ -40,7 +43,13 @@ public class CompanyWorldService {
             EngineeringConstraintRepository constraintRepository,
             ArchitectureComponentRepository componentRepository,
             ArchitectureRelationshipRepository relationshipRepository,
-            CompanyHistoryEventRepository historyRepository) {
+            CompanyHistoryEventRepository historyRepository,
+            com.orvix.api.simulation.assignment.repository.EngineerAssignmentRepository assignmentRepository,
+            com.orvix.api.simulation.work.repository.WorkAssignmentRepository ticketRepository,
+            com.orvix.api.simulation.sprint.repository.SprintRepository sprintRepository) {
+        this.assignmentRepository = assignmentRepository;
+        this.ticketRepository = ticketRepository;
+        this.sprintRepository = sprintRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.companyRepository = companyRepository;
         this.productRepository = productRepository;
@@ -59,13 +68,22 @@ public class CompanyWorldService {
                 .orElseThrow(() -> new IllegalStateException("Company not found."));
     }
 
+    /** The team that owns the engineer's current ticket; the company's first team when there is none. */
+    private Team myTeam(UUID userId, Company company) {
+        return assignmentRepository.findActiveByUserId(userId)
+                .map(a -> a.getWorkAssignmentId())
+                .flatMap(id -> id == null ? java.util.Optional.empty() : ticketRepository.findById(id))
+                .flatMap(w -> sprintRepository.findById(w.getSprintId()))
+                .flatMap(s -> teamRepository.findById(s.getTeamId()))
+                .filter(t -> company.getId().equals(t.getCompanyId()))
+                .orElseGet(() -> teamRepository.findByCompanyId(company.getId()).stream().findFirst().orElse(null));
+    }
+
     @Transactional(readOnly = true)
     public CompanyHomeDTO getCompanyHome(UUID userId) {
         Company company = getEnrolledCompany(userId);
 
-        // My team: first team of the company (future: team membership entity)
-        List<Team> teams = teamRepository.findByCompanyId(company.getId());
-        Team myTeam = teams.isEmpty() ? null : teams.get(0);
+        Team myTeam = myTeam(userId, company);
         TeamSummaryDTO teamDTO = myTeam == null ? null : new TeamSummaryDTO(
                 myTeam.getId(), myTeam.getName(), myTeam.getDescription(),
                 myTeam.getResponsibilities(), myTeam.getCurrentInitiative());
@@ -93,7 +111,7 @@ public class CompanyWorldService {
                 company.getId(), company.getName(), company.getIndustry(),
                 company.getDescription(), company.getMission(),
                 company.getEngineeringCulture(), company.getTechnicalPhilosophy(),
-                teamDTO, initiatives, constraints, history);
+                teamDTO, initiatives, constraints, history, CompanyBrandDTO.of(company));
     }
 
     @Transactional(readOnly = true)
@@ -127,8 +145,7 @@ public class CompanyWorldService {
     @Transactional(readOnly = true)
     public TeamSummaryDTO getMyTeam(UUID userId) {
         Company company = getEnrolledCompany(userId);
-        List<Team> teams = teamRepository.findByCompanyId(company.getId());
-        Team t = teams.isEmpty() ? null : teams.get(0);
+        Team t = myTeam(userId, company);
         if (t == null) throw new IllegalStateException("No team found.");
         return new TeamSummaryDTO(t.getId(), t.getName(), t.getDescription(),
                 t.getResponsibilities(), t.getCurrentInitiative());

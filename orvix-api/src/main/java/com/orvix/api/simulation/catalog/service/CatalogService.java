@@ -49,8 +49,12 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<CatalogResponse> getCatalog() {
+        // Only companies an engineer can actually work at: published, with at least one published ticket.
         return companyRepository.findAll().stream()
-                .map(c -> new CatalogResponse(c.getId(), c.getName(), c.getIndustry(), c.getDescription()))
+                .filter(c -> "PUBLISHED".equals(c.getPublication()))
+                .filter(c -> workAssignmentRepository.existsPublishedTicketForCompany(c.getId()))
+                .sorted(java.util.Comparator.comparing(com.orvix.api.simulation.company.entity.Company::getName))
+                .map(CatalogService::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -58,7 +62,12 @@ public class CatalogService {
     public Optional<CatalogResponse> getEnrolledCompany(UUID userId) {
         return enrollmentRepository.findByUserId(userId)
                 .flatMap(e -> companyRepository.findById(e.getCompanyId()))
-                .map(c -> new CatalogResponse(c.getId(), c.getName(), c.getIndustry(), c.getDescription()));
+                .map(CatalogService::toResponse);
+    }
+
+    private static CatalogResponse toResponse(com.orvix.api.simulation.company.entity.Company c) {
+        return new CatalogResponse(c.getId(), c.getName(), c.getIndustry(), c.getDescription(),
+                com.orvix.api.company.dto.CompanyBrandDTO.of(c));
     }
 
     @Transactional
@@ -66,6 +75,9 @@ public class CatalogService {
         if (enrollmentRepository.findByUserId(userId).isPresent()) {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "User is already enrolled in a company.");
         }
+        companyRepository.findById(companyId)
+                .filter(c -> "PUBLISHED".equals(c.getPublication()))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Company not found."));
         entitlementService.requireCompanyAccess(userId, companyId);
 
         CompanyEnrollment enrollment = new CompanyEnrollment(

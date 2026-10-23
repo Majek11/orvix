@@ -31,4 +31,19 @@ public class Sprint {
     public String getStatus() { return status; }
     public LocalDateTime getStartDate() { return startDate; }
     public LocalDateTime getEndDate() { return endDate; }
+
+    public static Sprint create(UUID teamId) {
+        Sprint s = new Sprint();
+        s.id = UUID.randomUUID();
+        s.teamId = teamId;
+        return s;
+    }
+
+    public void edit(String title, String goal, String status, LocalDateTime startDate, LocalDateTime endDate) {
+        this.title = title;
+        this.goal = goal;
+        this.status = status;
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
 }

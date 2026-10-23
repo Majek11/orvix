@@ -1,6 +1,7 @@
 package com.orvix.api.content;
 
 import com.orvix.api.common.PageResponse;
+import com.orvix.api.content.CompanyDtos.*;
 import com.orvix.api.content.DecisionDtos.DecisionDetail;
 import com.orvix.api.content.DecisionDtos.DecisionOptions;
 import com.orvix.api.content.DecisionDtos.DecisionRequest;
@@ -37,9 +38,11 @@ public class AdminContentController {
     private final AdminScenarioService scenarios;
     private final AdminIncidentService incidents;
     private final AdminDecisionService decisions;
+    private final AdminCompanyService companies;
 
     public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios, AdminIncidentService incidents,
-                                  AdminDecisionService decisions) {
+                                  AdminDecisionService decisions, AdminCompanyService companies) {
+        this.companies = companies;
         this.tickets = tickets;
         this.scenarios = scenarios;
         this.incidents = incidents;
@@ -195,5 +198,106 @@ public class AdminContentController {
     public DecisionDetail setDecisionPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID decisionId,
                                                  @RequestBody PublicationRequest request) {
         return decisions.setPublication(UUID.fromString(adminId), decisionId, request == null ? null : request.publication());
+    }
+
+    // ── Companies, teams, sprints, products, repositories ────────────────────
+
+    @GetMapping("/companies/options")
+    public CompanyOptions companyOptions(@AuthenticationPrincipal String adminId) {
+        return companies.options(UUID.fromString(adminId));
+    }
+
+    @GetMapping("/companies")
+    public PageResponse<CompanyRow> listCompanies(@AuthenticationPrincipal String adminId,
+                                                  @RequestParam(required = false) String q,
+                                                  @RequestParam(required = false) String publication,
+                                                  @RequestParam(defaultValue = "0") int page,
+                                                  @RequestParam(defaultValue = "25") int size) {
+        return companies.list(UUID.fromString(adminId), q, publication, page, size);
+    }
+
+    @GetMapping("/companies/{companyId}")
+    public CompanyDetail getCompany(@AuthenticationPrincipal String adminId, @PathVariable UUID companyId) {
+        return companies.get(UUID.fromString(adminId), companyId);
+    }
+
+    @PostMapping("/companies")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CompanyDetail createCompany(@AuthenticationPrincipal String adminId, @RequestBody CompanyRequest request) {
+        return companies.create(UUID.fromString(adminId), request);
+    }
+
+    @PutMapping("/companies/{companyId}")
+    public CompanyDetail updateCompany(@AuthenticationPrincipal String adminId, @PathVariable UUID companyId,
+                                       @RequestBody CompanyRequest request) {
+        return companies.update(UUID.fromString(adminId), companyId, request);
+    }
+
+    @PostMapping("/companies/{companyId}/publication")
+    public CompanyDetail setCompanyPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID companyId,
+                                               @RequestBody PublicationRequest request) {
+        return companies.setPublication(UUID.fromString(adminId), companyId, request == null ? null : request.publication());
+    }
+
+    @PostMapping("/companies/{companyId}/teams")
+    public CompanyDetail addTeam(@AuthenticationPrincipal String adminId, @PathVariable UUID companyId, @RequestBody TeamRequest request) {
+        return companies.addTeam(UUID.fromString(adminId), companyId, request);
+    }
+
+    @PutMapping("/teams/{teamId}")
+    public CompanyDetail updateTeam(@AuthenticationPrincipal String adminId, @PathVariable UUID teamId, @RequestBody TeamRequest request) {
+        return companies.updateTeam(UUID.fromString(adminId), teamId, request);
+    }
+
+    @DeleteMapping("/teams/{teamId}")
+    public CompanyDetail deleteTeam(@AuthenticationPrincipal String adminId, @PathVariable UUID teamId) {
+        return companies.deleteTeam(UUID.fromString(adminId), teamId);
+    }
+
+    @PostMapping("/teams/{teamId}/sprints")
+    public CompanyDetail addSprint(@AuthenticationPrincipal String adminId, @PathVariable UUID teamId, @RequestBody SprintRequest request) {
+        return companies.addSprint(UUID.fromString(adminId), teamId, request);
+    }
+
+    @PutMapping("/sprints/{sprintId}")
+    public CompanyDetail updateSprint(@AuthenticationPrincipal String adminId, @PathVariable UUID sprintId, @RequestBody SprintRequest request) {
+        return companies.updateSprint(UUID.fromString(adminId), sprintId, request);
+    }
+
+    @DeleteMapping("/sprints/{sprintId}")
+    public CompanyDetail deleteSprint(@AuthenticationPrincipal String adminId, @PathVariable UUID sprintId) {
+        return companies.deleteSprint(UUID.fromString(adminId), sprintId);
+    }
+
+    @PostMapping("/companies/{companyId}/products")
+    public CompanyDetail addProduct(@AuthenticationPrincipal String adminId, @PathVariable UUID companyId, @RequestBody ProductRequest request) {
+        return companies.addProduct(UUID.fromString(adminId), companyId, request);
+    }
+
+    @PutMapping("/products/{productId}")
+    public CompanyDetail updateProduct(@AuthenticationPrincipal String adminId, @PathVariable UUID productId, @RequestBody ProductRequest request) {
+        return companies.updateProduct(UUID.fromString(adminId), productId, request);
+    }
+
+    @DeleteMapping("/products/{productId}")
+    public CompanyDetail deleteProduct(@AuthenticationPrincipal String adminId, @PathVariable UUID productId) {
+        return companies.deleteProduct(UUID.fromString(adminId), productId);
+    }
+
+    @PostMapping("/products/{productId}/repositories")
+    public CompanyDetail addRepository(@AuthenticationPrincipal String adminId, @PathVariable UUID productId,
+                                       @RequestBody RepositoryRequest request) {
+        return companies.addRepository(UUID.fromString(adminId), productId, request);
+    }
+
+    @PutMapping("/repositories/{repositoryId}")
+    public CompanyDetail updateRepository(@AuthenticationPrincipal String adminId, @PathVariable UUID repositoryId,
+                                          @RequestBody RepositoryRequest request) {
+        return companies.updateRepository(UUID.fromString(adminId), repositoryId, request);
+    }
+
+    @DeleteMapping("/repositories/{repositoryId}")
+    public CompanyDetail deleteRepository(@AuthenticationPrincipal String adminId, @PathVariable UUID repositoryId) {
+        return companies.deleteRepository(UUID.fromString(adminId), repositoryId);
     }
 }
