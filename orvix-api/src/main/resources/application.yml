@@ -21,6 +21,14 @@ spring:
     multipart:
       max-request-size: 10MB
       max-file-size: 5MB
+  # JavaMail waits forever by default: an unreachable SMTP server (e.g. a host that blocks the port)
+  # held signup for minutes. These caps make a mail failure cost at most ~10s per stage; the request
+  # still succeeds and the user can resend. Merged with the per-profile spring.mail.properties.
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 # Only the health endpoint is exposed (for the host's health check); no details are disclosed.
 management:
