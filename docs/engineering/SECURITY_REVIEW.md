@@ -87,6 +87,36 @@ New surface, and how it is contained:
     `integrations_ui.py`).
   - Sentry is listed on the privacy page.
 
+## Access-control audit of post-launch features (2026-10-23)
+
+Scope: every API surface added or changed after the audited code was committed (`ecd267d`, 2026-10-22):
+admin console, AI mentor, content editor, companies, starter repositories, next ticket, drop-off funnel,
+public engineering records and peer review. Billing and paid mentor sessions were out of scope.
+
+| ID | Sev | Finding | Fix | Verification |
+|---|---|---|---|---|
+| AC1 | P3 | `POST /mentor/sessions` (and `GET /mentor/sessions/assignment/{id}`) accepted any ticket id, not only tickets the engineer was given. Anyone who knew a ticket's id could open a mentor conversation about it: a draft, another company's, or one their plan doesn't include. The mentor read only the ticket text; another engineer's pull request and diff were never reachable (PR context is loaded from the caller's own active assignment). | The ticket must be one the engineer has an assignment for; otherwise 404. | `MentorControllerIntegrationTest.workspaceCanOpenTheMentorWithTheEngineersOwnAssignmentId` |
+
+Checked and found sound:
+
+- **Admin console** (`/api/v1/admin/**`, including content, mentors and integrations): every controller has
+  `@PreAuthorize("hasRole('ADMIN')")`, method security is on, the role comes from the database on every
+  request, and each service re-checks it through `AdminAccess` (suspended admins are refused). Admins
+  can't change their own role or suspend themselves; role changes and suspensions revoke sessions at once.
+  Any admin can demote or suspend another admin; admin two-factor sign-in is therefore the next priority.
+- **Workspace, next ticket, starter repository**: no client-supplied ids; everything resolves from the
+  caller's active assignment. The next ticket needs the current one finished and only picks PUBLISHED
+  tickets at the engineer's own company.
+- **Draft content**: scenarios, incidents and decisions are filtered on every engineer path (lists,
+  get-by-id, start/propose); ARCHIVED stays open only to engineers who already started it. Company
+  pages are scoped to the one enrolled company (`UNIQUE(user_id)` on enrolments); joining a company
+  requires it to be PUBLISHED and within the engineer's plan.
+- **Identity**: `/auth/me` returns only the caller's own account; suspended accounts can't sign in,
+  refresh, or use an existing access token.
+- **Public records and peer review**: covered by `PublicProfileIntegrationTest` and
+  `PeerReviewIntegrationTest` (opt-in, no email exposure, owner-only rating, round and daily caps,
+  advisory only).
+
 ## Still open
 
 | ID | Sev | Finding | Recommended fix |

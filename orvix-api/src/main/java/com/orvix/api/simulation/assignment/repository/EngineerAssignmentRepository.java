@@ -15,4 +15,7 @@ public interface EngineerAssignmentRepository extends JpaRepository<EngineerAssi
     }
 
     long countByWorkAssignmentId(UUID workAssignmentId);
+
+    /** Whether the engineer has been given this ticket (now or before). */
+    boolean existsByUserIdAndWorkAssignmentId(UUID userId, UUID workAssignmentId);
 }

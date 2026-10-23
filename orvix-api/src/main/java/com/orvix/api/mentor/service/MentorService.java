@@ -240,13 +240,18 @@ public class MentorService {
 
     /**
      * Sessions are keyed by the shared work assignment. The workspace knows the engineer's own
-     * assignment (engineer_assignments) instead, so accept that too, but only the caller's own.
+     * assignment (engineer_assignments) instead, so accept that too, but only the caller's own. A ticket
+     * the engineer was never given (a draft, another company's, a Pro-only one) is refused like a missing one.
      */
     private UUID workAssignmentId(UUID userId, UUID assignmentId) {
-        return engineerAssignmentRepository.findById(assignmentId)
+        UUID ticketId = engineerAssignmentRepository.findById(assignmentId)
                 .filter(ea -> ea.getUserId().equals(userId) && ea.getWorkAssignmentId() != null)
                 .map(ea -> ea.getWorkAssignmentId())
                 .orElse(assignmentId);
+        if (!engineerAssignmentRepository.existsByUserIdAndWorkAssignmentId(userId, ticketId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignment not found.");
+        }
+        return ticketId;
     }
 
     private CompletionResponse ask(CompletionRequest request) {

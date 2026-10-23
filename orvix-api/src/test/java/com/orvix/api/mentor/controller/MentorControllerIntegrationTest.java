@@ -230,6 +230,15 @@ class MentorControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new CreateMentorSessionRequest(engineerAssignmentId, MentorMode.BEFORE_WORK))))
                 .andExpect(status().isNotFound());
+
+        // Nor is a ticket they were never given (a draft, another company's, a Pro-only one): no mentor
+        // session about it, and its sessions list is refused the same way.
+        mockMvc.perform(post("/api/v1/mentor/sessions").header("Authorization", tokenB)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateMentorSessionRequest(workAssignmentId, MentorMode.BEFORE_WORK))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/mentor/sessions/assignment/" + workAssignmentId).header("Authorization", tokenB))
+                .andExpect(status().isNotFound());
     }
 
     private UUID enrollAndGetAssignment(String token, User user) throws Exception {
