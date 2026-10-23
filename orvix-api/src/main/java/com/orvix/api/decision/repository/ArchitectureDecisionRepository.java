@@ -15,6 +15,8 @@ public interface ArchitectureDecisionRepository extends JpaRepository<Architectu
 
     Optional<ArchitectureDecision> findByUserIdAndScenarioId(UUID userId, UUID scenarioId);
 
+    long countByScenarioId(UUID scenarioId);
+
     List<ArchitectureDecision> findByTeamIdOrderBySubmittedAtDesc(UUID teamId);
 
     List<ArchitectureDecision> findByCompanyIdAndStatusOrderBySubmittedAtDesc(UUID companyId, DecisionStatus status);

@@ -1,6 +1,10 @@
 package com.orvix.api.content;
 
 import com.orvix.api.common.PageResponse;
+import com.orvix.api.content.DecisionDtos.DecisionDetail;
+import com.orvix.api.content.DecisionDtos.DecisionOptions;
+import com.orvix.api.content.DecisionDtos.DecisionRequest;
+import com.orvix.api.content.DecisionDtos.DecisionRow;
 import com.orvix.api.content.IncidentDtos.IncidentDetail;
 import com.orvix.api.content.IncidentDtos.IncidentOptions;
 import com.orvix.api.content.IncidentDtos.IncidentRequest;
@@ -32,11 +36,14 @@ public class AdminContentController {
     private final AdminTicketService tickets;
     private final AdminScenarioService scenarios;
     private final AdminIncidentService incidents;
+    private final AdminDecisionService decisions;
 
-    public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios, AdminIncidentService incidents) {
+    public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios, AdminIncidentService incidents,
+                                  AdminDecisionService decisions) {
         this.tickets = tickets;
         this.scenarios = scenarios;
         this.incidents = incidents;
+        this.decisions = decisions;
     }
 
     @GetMapping("/tickets/options")
@@ -149,5 +156,44 @@ public class AdminContentController {
     public IncidentDetail setIncidentPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID incidentId,
                                                  @RequestBody PublicationRequest request) {
         return incidents.setPublication(UUID.fromString(adminId), incidentId, request == null ? null : request.publication());
+    }
+
+    // ── Decisions ────────────────────────────────────────────────────────────
+
+    @GetMapping("/decisions/options")
+    public DecisionOptions decisionOptions(@AuthenticationPrincipal String adminId) {
+        return decisions.options(UUID.fromString(adminId));
+    }
+
+    @GetMapping("/decisions")
+    public PageResponse<DecisionRow> listDecisions(@AuthenticationPrincipal String adminId,
+                                                   @RequestParam(required = false) String q,
+                                                   @RequestParam(required = false) String publication,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "25") int size) {
+        return decisions.list(UUID.fromString(adminId), q, publication, page, size);
+    }
+
+    @GetMapping("/decisions/{decisionId}")
+    public DecisionDetail getDecision(@AuthenticationPrincipal String adminId, @PathVariable UUID decisionId) {
+        return decisions.get(UUID.fromString(adminId), decisionId);
+    }
+
+    @PostMapping("/decisions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DecisionDetail createDecision(@AuthenticationPrincipal String adminId, @RequestBody DecisionRequest request) {
+        return decisions.create(UUID.fromString(adminId), request);
+    }
+
+    @PutMapping("/decisions/{decisionId}")
+    public DecisionDetail updateDecision(@AuthenticationPrincipal String adminId, @PathVariable UUID decisionId,
+                                         @RequestBody DecisionRequest request) {
+        return decisions.update(UUID.fromString(adminId), decisionId, request);
+    }
+
+    @PostMapping("/decisions/{decisionId}/publication")
+    public DecisionDetail setDecisionPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID decisionId,
+                                                 @RequestBody PublicationRequest request) {
+        return decisions.setPublication(UUID.fromString(adminId), decisionId, request == null ? null : request.publication());
     }
 }

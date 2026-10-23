@@ -191,3 +191,65 @@ export const incidentApi = {
       body: JSON.stringify({ publication }),
     }),
 };
+
+export interface DecisionRow {
+  id: string;
+  title: string;
+  companyName: string | null;
+  category: string;
+  difficulty: string;
+  publication: Publication;
+  proposals: number;
+  updatedAt: string | null;
+}
+
+export interface DecisionOption {
+  id: string | null;
+  label: string;
+  summary: string;
+}
+
+export interface DecisionFields {
+  companyId: string | null;
+  title: string;
+  category: string | null;
+  difficulty: string | null;
+  industry: string;
+  businessContext: string;
+  engineeringContext: string;
+  problem: string;
+  currentArchitecture: string;
+  constraints: string;
+  availableEvidence: string;
+  options: DecisionOption[];
+  affectedSystems: string;
+  relevantCompetencies: string;
+}
+
+export interface DecisionDetail extends DecisionFields {
+  id: string;
+  publication: Publication;
+  proposals: number;
+}
+
+export interface DecisionOptions {
+  companies: Option[];
+  categories: string[];
+  difficulties: string[];
+}
+
+export const decisionApi = {
+  options: () => fetchWithAuth<DecisionOptions>("/admin/content/decisions/options"),
+  list: (p: { q?: string; publication?: string; page: number }) =>
+    fetchWithAuth<Page<DecisionRow>>(`/admin/content/decisions${query({ ...p, size: 25 })}`),
+  get: (id: string) => fetchWithAuth<DecisionDetail>(`/admin/content/decisions/${id}`),
+  create: (fields: DecisionFields) =>
+    fetchWithAuth<DecisionDetail>("/admin/content/decisions", { method: "POST", body: JSON.stringify(fields) }),
+  update: (id: string, fields: DecisionFields) =>
+    fetchWithAuth<DecisionDetail>(`/admin/content/decisions/${id}`, { method: "PUT", body: JSON.stringify(fields) }),
+  setPublication: (id: string, publication: Publication) =>
+    fetchWithAuth<DecisionDetail>(`/admin/content/decisions/${id}/publication`, {
+      method: "POST",
+      body: JSON.stringify({ publication }),
+    }),
+};

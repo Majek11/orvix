@@ -97,18 +97,21 @@ public class DecisionService {
     public List<DecisionScenarioResponse> getScenarios(UUID userId, UUID companyId) {
         List<DecisionScenario> scenarios = companyId != null
                 ? scenarioRepository.findByCompanyIdOrGlobal(companyId)
-                : scenarioRepository.findAllByOrderByCreatedAtDesc();
+                : scenarioRepository.findVisibleOrderByCreatedAtDesc();
 
+        // Published scenarios, plus archived ones this engineer already answered.
         return scenarios.stream()
                 .map(s -> {
                     boolean hasDecision = decisionRepository.findByUserIdAndScenarioId(userId, s.getId()).isPresent();
-                    return DecisionScenarioResponse.fromEntity(s, hasDecision);
+                    return hasDecision || "PUBLISHED".equals(s.getPublication()) ? DecisionScenarioResponse.fromEntity(s, hasDecision) : null;
                 })
+                .filter(java.util.Objects::nonNull)
                 .toList();
     }
 
     public DecisionScenarioResponse getScenario(UUID userId, UUID scenarioId) {
         DecisionScenario scenario = scenarioRepository.findById(scenarioId)
+                .filter(s -> !"DRAFT".equals(s.getPublication())) // drafts exist only in the admin editor
                 .orElseThrow(() -> new IllegalArgumentException("Scenario not found: " + scenarioId));
         boolean hasDecision = decisionRepository.findByUserIdAndScenarioId(userId, scenarioId).isPresent();
         return DecisionScenarioResponse.fromEntity(scenario, hasDecision);
@@ -121,11 +124,17 @@ public class DecisionService {
     @Transactional
     public ArchitectureDecisionResponse proposeDecision(UUID userId, UUID scenarioId, ProposeDecisionRequest req) {
         DecisionScenario scenario = scenarioRepository.findById(scenarioId)
+                .filter(s -> !"DRAFT".equals(s.getPublication()))
                 .orElseThrow(() -> new IllegalArgumentException("Scenario not found: " + scenarioId));
 
         // Check if engineer already submitted for this scenario — allow update
         ArchitectureDecision decision = decisionRepository.findByUserIdAndScenarioId(userId, scenarioId)
                 .orElseGet(() -> {
+                    // Archived scenarios stay open to engineers who already proposed, but take no newcomers.
+                    if (!"PUBLISHED".equals(scenario.getPublication())) {
+                        throw new org.springframework.web.server.ResponseStatusException(
+                                org.springframework.http.HttpStatus.CONFLICT, "This decision scenario is no longer open.");
+                    }
                     var d = new ArchitectureDecision(userId, scenarioId, scenario.getCompanyId(), req.teamId(),
                             req.title(), req.context(), req.problem(), req.decision(), req.rationale(),
                             req.tradeOffs(), req.risks(), req.consequences());
