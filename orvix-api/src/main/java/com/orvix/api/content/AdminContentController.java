@@ -1,6 +1,9 @@
 package com.orvix.api.content;
 
 import com.orvix.api.common.PageResponse;
+import com.orvix.api.content.ScenarioDtos.ScenarioDetail;
+import com.orvix.api.content.ScenarioDtos.ScenarioRequest;
+import com.orvix.api.content.ScenarioDtos.ScenarioRow;
 import com.orvix.api.content.TicketDtos.PublicationRequest;
 import com.orvix.api.content.TicketDtos.TicketDetail;
 import com.orvix.api.content.TicketDtos.TicketOptions;
@@ -23,9 +26,11 @@ import java.util.UUID;
 public class AdminContentController {
 
     private final AdminTicketService tickets;
+    private final AdminScenarioService scenarios;
 
-    public AdminContentController(AdminTicketService tickets) {
+    public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios) {
         this.tickets = tickets;
+        this.scenarios = scenarios;
     }
 
     @GetMapping("/tickets/options")
@@ -64,5 +69,39 @@ public class AdminContentController {
     public TicketDetail setTicketPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID ticketId,
                                              @RequestBody PublicationRequest request) {
         return tickets.setPublication(UUID.fromString(adminId), ticketId, request == null ? null : request.publication());
+    }
+
+    // ── Scenarios ────────────────────────────────────────────────────────────
+
+    @GetMapping("/scenarios")
+    public PageResponse<ScenarioRow> listScenarios(@AuthenticationPrincipal String adminId,
+                                                   @RequestParam(required = false) String q,
+                                                   @RequestParam(required = false) String publication,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "25") int size) {
+        return scenarios.list(UUID.fromString(adminId), q, publication, page, size);
+    }
+
+    @GetMapping("/scenarios/{scenarioId}")
+    public ScenarioDetail getScenario(@AuthenticationPrincipal String adminId, @PathVariable UUID scenarioId) {
+        return scenarios.get(UUID.fromString(adminId), scenarioId);
+    }
+
+    @PostMapping("/scenarios")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ScenarioDetail createScenario(@AuthenticationPrincipal String adminId, @RequestBody ScenarioRequest request) {
+        return scenarios.create(UUID.fromString(adminId), request);
+    }
+
+    @PutMapping("/scenarios/{scenarioId}")
+    public ScenarioDetail updateScenario(@AuthenticationPrincipal String adminId, @PathVariable UUID scenarioId,
+                                         @RequestBody ScenarioRequest request) {
+        return scenarios.update(UUID.fromString(adminId), scenarioId, request);
+    }
+
+    @PostMapping("/scenarios/{scenarioId}/publication")
+    public ScenarioDetail setScenarioPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID scenarioId,
+                                                 @RequestBody PublicationRequest request) {
+        return scenarios.setPublication(UUID.fromString(adminId), scenarioId, request == null ? null : request.publication());
     }
 }

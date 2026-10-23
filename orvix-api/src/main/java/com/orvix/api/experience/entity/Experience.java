@@ -22,6 +22,10 @@ public class Experience {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+    /** DRAFT, PUBLISHED or ARCHIVED (V44). Engineers list and submit to PUBLISHED scenarios only. */
+    private String publication = "PUBLISHED";
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 
     public Experience() {
     }
@@ -44,4 +48,8 @@ public class Experience {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getPublication() { return publication; }
+    public void setPublication(String publication) { this.publication = publication; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

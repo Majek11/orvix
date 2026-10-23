@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FilePlus2, Plus, Search } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
 import { AdminForbidden, AdminNav, Pager } from "@/components/admin/AdminChrome";
+import { ContentTabs } from "@/components/admin/content/ContentTabs";
 import { PublicationBadge } from "@/components/admin/content/PublicationBadge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export default function AdminContentPage() {
   const header = (
     <PageHeader
       title="Content"
-      description="Sprint tickets engineers receive, in the order they're handed out. Only published tickets reach engineers."
+      description="Write what engineers work on. Only published content reaches them; drafts are yours alone."
       actions={forbidden ? undefined : newTicket}
     />
   );
@@ -90,6 +91,8 @@ export default function AdminContentPage() {
     <PageBody className="max-w-5xl">
       {header}
       <AdminNav />
+      <ContentTabs />
+      <p className="type-small -mt-2 text-muted-foreground">Engineers get their company&apos;s published tickets in this order, one after another.</p>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">

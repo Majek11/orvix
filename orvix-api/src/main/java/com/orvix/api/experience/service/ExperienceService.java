@@ -32,17 +32,21 @@ public class ExperienceService {
 
     @Transactional(readOnly = true)
     public List<ExperienceSummaryResponse> getExperiences(UUID userId) {
-        return experienceRepository.findAll().stream()
+        // Published scenarios, plus archived ones this engineer already answered (their work stays visible).
+        return experienceRepository.findByPublicationInOrderByCreatedAtAsc(List.of("PUBLISHED", "ARCHIVED")).stream()
                 .map(exp -> {
                     boolean completed = submissionRepository.findByUserIdAndExperienceId(userId, exp.getId()).isPresent();
-                    return new ExperienceSummaryResponse(exp.getId(), exp.getTitle(), completed);
+                    return completed || "PUBLISHED".equals(exp.getPublication())
+                            ? new ExperienceSummaryResponse(exp.getId(), exp.getTitle(), completed) : null;
                 })
+                .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public ExperienceDetailsResponse getExperienceDetails(UUID userId, UUID experienceId) {
         Experience exp = experienceRepository.findById(experienceId)
+                .filter(e -> !"DRAFT".equals(e.getPublication())) // drafts exist only in the admin editor
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Experience not found"));
 
         Optional<Submission> submission = submissionRepository.findByUserIdAndExperienceId(userId, experienceId);
@@ -58,8 +62,11 @@ public class ExperienceService {
 
     @Transactional
     public void submitReflection(UUID userId, UUID experienceId, SubmitReflectionRequest request) {
-        if (!experienceRepository.existsById(experienceId)) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Experience not found");
+        Experience exp = experienceRepository.findById(experienceId)
+                .filter(e -> !"DRAFT".equals(e.getPublication()))
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Experience not found"));
+        if (!"PUBLISHED".equals(exp.getPublication())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "This scenario is no longer open for submissions.");
         }
 
         Optional<Submission> existing = submissionRepository.findByUserIdAndExperienceId(userId, experienceId);

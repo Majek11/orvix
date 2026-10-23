@@ -99,3 +99,34 @@ export function humanEnum(value: string | null | undefined): string {
   const s = value.replace(/_/g, " ").toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+export interface ScenarioRow {
+  id: string;
+  title: string;
+  publication: Publication;
+  submissions: number;
+  updatedAt: string | null;
+}
+
+export interface ScenarioDetail {
+  id: string;
+  title: string;
+  prompt: string;
+  publication: Publication;
+  submissions: number;
+}
+
+export const scenarioApi = {
+  list: (p: { q?: string; publication?: string; page: number }) =>
+    fetchWithAuth<Page<ScenarioRow>>(`/admin/content/scenarios${query({ ...p, size: 25 })}`),
+  get: (id: string) => fetchWithAuth<ScenarioDetail>(`/admin/content/scenarios/${id}`),
+  create: (fields: { title: string; prompt: string }) =>
+    fetchWithAuth<ScenarioDetail>("/admin/content/scenarios", { method: "POST", body: JSON.stringify(fields) }),
+  update: (id: string, fields: { title: string; prompt: string }) =>
+    fetchWithAuth<ScenarioDetail>(`/admin/content/scenarios/${id}`, { method: "PUT", body: JSON.stringify(fields) }),
+  setPublication: (id: string, publication: Publication) =>
+    fetchWithAuth<ScenarioDetail>(`/admin/content/scenarios/${id}/publication`, {
+      method: "POST",
+      body: JSON.stringify({ publication }),
+    }),
+};

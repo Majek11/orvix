@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
-import { AdminForbidden, ConfirmAction } from "@/components/admin/AdminChrome";
+import { AdminForbidden } from "@/components/admin/AdminChrome";
+import { EditorActionBar } from "@/components/admin/content/EditorActionBar";
 import { PublicationBadge } from "@/components/admin/content/PublicationBadge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -41,8 +42,6 @@ const EMPTY: TicketFields = {
   completionRequirements: [{ requirementType: "PULL_REQUEST", description: "Open a pull request against main." }],
 };
 
-type Dialog = "unpublish" | "archive" | null;
-
 /** Create (no ticketId) or edit a sprint ticket. Drafts may be incomplete; publishing is checked server-side. */
 export function TicketEditor({ ticketId }: { ticketId?: string }) {
   const [options, setOptions] = useState<TicketOptions | null>(null);
@@ -52,7 +51,6 @@ export function TicketEditor({ ticketId }: { ticketId?: string }) {
   const [saved, setSaved] = useState<TicketDetail | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -112,6 +110,7 @@ export function TicketEditor({ ticketId }: { ticketId?: string }) {
     setFields((f) => ({ ...f, [key]: value }));
     setDirty(true);
     setNotice(null);
+    setError(null);
   };
 
   const company = options?.companies.find((c) => c.id === companyId) ?? null;
@@ -457,66 +456,19 @@ export function TicketEditor({ ticketId }: { ticketId?: string }) {
         </CardContent>
       </Card>
 
-      {/* Action bar: stays in reach while editing a long ticket. */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="type-small text-muted-foreground" aria-live="polite">
-            {notice ?? (dirty ? "Unsaved changes" : saved ? "All changes saved" : "Not saved yet")}
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {publication === "PUBLISHED" && (
-              <>
-                <Button variant="ghost" disabled={busy} onClick={() => setDialog("unpublish")}>
-                  Unpublish
-                </Button>
-                <Button variant="ghost" disabled={busy} onClick={() => setDialog("archive")}>
-                  Archive
-                </Button>
-                <Button disabled={busy || !dirty} onClick={() => run(save, "Saved. Engineers see the change now.")}>
-                  Save changes
-                </Button>
-              </>
-            )}
-            {publication !== "PUBLISHED" && (
-              <>
-                {saved && publication === "DRAFT" && (
-                  <Button variant="ghost" disabled={busy} onClick={() => setDialog("archive")}>
-                    Archive
-                  </Button>
-                )}
-                <Button variant="outline" disabled={busy || (!dirty && Boolean(saved))} onClick={() => run(save, "Draft saved.")}>
-                  {saved ? "Save draft" : "Save as draft"}
-                </Button>
-                <Button disabled={busy} onClick={publish}>
-                  {publication === "ARCHIVED" ? "Publish again" : "Publish"}
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <ConfirmAction
-        open={dialog === "unpublish"}
-        onOpenChange={(o) => !o && setDialog(null)}
-        title="Move this ticket back to draft?"
-        description="Nobody new will be given it. Engineers already working on it can finish."
-        confirmLabel="Unpublish"
-        onConfirm={() => changePublication("DRAFT")}
-      />
-      <ConfirmAction
-        open={dialog === "archive"}
-        onOpenChange={(o) => !o && setDialog(null)}
-        title="Archive this ticket?"
-        description="It disappears from lists and is never handed out again. Engineers already working on it can finish, and their pull requests and reviews are kept."
-        confirmLabel="Archive"
-        destructive
-        onConfirm={() => changePublication("ARCHIVED")}
+      <EditorActionBar
+        publication={publication}
+        isSaved={Boolean(saved)}
+        dirty={dirty}
+        busy={busy}
+        notice={notice}
+        error={error}
+        noun="ticket"
+        unpublishDescription="Nobody new will be given it. Engineers already working on it can finish."
+        archiveDescription="It disappears from lists and is never handed out again. Engineers already working on it can finish, and their pull requests and reviews are kept."
+        onSave={() => run(save, publication === "PUBLISHED" ? "Saved. Engineers see the change now." : "Draft saved.")}
+        onPublish={publish}
+        onChangePublication={changePublication}
       />
     </PageBody>
   );

@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.List;
 
 public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
+    long countByExperienceId(UUID experienceId);
+
     Optional<Submission> findByUserIdAndExperienceId(UUID userId, UUID experienceId);
     List<Submission> findByUserIdNot(UUID userId);
     List<Submission> findByUserId(UUID userId);

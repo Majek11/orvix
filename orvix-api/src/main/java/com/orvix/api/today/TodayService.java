@@ -165,7 +165,7 @@ public class TodayService {
 
         // 4. The first scenario without a submission.
         Set<UUID> submitted = submissions.stream().map(Submission::getExperienceId).collect(Collectors.toSet());
-        return experienceRepository.findAll().stream()
+        return experienceRepository.findByPublicationInOrderByCreatedAtAsc(List.of("PUBLISHED")).stream()
                 .sorted(Comparator.comparing(Experience::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .filter(e -> !submitted.contains(e.getId()))
                 .findFirst()
