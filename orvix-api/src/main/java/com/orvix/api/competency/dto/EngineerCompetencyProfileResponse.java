@@ -10,5 +10,8 @@ public record EngineerCompetencyProfileResponse(
     List<CompetencyProfileItemDTO> demonstratedStrengths,
     List<CompetencyProfileItemDTO> developmentAreas,
     List<CompetencyProfileItemDTO> allCompetencies,
-    int totalEvidenceCount
+    int totalEvidenceCount,
+    // The company and role onboarding enrolled the engineer in; null before onboarding.
+    String companyName,
+    String companyRole
 ) {}

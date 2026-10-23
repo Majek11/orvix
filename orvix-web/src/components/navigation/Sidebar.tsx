@@ -44,16 +44,17 @@ export function useSidebarMeta() {
     let cancelled = false;
     Promise.all([
       (fetchWithAuth("/incidents") as Promise<Incident[]>).catch(() => [] as Incident[]),
-      fetchWithAuth("/competency/profile").catch(() => null),
+      fetchWithAuth("/competencies/profile").catch(() => null),
     ]).then(([incidents, userProfile]) => {
       if (cancelled) return;
       if (Array.isArray(incidents)) {
         setActiveIncidentCount(incidents.filter((i) => i.status !== "RESOLVED" && i.status !== "POSTMORTEM").length);
       }
-      if (userProfile) {
+      // No company yet (not onboarded, or not an engineer): show no "title at company" line rather than a made-up one.
+      if (userProfile?.companyName) {
         setProfile({
-          companyName: userProfile.companyName || "PayFlow",
-          currentTitle: userProfile.currentTitle || "Engineer",
+          companyName: userProfile.companyName,
+          currentTitle: userProfile.companyRole || "Engineer",
         });
       }
     });

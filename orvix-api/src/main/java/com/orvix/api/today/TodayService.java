@@ -139,6 +139,11 @@ public class TodayService {
                 return new NextAction("REVISION", assignmentTitle, "Your reviewer requested changes. Address them and push an update.",
                         "/journey/workspace/pull-request", "Address the review");
             }
+            if (state == WorkState.ASSIGNED) {
+                // Not opened yet: for a new engineer this is the ticket onboarding just matched them with.
+                return new NextAction("ASSIGNMENT", assignmentTitle, "Your sprint ticket is ready. Read the brief, then start work in your workspace.",
+                        "/journey/workspace", "Start ticket");
+            }
             if (!IN_REVIEW.contains(state) && !DONE.contains(state)) {
                 return new NextAction("ASSIGNMENT", assignmentTitle, "Pick up where you left off on your sprint ticket.",
                         "/journey/workspace", "Continue assignment");

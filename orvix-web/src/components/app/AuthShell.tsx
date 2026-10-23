@@ -7,17 +7,34 @@ import { AuthPanelStory } from "./AuthPanelStory";
 
 /**
  * The one layout for every account page: sign up, log in, forgot/reset password, email
- * verification and OAuth callbacks. Form or message on the left, the graphite brand panel on
- * the right (hidden below lg). Small pages get the same treatment as login: they are onboarding.
+ * verification, OAuth callbacks and onboarding. Form or message on the left, the graphite brand
+ * panel on the right (hidden below lg). Small pages get the same treatment as login.
+ *
+ * `wide` gives question screens room for rows of choices; `headerAction` sits opposite the wordmark.
  */
-export function AuthShell({ children, panel = "review" }: { children: ReactNode; panel?: PanelKind }) {
+export function AuthShell({
+  children,
+  panel = "review",
+  wide = false,
+  headerAction,
+}: {
+  children: ReactNode;
+  panel?: PanelKind;
+  wide?: boolean;
+  headerAction?: ReactNode;
+}) {
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1fr_minmax(0,560px)]">
       <main id="main" className="flex flex-col px-4 py-8 sm:px-8">
-        <Link href="/" className="w-fit text-lg font-semibold tracking-tight">
-          <span className="text-primary">{"//"}</span> Orvix
-        </Link>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 py-12">{children}</div>
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/" className="w-fit text-lg font-semibold tracking-tight">
+            <span className="text-primary">{"//"}</span> Orvix
+          </Link>
+          {headerAction}
+        </div>
+        <div className={cn("mx-auto flex w-full flex-1 flex-col justify-center gap-6 py-12", wide ? "max-w-xl" : "max-w-sm")}>
+          {children}
+        </div>
       </main>
       <BrandPanel panel={panel} />
     </div>
@@ -26,9 +43,12 @@ export function AuthShell({ children, panel = "review" }: { children: ReactNode;
 
 /**
  * review / github: animated product story (desktop only).
- * password: how reset works. verify: next steps with step 1 current. verified: step 1 done.
+ * password: how reset works. verify: next steps with step 1 current. verified / onboarding: step 2
+ * current. onboarded: step 3 current.
  */
-export type PanelKind = "review" | "github" | "password" | "verify" | "verified";
+export type PanelKind = "review" | "github" | "password" | "verify" | "verified" | "onboarding" | "onboarded";
+
+const STEPS_DONE: Record<"verify" | "verified" | "onboarding" | "onboarded", number> = { verify: 0, verified: 1, onboarding: 1, onboarded: 2 };
 
 function BrandPanel({ panel }: { panel: PanelKind }) {
   return (
@@ -45,12 +65,12 @@ function BrandPanel({ panel }: { panel: PanelKind }) {
         </p>
       </div>
       <div className="relative min-h-[260px]">
-        {panel === "password" ? (
-          <PasswordFacts />
-        ) : panel === "verify" || panel === "verified" ? (
-          <NextSteps done={panel === "verified" ? 1 : 0} />
-        ) : (
+        {panel === "review" || panel === "github" ? (
           <AuthPanelStory kind={panel} />
+        ) : panel === "password" ? (
+          <PasswordFacts />
+        ) : (
+          <NextSteps done={STEPS_DONE[panel]} />
         )}
       </div>
       <p className="type-small relative text-muted-foreground">© 2026 Orvix</p>

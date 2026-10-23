@@ -63,7 +63,7 @@ class OutcomeServiceTest {
         final List<RecordedEvidence> recorded = new ArrayList<>();
         record RecordedEvidence(UUID userId, String key, CompetencyAssessmentLevel level, String observation, String source) {}
 
-        StubCompetencyService() { super(null, null, null, null, null); }
+        StubCompetencyService() { super(null, null, null, null, null, null, null); }
 
         @Override
         public com.orvix.api.competency.entity.CompetencyEvidence recordEvidence(UUID userId, String competencyKey, UUID sourceId, UUID teamId,

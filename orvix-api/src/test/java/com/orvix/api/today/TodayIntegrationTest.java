@@ -99,6 +99,21 @@ class TodayIntegrationTest {
     }
 
     @Test
+    void afterOnboardingTheFirstActionIsTheMatchedSprintTicket() throws Exception {
+        mockMvc.perform(post("/api/v1/journey/onboarding")
+                        .header("Authorization", tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"technologies\":[\"Java\"],\"interests\":[\"Payments\"],\"industries\":[\"FinTech\"],\"experienceLevel\":\"Beginner\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/today").header("Authorization", tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nextAction.kind").value("ASSIGNMENT"))
+                .andExpect(jsonPath("$.nextAction.href").value("/journey/workspace"))
+                .andExpect(jsonPath("$.nextAction.cta").value("Start ticket"));
+    }
+
+    @Test
     void feedbackNotifiesTheAuthorAndBecomesLatestFeedback() throws Exception {
         mockMvc.perform(post("/api/v1/reviews/submissions/" + submissionA.getId())
                         .header("Authorization", tokenB)

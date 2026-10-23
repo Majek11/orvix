@@ -4,6 +4,10 @@ import com.orvix.api.competency.dto.*;
 import com.orvix.api.competency.entity.*;
 import com.orvix.api.competency.repository.*;
 import com.orvix.api.experience.service.JourneyProgressService;
+import com.orvix.api.simulation.catalog.entity.CompanyEnrollment;
+import com.orvix.api.simulation.catalog.repository.CompanyEnrollmentRepository;
+import com.orvix.api.simulation.company.entity.Company;
+import com.orvix.api.simulation.company.repository.CompanyRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,17 +22,23 @@ public class CompetencyService {
     private final EngineerCompetencyProfileRepository profileRepository;
     private final ProgressionService progressionService;
     private final JourneyProgressService journeyProgressService;
+    private final CompanyEnrollmentRepository enrollmentRepository;
+    private final CompanyRepository companyRepository;
 
     public CompetencyService(CompetencyRepository competencyRepository,
                              CompetencyEvidenceRepository evidenceRepository,
                              EngineerCompetencyProfileRepository profileRepository,
                              ProgressionService progressionService,
-                             JourneyProgressService journeyProgressService) {
+                             JourneyProgressService journeyProgressService,
+                             CompanyEnrollmentRepository enrollmentRepository,
+                             CompanyRepository companyRepository) {
         this.competencyRepository = competencyRepository;
         this.evidenceRepository = evidenceRepository;
         this.profileRepository = profileRepository;
         this.progressionService = progressionService;
         this.journeyProgressService = journeyProgressService;
+        this.enrollmentRepository = enrollmentRepository;
+        this.companyRepository = companyRepository;
     }
 
     @Transactional
@@ -87,6 +97,8 @@ public class CompetencyService {
                 .collect(Collectors.toList());
 
         ProgressionStatusResponse progression = progressionService.getProgressionStatus(userId);
+        Optional<CompanyEnrollment> enrollment = enrollmentRepository.findFirstByUserIdOrderByEnrolledAtDesc(userId);
+        String companyName = enrollment.flatMap(e -> companyRepository.findById(e.getCompanyId())).map(Company::getName).orElse(null);
 
         return new EngineerCompetencyProfileResponse(
                 userId,
@@ -95,7 +107,9 @@ public class CompetencyService {
                 strengths,
                 developmentAreas,
                 items,
-                totalEvidence
+                totalEvidence,
+                companyName,
+                enrollment.map(CompanyEnrollment::getRole).orElse(null)
         );
     }
 

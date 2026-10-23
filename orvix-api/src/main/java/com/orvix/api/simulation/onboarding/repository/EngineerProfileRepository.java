@@ -7,4 +7,6 @@ import java.util.UUID;
 
 public interface EngineerProfileRepository extends JpaRepository<EngineerProfile, UUID> {
     Optional<EngineerProfile> findByUserId(UUID userId);
+
+    boolean existsByUserId(UUID userId);
 }

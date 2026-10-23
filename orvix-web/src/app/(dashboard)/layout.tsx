@@ -23,6 +23,8 @@ import { findActiveNav } from "@/components/navigation/app-nav";
 import { Sidebar, SidebarNav, initialsOf, useSidebarMeta } from "@/components/navigation/Sidebar";
 import { CommandBar } from "@/components/navigation/CommandBar";
 import { PaidPlansNotice } from "@/components/billing/PaidPlansNotice";
+import { loadMe, needsOnboarding } from "@/lib/me";
+import { logout } from "@/lib/logout";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -34,6 +36,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { resolvedTheme, setTheme } = useTheme();
   const userName = useStoredUserName();
   const sidebarMeta = useSidebarMeta();
+  // Engineers finish onboarding before anything else; nothing renders until that is known.
+  const [isGateOpen, setIsGateOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadMe().then((me) => {
+      if (cancelled) return;
+      if (needsOnboarding(me)) router.replace("/onboarding");
+      else setIsGateOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   useEffect(() => {
     // Keyboard shortcut listeners (Cmd+K, Cmd+B)
@@ -56,20 +72,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   const handleLogout = async () => {
-    try {
-      // The proxy revokes the refresh token server-side and clears the HttpOnly session cookies.
-      await fetch("/api/backend/auth/logout", { method: "POST", credentials: "same-origin" });
-    } catch (e) {
-      console.error("Logout failed:", e);
-    } finally {
-      try {
-        localStorage.removeItem("orvix_user_name");
-      } catch {
-        // Storage unavailable; nothing to clear.
-      }
-      router.push("/");
-    }
+    await logout();
+    router.push("/");
   };
+
+  if (!isGateOpen) {
+    return <div className="min-h-screen bg-background" aria-busy="true" />;
+  }
 
   // Focus Mode: Hide navigation if actively in an experience
   const isFocusMode = pathname?.includes("/experiences/active");

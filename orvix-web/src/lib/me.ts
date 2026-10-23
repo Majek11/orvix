@@ -10,14 +10,26 @@ export interface Me {
   lastName: string | null;
   role: "ENGINEER" | "REVIEWER" | "FACILITATOR" | "ADMIN";
   emailVerified: boolean;
+  /** Engineers who haven't finished onboarding are sent there before the rest of the app. */
+  onboardingCompleted: boolean;
 }
 
 // One request per page load; signing out is a full page load, which clears it.
 let mePromise: Promise<Me | null> | null = null;
 
-function loadMe(): Promise<Me | null> {
+export function loadMe(): Promise<Me | null> {
   mePromise ??= fetchWithAuth<Me>("/auth/me").catch(() => null);
   return mePromise;
+}
+
+/** Forget the cached user after something it describes changed (e.g. onboarding was just completed). */
+export function invalidateMe() {
+  mePromise = null;
+}
+
+/** Only engineers go through onboarding: it chooses their company, team and first ticket. */
+export function needsOnboarding(me: Me | null): boolean {
+  return me !== null && me.role === "ENGINEER" && !me.onboardingCompleted;
 }
 
 /**

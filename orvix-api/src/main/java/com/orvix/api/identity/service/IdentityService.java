@@ -10,6 +10,7 @@ import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.exception.IdentityException;
 import com.orvix.api.identity.repository.RefreshTokenRepository;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.simulation.onboarding.repository.EngineerProfileRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ public class IdentityService {
     private final JwtService jwtService;
     private final AuditService auditService;
     private final EmailVerificationService emailVerificationService;
+    private final EngineerProfileRepository profileRepository;
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@(.+)$");
     // Require at least one uppercase, one lowercase, one number, minimum 8 characters
@@ -50,13 +52,15 @@ public class IdentityService {
                            PasswordEncoder passwordEncoder, 
                            JwtService jwtService,
                            AuditService auditService,
-                           EmailVerificationService emailVerificationService) {
+                           EmailVerificationService emailVerificationService,
+                           EngineerProfileRepository profileRepository) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.auditService = auditService;
         this.emailVerificationService = emailVerificationService;
+        this.profileRepository = profileRepository;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -109,7 +113,7 @@ public class IdentityService {
     public MeResponse me(UUID userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new IdentityException("User not found."));
         return new MeResponse(user.getId(), user.getEmail(), user.getFirstName(), user.getLastName(),
-                user.getRole().name(), user.isEmailVerified());
+                user.getRole().name(), user.isEmailVerified(), profileRepository.existsByUserId(user.getId()));
     }
 
     @Transactional

@@ -53,7 +53,7 @@ class OutcomeServiceAuthTest {
     private UUID companyId;
 
     static class StubCompetency extends CompetencyService {
-        StubCompetency() { super(null, null, null, null, null); }
+        StubCompetency() { super(null, null, null, null, null, null, null); }
     }
     static class StubTimeline extends TimelineService {
         StubTimeline() { super(null, null, null, null, null, null, null); }

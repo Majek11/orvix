@@ -60,8 +60,8 @@ function GitHubCallbackContent() {
           localStorage.setItem("orvix_user_name", `${data.firstName} ${data.lastName}`);
         }
 
-        // Redirect to onboarding/workspace
-        router.push("/onboarding");
+        // The app layout routes engineers who haven't onboarded yet to /onboarding.
+        router.push("/today");
       } catch (err) {
         setError((err instanceof Error && err.message) || "Failed to complete GitHub sign in.");
       }

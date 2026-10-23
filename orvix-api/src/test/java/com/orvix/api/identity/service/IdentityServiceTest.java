@@ -9,6 +9,7 @@ import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.exception.IdentityException;
 import com.orvix.api.identity.repository.RefreshTokenRepository;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.simulation.onboarding.repository.EngineerProfileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -20,6 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class IdentityServiceTest {
@@ -75,7 +77,8 @@ class IdentityServiceTest {
         refExpField.set(jwtService, 604800000L);
         
         emailVerificationService = new StubEmailVerificationService();
-        identityService = new IdentityService(userRepository, refreshTokenRepository, passwordEncoder, jwtService, auditService, emailVerificationService);
+        identityService = new IdentityService(userRepository, refreshTokenRepository, passwordEncoder, jwtService, auditService, emailVerificationService,
+                mock(EngineerProfileRepository.class));
     }
 
     @Test

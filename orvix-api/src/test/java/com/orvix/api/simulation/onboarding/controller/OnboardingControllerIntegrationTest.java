@@ -104,6 +104,10 @@ class OnboardingControllerIntegrationTest {
                 .header("Authorization", tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completed").value(false));
+        // The web app's onboarding gate reads the same fact from /auth/me.
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.onboardingCompleted").value(false));
 
         // 2. Submit onboarding
         OnboardingRequest request = new OnboardingRequest(
@@ -128,6 +132,8 @@ class OnboardingControllerIntegrationTest {
                 .header("Authorization", tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completed").value(true));
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", tokenA))
+                .andExpect(jsonPath("$.onboardingCompleted").value(true));
                 
         // Verify DB state
         assert profileRepository.findAll().size() == 1;

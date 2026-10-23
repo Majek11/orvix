@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
+import { AuthShell } from "@/components/app/AuthShell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { fetchWithAuth } from "@/lib/api";
+import { logout } from "@/lib/logout";
+import { invalidateMe } from "@/lib/me";
 import { cn } from "@/lib/utils";
 
 const QUESTIONS: Record<number, string> = {
@@ -88,6 +90,8 @@ export default function OnboardingPage() {
         })
       });
       setResult(res);
+      // The app's onboarding gate reads /auth/me; drop the cached "not onboarded" answer.
+      invalidateMe();
       
       // Record milestones
       await Promise.all([
@@ -104,67 +108,77 @@ export default function OnboardingPage() {
     }
   };
 
+  const logOut = (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={async () => {
+        await logout();
+        router.push("/");
+      }}
+    >
+      Log out
+    </Button>
+  );
+
   if (error) {
     return (
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+      <AuthShell panel="onboarding" headerAction={logOut}>
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
         <Button variant="outline" onClick={() => window.location.reload()}>
           Try again
         </Button>
-      </div>
+      </AuthShell>
     );
   }
 
   if (step === 0) {
-    return <div className="flex-1" />;
+    return <AuthShell panel="onboarding">{null}</AuthShell>;
   }
 
   if (step === 5) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-        <Spinner className="size-6 text-primary" />
-        <h2 className="type-h3">Finding your engineering world</h2>
-        <p className="type-body text-muted-foreground">Matching your profile with Orvix companies.</p>
-      </div>
+      <AuthShell panel="onboarding">
+        <div className="flex flex-col items-start gap-3" role="status">
+          <Spinner className="size-6 text-primary" />
+          <h1 className="type-h2">Finding your engineering world</h1>
+          <p className="type-body text-muted-foreground">Matching your profile with Orvix companies.</p>
+        </div>
+      </AuthShell>
     );
   }
 
   if (step === 6) {
     return (
-      <div className="flex flex-1 items-center justify-center px-4 py-16">
-        <Card className="w-full max-w-md">
-          <CardHeader className="items-start">
-            <span className="mb-2 grid size-10 place-items-center rounded-full bg-accent text-accent-foreground">
-              <Sparkles className="size-5" />
-            </span>
-            <CardTitle className="type-h2">You&apos;re in</CardTitle>
-            <CardDescription className="type-body">
-              You&apos;ve joined <span className="font-medium text-foreground">{result?.companyName}</span>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="flex flex-col divide-y rounded-lg border">
-              {[
-                { label: "Role", value: result?.role },
-                { label: "Team", value: result?.teamName },
-                { label: "First sprint", value: result?.sprintTitle },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3">
-                  <dt className="type-small text-muted-foreground">{row.label}</dt>
-                  <dd className="type-small text-right font-medium text-foreground">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent>
-          <CardFooter>
-            <Button size="lg" className="w-full" onClick={() => router.push("/journey/workspace")}>
-              Start your first sprint
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
+      <AuthShell panel="onboarded">
+        <div className="flex flex-col gap-3">
+          <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-foreground">
+            <Sparkles className="size-5" />
+          </span>
+          <h1 className="type-h1">You&apos;re in</h1>
+          <p className="type-body text-muted-foreground">
+            You&apos;ve joined <span className="font-medium text-foreground">{result?.companyName}</span>. Your first sprint
+            ticket is waiting.
+          </p>
+        </div>
+        <dl className="flex flex-col divide-y rounded-xl border bg-card">
+          {[
+            { label: "Role", value: result?.role },
+            { label: "Team", value: result?.teamName },
+            { label: "First sprint", value: result?.sprintTitle },
+          ].map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-4 px-4 py-3">
+              <dt className="type-small text-muted-foreground">{row.label}</dt>
+              <dd className="type-small text-right font-medium text-foreground">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <Button size="lg" className="w-full" onClick={() => router.push("/journey/workspace")}>
+          Start your first ticket
+        </Button>
+      </AuthShell>
     );
   }
 
@@ -191,21 +205,22 @@ export default function OnboardingPage() {
     (step === 4 && !experienceLevel)
   );
 
-  // The Steps UI
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-10 px-4 py-12 sm:py-20">
+    <AuthShell panel="onboarding" wide headerAction={logOut}>
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <span className="type-small text-muted-foreground">Step {step} of 4</span>
+          <span className="type-small text-muted-foreground">Question {step} of 4</span>
           <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} className={cn("h-1 rounded-full", n <= step ? "bg-primary" : "bg-border")} />
+              <span key={n} className={cn("h-1 rounded-full transition-colors duration-300", n <= step ? "bg-primary" : "bg-border")} />
             ))}
           </div>
         </div>
         <h1 className="type-h1">{QUESTIONS[step]}</h1>
         <p className="type-body text-muted-foreground">
-          {step === 4 ? "Pick one." : "Pick as many as you like. You can change these later."}
+          {step === 4
+            ? "Pick one. It sets the level of your first role."
+            : "Pick as many as you like. Your answers choose your company and first sprint."}
         </p>
       </div>
 
@@ -243,6 +258,6 @@ export default function OnboardingPage() {
           {step === 4 ? "Build my profile" : "Continue"}
         </Button>
       </div>
-    </div>
+    </AuthShell>
   );
 }

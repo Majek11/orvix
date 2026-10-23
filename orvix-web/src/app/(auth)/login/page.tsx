@@ -73,11 +73,12 @@ export default function AuthPage() {
   const hasNumber = /\d/.test(password);
   const score = [hasMinLength, hasUpper, hasLower, hasNumber].filter(Boolean).length;
 
-  /** Return to the page that sent the user here (same-site paths only), else onboarding.
+  /** Return to the page that sent the user here (same-site paths only), else Today. The app layout
+   * sends engineers who haven't finished onboarding there first, whichever page they land on.
    * Read at call time so the page itself can render on the server without search params. */
   const afterLoginPath = () => {
     const from = new URLSearchParams(window.location.search).get("from");
-    return from && from.startsWith("/") && !from.startsWith("//") ? from : "/onboarding";
+    return from && from.startsWith("/") && !from.startsWith("//") ? from : "/today";
   };
 
   const switchMode = (login: boolean) => {
