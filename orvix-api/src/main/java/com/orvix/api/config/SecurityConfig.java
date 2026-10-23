@@ -58,6 +58,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/meet/livekit/webhook").permitAll()
                 // Paystack webhooks: verified by HMAC-SHA512 signature in BillingController.
                 .requestMatchers("/api/v1/billing/paystack/webhook").permitAll()
+                // Public engineering records: read-only, opt-in, verified work only (PublicProfileService).
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/engineers/*").permitAll()
                 // Every other endpoint needs a VERIFIED account (email confirmed); see JwtAuthenticationFilter.
                 .anyRequest().hasAuthority(JwtAuthenticationFilter.VERIFIED)
             )

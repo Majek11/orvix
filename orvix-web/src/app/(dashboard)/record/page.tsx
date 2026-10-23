@@ -14,6 +14,7 @@ import {
   NextExperienceResponse, COMPLEXITY_LABELS,
 } from "@/lib/journeyApi";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { PublicProfileCard } from "@/components/record/PublicProfileCard";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -151,6 +152,8 @@ export default function EngineerRecordPage() {
   return (
     <PageBody>
       <PageHeader title={record.journey.currentTitle} description={record.journey.progressNarrative} />
+
+      <PublicProfileCard />
 
       {/* Next challenge */}
       {!nextExpLoading && nextExp && (
