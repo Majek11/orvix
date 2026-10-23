@@ -211,6 +211,103 @@ public class GitHubApiClientImpl implements GitHubApiClient {
         return files;
     }
 
+    @Override
+    public CreatedRepository createRepository(String accessToken, String name, String description, boolean isPrivate) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", name);
+        body.put("description", description);
+        body.put("private", isPrivate);
+        body.put("auto_init", true);
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange("https://api.github.com/user/repos", HttpMethod.POST,
+                    new HttpEntity<>(body, createAuthHeaders(accessToken)), Map.class);
+            Map b = response.getBody();
+            Map owner = (Map) b.get("owner");
+            return new CreatedRepository(((Number) b.get("id")).longValue(), (String) b.get("name"), (String) b.get("full_name"),
+                    (String) owner.get("login"), (String) b.get("default_branch"), Boolean.TRUE.equals(b.get("private")),
+                    (String) b.get("html_url"));
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 422 && e.getResponseBodyAsString().contains("name already exists")) {
+                throw new RepositoryNameTakenException(name);
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    public void commitFiles(String accessToken, String owner, String repo, String branch, Map<String, String> files, String message) {
+        String base = String.format("https://api.github.com/repos/%s/%s/git", owner, repo);
+        HttpHeaders headers = createAuthHeaders(accessToken);
+        // A freshly created repository's branch can take a moment to become readable.
+        String parentSha = null;
+        for (int attempt = 0; attempt < 6 && parentSha == null; attempt++) {
+            try {
+                Map ref = restTemplate.exchange(base + "/ref/heads/" + branch, HttpMethod.GET, new HttpEntity<>(headers), Map.class).getBody();
+                parentSha = (String) ((Map) ref.get("object")).get("sha");
+            } catch (org.springframework.web.client.HttpClientErrorException e) {
+                if (e.getStatusCode().value() != 404 && e.getStatusCode().value() != 409) throw e;
+                try {
+                    Thread.sleep(500L * (attempt + 1));
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while waiting for the new repository.");
+                }
+            }
+        }
+        if (parentSha == null) throw new IllegalStateException("GitHub did not finish creating the repository in time; try again.");
+        Map parentCommit = restTemplate.exchange(base + "/commits/" + parentSha, HttpMethod.GET, new HttpEntity<>(headers), Map.class).getBody();
+        String baseTree = (String) ((Map) parentCommit.get("tree")).get("sha");
+
+        List<Map<String, String>> entries = new ArrayList<>();
+        files.forEach((path, content) -> entries.add(Map.of("path", path, "mode", "100644", "type", "blob", "content", content)));
+        try {
+            Map tree = restTemplate.exchange(base + "/trees", HttpMethod.POST,
+                    new HttpEntity<>(Map.of("base_tree", baseTree, "tree", entries), headers), Map.class).getBody();
+            Map commit = restTemplate.exchange(base + "/commits", HttpMethod.POST,
+                    new HttpEntity<>(Map.of("message", message, "tree", tree.get("sha"), "parents", List.of(parentSha)), headers), Map.class).getBody();
+            restTemplate.exchange(base + "/refs/heads/" + branch, HttpMethod.PATCH,
+                    new HttpEntity<>(Map.of("sha", commit.get("sha")), headers), Map.class);
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            if (e.getResponseBodyAsString().contains("workflow")) throw new WorkflowPermissionException();
+            throw e;
+        }
+    }
+
+    @Override
+    public List<WorkflowRun> listWorkflowRuns(String accessToken, String owner, String repo) {
+        String url = String.format("https://api.github.com/repos/%s/%s/actions/runs?per_page=20", owner, repo);
+        Map body = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(createAuthHeaders(accessToken)), Map.class).getBody();
+        List<WorkflowRun> runs = new ArrayList<>();
+        if (body != null && body.get("workflow_runs") instanceof List list) {
+            for (Object o : list) {
+                Map r = (Map) o;
+                runs.add(new WorkflowRun(((Number) r.get("id")).longValue(), (String) r.get("name"), (String) r.get("head_branch"),
+                        (String) r.get("head_sha"), (String) r.get("status"), (String) r.get("conclusion"),
+                        (String) r.get("html_url"), (String) r.get("updated_at")));
+            }
+        }
+        return runs;
+    }
+
+    @Override
+    public List<RunStep> listRunSteps(String accessToken, String owner, String repo, long runId) {
+        String url = String.format("https://api.github.com/repos/%s/%s/actions/runs/%d/jobs", owner, repo, runId);
+        Map body = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(createAuthHeaders(accessToken)), Map.class).getBody();
+        List<RunStep> steps = new ArrayList<>();
+        if (body != null && body.get("jobs") instanceof List jobs) {
+            for (Object j : jobs) {
+                if (((Map) j).get("steps") instanceof List list) {
+                    for (Object o : list) {
+                        Map st = (Map) o;
+                        steps.add(new RunStep((String) st.get("name"), (String) st.get("status"), (String) st.get("conclusion"),
+                                ((Number) st.get("number")).intValue()));
+                    }
+                }
+            }
+        }
+        return steps;
+    }
+
     private HttpHeaders createAuthHeaders(String accessToken) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(accessToken);

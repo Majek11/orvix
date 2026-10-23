@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight, Check, CheckCircle2, GitPullRequest, MessageSquare } from "lucide-react";
 import { PageBody } from "@/components/app/PageHeader";
 import { GitHubWorkflowManager } from "@/components/github/GitHubWorkflowManager";
+import { StarterRepositoryCard } from "@/components/github/StarterRepositoryCard";
 import { EngineerReviewPanel } from "@/components/review/EngineerReviewPanel";
 import EngineeringMentorPanel from "@/components/mentor/EngineeringMentorPanel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -67,6 +68,7 @@ export default function WorkspacePage() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("spec");
   const [completedCriteria, setCompletedCriteria] = useState<Record<number, boolean>>({});
   const [startingNext, setStartingNext] = useState(false);
+  const [workflowVersion, setWorkflowVersion] = useState(0);
   const [nextError, setNextError] = useState("");
   const router = useRouter();
 
@@ -406,7 +408,9 @@ export default function WorkspacePage() {
         <TabsContent value="workflow">
           {data.id ? (
             <div className="flex flex-col gap-8">
-              <GitHubWorkflowManager assignmentId={data.id} />
+              <StarterRepositoryCard onLinked={() => setWorkflowVersion((v) => v + 1)} />
+              {/* Remounted when a starter repository is linked, so it picks the new repository up. */}
+              <GitHubWorkflowManager key={workflowVersion} assignmentId={data.id} />
               <section className="flex flex-col gap-4 border-t pt-6">
                 <h2 className="type-h3">Review and feedback</h2>
                 <EngineerReviewPanel assignmentId={data.id} />

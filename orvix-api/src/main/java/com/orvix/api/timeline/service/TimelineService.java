@@ -138,6 +138,9 @@ public class TimelineService {
             } else if ("UPDATED_PULL_REQUEST".equals(event.getEventType())) {
                 title = "Resubmitted PR After Review";
                 description = "You updated your implementation and resubmitted your PR for re-review.";
+            } else if ("CREATED_STARTER_REPOSITORY".equals(event.getEventType())) {
+                title = "Created a Starter Repository";
+                description = "Orvix set up your repository with a failing test for each acceptance criterion.";
             } else if ("STARTED_NEXT_TICKET".equals(event.getEventType())) {
                 title = "Started a New Ticket";
                 description = "You finished your previous ticket and picked up the next one in your sprint.";

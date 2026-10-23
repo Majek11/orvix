@@ -48,6 +48,13 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(), java.time.LocalDateTime.now(), "PLAN_REQUIRED"));
     }
 
+    @ExceptionHandler(com.orvix.api.starter.StarterException.class)
+    public ResponseEntity<StandardErrorResponse> handleStarter(com.orvix.api.starter.StarterException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.status()).body(new StandardErrorResponse(
+                ex.status().value(), ex.status().getReasonPhrase(), ex.getMessage(),
+                request.getRequestURI(), java.time.LocalDateTime.now(), ex.code()));
+    }
+
     @ExceptionHandler(IdentityException.class)
     public ResponseEntity<StandardErrorResponse> handleIdentityException(IdentityException ex, HttpServletRequest request) {
         StandardErrorResponse response = new StandardErrorResponse(

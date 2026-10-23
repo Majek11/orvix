@@ -87,7 +87,7 @@ public class GitHubOAuthService {
         pendingStates.put(state, new OAuthState(userId, System.currentTimeMillis()));
 
         String url = String.format(
-            "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo&state=%s",
+            "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo,workflow&state=%s",
             clientId,
             callbackUrl(),
             state
@@ -107,7 +107,7 @@ public class GitHubOAuthService {
         // The Next.js route group "(auth)" does not appear in the URL: the page is "/github/callback".
         String callbackUrl = callbackUrl();
         String url = String.format(
-            "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo&state=%s",
+            "https://github.com/login/oauth/authorize?client_id=%s&redirect_uri=%s&scope=read:user,user:email,repo,workflow&state=%s",
             clientId,
             callbackUrl,
             state
@@ -195,7 +195,7 @@ public class GitHubOAuthService {
                 profile.avatarUrl(),
                 profile.htmlUrl(),
                 encryptedToken,
-                "read:user,user:email,repo"
+                "read:user,user:email,repo,workflow"
             );
         }
         connectionRepository.save(connection);
@@ -293,7 +293,7 @@ public class GitHubOAuthService {
                 profile.avatarUrl(),
                 profile.htmlUrl(),
                 encryptedToken,
-                "read:user,user:email,repo"
+                "read:user,user:email,repo,workflow"
             );
         }
 

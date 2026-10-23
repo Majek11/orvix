@@ -17,10 +17,14 @@ public class WorkspaceController {
     private final WorkSimulationEngine workSimulationEngine;
     private final com.orvix.api.simulation.assignment.service.NextTicketService nextTicketService;
 
+    private final com.orvix.api.starter.StarterService starterService;
+
     public WorkspaceController(WorkSimulationEngine workSimulationEngine,
-                               com.orvix.api.simulation.assignment.service.NextTicketService nextTicketService) {
+                               com.orvix.api.simulation.assignment.service.NextTicketService nextTicketService,
+                               com.orvix.api.starter.StarterService starterService) {
         this.workSimulationEngine = workSimulationEngine;
         this.nextTicketService = nextTicketService;
+        this.starterService = starterService;
     }
 
     private UUID getUserId() {
@@ -39,5 +43,18 @@ public class WorkspaceController {
         UUID userId = getUserId();
         nextTicketService.startNext(userId);
         return workSimulationEngine.loadWorkSimulation(userId);
+    }
+
+    /** The ticket's starter repository and its latest checks (read from GitHub on request). */
+    @GetMapping("/starter")
+    public com.orvix.api.starter.StarterService.StarterStatus starterStatus() {
+        return starterService.status(getUserId());
+    }
+
+    /** Creates the ticket's starter repository in the engineer's GitHub account and links it. */
+    @PostMapping("/starter")
+    public com.orvix.api.starter.StarterService.StarterStatus createStarter(@org.springframework.web.bind.annotation.RequestBody(required = false) java.util.Map<String, Object> body) {
+        boolean isPrivate = body != null && Boolean.TRUE.equals(body.get("private"));
+        return starterService.create(getUserId(), isPrivate);
     }
 }
