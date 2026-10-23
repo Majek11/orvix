@@ -142,7 +142,7 @@ export default function ReviewQueuePage() {
         <ul className="flex flex-col gap-3">
           {queue.map((item) => {
             const st = STATE_CONFIG[item.workState] ?? { label: humanize(item.workState), variant: "secondary" as BadgeVariant };
-            const context = [item.companyName, item.productName, item.sprintTitle, item.categoryName, item.difficulty && humanize(item.difficulty)].filter(Boolean);
+            const context = [item.companyName, item.productName, item.sprintName, item.category, item.difficulty && humanize(item.difficulty)].filter(Boolean);
             return (
               <li key={item.linkId} className="flex flex-col justify-between gap-5 rounded-xl border bg-card p-5 shadow-xs md:flex-row md:items-start">
                 <div className="flex min-w-0 flex-1 flex-col gap-2.5">
@@ -151,14 +151,14 @@ export default function ReviewQueuePage() {
                     <span className="type-small text-muted-foreground">Iteration {item.iterationNumber}</span>
                     <span className="type-small text-muted-foreground">{formatTimeAgo(item.submittedAt)}</span>
                   </div>
-                  <h2 className="type-h3 truncate text-foreground">{item.workTitle}</h2>
+                  <h2 className="type-h3 truncate text-foreground">{item.workAssignmentTitle}</h2>
                   <p className="type-small text-muted-foreground">{context.join(" / ")}</p>
                   <div className="type-small flex flex-wrap items-center gap-x-4 gap-y-1.5">
                     <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
                       <GitPullRequest className="size-3.5 shrink-0" />
                       <span className="type-code truncate">{item.repoFullName}</span>
                     </span>
-                    <a href={item.prUrl} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1.5 font-medium text-link hover:underline">
+                    <a href={item.prHtmlUrl} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1.5 font-medium text-link hover:underline">
                       <ExternalLink className="size-3.5 shrink-0" />
                       <span className="truncate">
                         PR #{item.prNumber}: {item.prTitle}

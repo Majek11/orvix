@@ -40,6 +40,7 @@ export const APP_NAV: AppNavSection[] = [
       { href: "/incidents", label: "Incidents", description: "Production incidents to triage and resolve" },
       { href: "/decisions", label: "Decisions", description: "Architecture decisions and their review" },
       { href: "/journey/workspace/pull-request", label: "Pull requests", description: "Your pull requests and review rounds" },
+      { href: "/peer-reviews", label: "Peer reviews", description: "Review other engineers' pull requests" },
       { href: "/journey/catalog", label: "Tracks", description: "Engineering tracks you can join" },
     ],
   },

@@ -32,7 +32,8 @@ const DIMENSION_LABELS: Record<string, string> = {
 const DIMENSION_STATUS: Record<string, { label: string; variant: "success" | "alert" | "destructive" | "secondary" }> = {
   SATISFIED: { label: "Satisfied", variant: "success" },
   NEEDS_IMPROVEMENT: { label: "Needs work", variant: "alert" },
-  CRITICAL: { label: "Critical", variant: "destructive" },
+  CRITICAL_CONCERN: { label: "Critical", variant: "destructive" },
+  NOT_APPLICABLE: { label: "Not applicable", variant: "secondary" },
   NOT_EVALUATED: { label: "Not evaluated", variant: "secondary" },
 };
 

@@ -3,7 +3,8 @@ import { fetchWithAuth } from './api';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'COMMENT';
-export type DimensionStatus = 'SATISFIED' | 'NEEDS_IMPROVEMENT' | 'CRITICAL' | 'NOT_EVALUATED';
+// NOT_EVALUATED is form-only (never sent); NOT_APPLICABLE may come back from the API.
+export type DimensionStatus = 'SATISFIED' | 'NEEDS_IMPROVEMENT' | 'CRITICAL_CONCERN' | 'NOT_APPLICABLE' | 'NOT_EVALUATED';
 export type ReviewDimension =
   | 'CORRECTNESS'
   | 'ARCHITECTURE'
@@ -19,20 +20,20 @@ export type ReviewDimension =
 export interface ReviewQueueItem {
   linkId: string;
   assignmentId: string;
-  workTitle: string;
-  categoryName: string;
+  workAssignmentTitle: string;
+  category: string;
   difficulty: string;
-  engineerId: string;
+  engineerUserId: string;
   engineerName: string;
-  engineerEmail: string;
+  engineerEmail: string | null;
   companyName: string;
   teamName: string;
   productName: string;
-  sprintTitle: string;
+  sprintName: string;
   repoFullName: string;
   prNumber: number;
   prTitle: string;
-  prUrl: string;
+  prHtmlUrl: string;
   workState: string;
   iterationNumber: number;
   submittedAt: string;
@@ -126,5 +127,5 @@ export const DIMENSION_STATUS_OPTIONS: { value: DimensionStatus; label: string; 
   { value: 'NOT_EVALUATED', label: 'Not Evaluated', color: 'text-slate-400' },
   { value: 'SATISFIED', label: 'Satisfied', color: 'text-emerald-400' },
   { value: 'NEEDS_IMPROVEMENT', label: 'Needs Improvement', color: 'text-amber-400' },
-  { value: 'CRITICAL', label: 'Critical Issue', color: 'text-red-400' },
+  { value: 'CRITICAL_CONCERN', label: 'Critical Issue', color: 'text-red-400' },
 ];

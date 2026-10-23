@@ -8,6 +8,7 @@ import { PageBody } from "@/components/app/PageHeader";
 import { GitHubWorkflowManager } from "@/components/github/GitHubWorkflowManager";
 import { StarterRepositoryCard } from "@/components/github/StarterRepositoryCard";
 import { EngineerReviewPanel } from "@/components/review/EngineerReviewPanel";
+import { PeerReviewPanel } from "@/components/review/PeerReviewPanel";
 import EngineeringMentorPanel from "@/components/mentor/EngineeringMentorPanel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -414,6 +415,9 @@ export default function WorkspacePage() {
               <section className="flex flex-col gap-4 border-t pt-6">
                 <h2 className="type-h3">Review and feedback</h2>
                 <EngineerReviewPanel assignmentId={data.id} />
+              </section>
+              <section className="flex flex-col gap-4 border-t pt-6">
+                <PeerReviewPanel assignmentId={data.id} />
               </section>
             </div>
           ) : (

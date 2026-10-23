@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, Check, ExternalLink, MessageSquare, Plus, RotateCcw, X } from "lucide-react";
 import { PageBody, PageHeader } from "@/components/app/PageHeader";
+import { PeerReviewPanel } from "@/components/review/PeerReviewPanel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -164,7 +165,7 @@ export default function SubmitReviewPage() {
   return (
     <PageBody>
       <PageHeader
-        title={queueItem?.workTitle ?? "Engineering review"}
+        title={queueItem?.workAssignmentTitle ?? "Engineering review"}
         description="Review the pull request like an experienced colleague: what works, what concerns you and what must change before it ships."
         actions={
           <Button variant="ghost" onClick={() => router.push("/reviewer")}>
@@ -182,7 +183,7 @@ export default function SubmitReviewPage() {
             <CardContent className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {[
                 { label: "Company", value: queueItem.companyName },
-                { label: "Sprint", value: queueItem.sprintTitle },
+                { label: "Sprint", value: queueItem.sprintName },
                 { label: "Engineer", value: queueItem.engineerName },
                 { label: "Iteration", value: String(queueItem.iterationNumber) },
               ].map((f) => (
@@ -192,7 +193,7 @@ export default function SubmitReviewPage() {
                 </div>
               ))}
               <a
-                href={queueItem.prUrl}
+                href={queueItem.prHtmlUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="type-small col-span-2 flex min-w-0 items-center gap-1.5 font-medium text-link hover:underline md:col-span-4"
@@ -206,6 +207,8 @@ export default function SubmitReviewPage() {
           </Card>
         )
       )}
+
+      {queueItem && <PeerReviewPanel assignmentId={queueItem.assignmentId} readOnly />}
 
       {error && (
         <Alert variant="destructive">

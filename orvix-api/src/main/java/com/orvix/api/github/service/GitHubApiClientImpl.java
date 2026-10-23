@@ -13,13 +13,17 @@ public class GitHubApiClientImpl implements GitHubApiClient {
     private final RestTemplate restTemplate;
     private final String clientId;
     private final String clientSecret;
+    /** GitHub's REST API; overridable only so local end-to-end checks can run against a fake. */
+    private final String api;
 
     public GitHubApiClientImpl(RestTemplate restTemplate,
                                @Value("${github.client-id:orvix-dev-client-id}") String clientId,
-                               @Value("${github.client-secret:orvix-dev-client-secret}") String clientSecret) {
+                               @Value("${github.client-secret:orvix-dev-client-secret}") String clientSecret,
+                               @Value("${github.api-base-url:https://api.github.com}") String api) {
         this.restTemplate = restTemplate;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
+        this.api = api.replaceAll("/+$", "");
     }
 
     @Override
@@ -52,7 +56,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public GitHubUserProfile fetchUserProfile(String accessToken) {
-        String url = "https://api.github.com/user";
+        String url = api + "/user";
 
         HttpHeaders headers = createAuthHeaders(accessToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
@@ -82,7 +86,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
     @Override
     public String fetchVerifiedPrimaryEmail(String accessToken) {
         HttpEntity<Void> request = new HttpEntity<>(createAuthHeaders(accessToken));
-        ResponseEntity<List> response = restTemplate.exchange("https://api.github.com/user/emails", HttpMethod.GET, request, List.class);
+        ResponseEntity<List> response = restTemplate.exchange(api + "/user/emails", HttpMethod.GET, request, List.class);
         if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
             for (Object obj : response.getBody()) {
                 if (obj instanceof Map map && Boolean.TRUE.equals(map.get("primary")) && Boolean.TRUE.equals(map.get("verified"))) {
@@ -95,7 +99,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public List<GitHubUserRepo> fetchUserRepositories(String accessToken) {
-        String url = "https://api.github.com/user/repos?per_page=100&sort=updated";
+        String url = api + "/user/repos?per_page=100&sort=updated";
 
         HttpHeaders headers = createAuthHeaders(accessToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
@@ -137,7 +141,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public GitHubPRDetails fetchPullRequest(String accessToken, String owner, String repo, int pullNumber) {
-        String url = String.format("https://api.github.com/repos/%s/%s/pulls/%d", owner, repo, pullNumber);
+        String url = String.format(api + "/repos/%s/%s/pulls/%d", owner, repo, pullNumber);
 
         HttpHeaders headers = createAuthHeaders(accessToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
@@ -190,7 +194,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public List<GitHubPRFile> fetchPullRequestFiles(String accessToken, String owner, String repo, int pullNumber, int maxFiles) {
-        String url = String.format("https://api.github.com/repos/%s/%s/pulls/%d/files?per_page=%d",
+        String url = String.format(api + "/repos/%s/%s/pulls/%d/files?per_page=%d",
                 owner, repo, pullNumber, Math.min(Math.max(maxFiles, 1), 100));
         HttpEntity<Void> request = new HttpEntity<>(createAuthHeaders(accessToken));
         ResponseEntity<List> response = restTemplate.exchange(url, HttpMethod.GET, request, List.class);
@@ -219,7 +223,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
         body.put("private", isPrivate);
         body.put("auto_init", true);
         try {
-            ResponseEntity<Map> response = restTemplate.exchange("https://api.github.com/user/repos", HttpMethod.POST,
+            ResponseEntity<Map> response = restTemplate.exchange(api + "/user/repos", HttpMethod.POST,
                     new HttpEntity<>(body, createAuthHeaders(accessToken)), Map.class);
             Map b = response.getBody();
             Map owner = (Map) b.get("owner");
@@ -236,7 +240,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public void commitFiles(String accessToken, String owner, String repo, String branch, Map<String, String> files, String message) {
-        String base = String.format("https://api.github.com/repos/%s/%s/git", owner, repo);
+        String base = String.format(api + "/repos/%s/%s/git", owner, repo);
         HttpHeaders headers = createAuthHeaders(accessToken);
         // A freshly created repository's branch can take a moment to become readable.
         String parentSha = null;
@@ -275,7 +279,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public List<WorkflowRun> listWorkflowRuns(String accessToken, String owner, String repo) {
-        String url = String.format("https://api.github.com/repos/%s/%s/actions/runs?per_page=20", owner, repo);
+        String url = String.format(api + "/repos/%s/%s/actions/runs?per_page=20", owner, repo);
         Map body = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(createAuthHeaders(accessToken)), Map.class).getBody();
         List<WorkflowRun> runs = new ArrayList<>();
         if (body != null && body.get("workflow_runs") instanceof List list) {
@@ -291,7 +295,7 @@ public class GitHubApiClientImpl implements GitHubApiClient {
 
     @Override
     public List<RunStep> listRunSteps(String accessToken, String owner, String repo, long runId) {
-        String url = String.format("https://api.github.com/repos/%s/%s/actions/runs/%d/jobs", owner, repo, runId);
+        String url = String.format(api + "/repos/%s/%s/actions/runs/%d/jobs", owner, repo, runId);
         Map body = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(createAuthHeaders(accessToken)), Map.class).getBody();
         List<RunStep> steps = new ArrayList<>();
         if (body != null && body.get("jobs") instanceof List jobs) {
