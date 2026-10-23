@@ -28,15 +28,24 @@ public class AdminController {
 
     private final AdminUserService users;
     private final AdminActivityService activity;
+    private final com.orvix.api.admin.AdminFunnelService funnel;
 
-    public AdminController(AdminUserService users, AdminActivityService activity) {
+    public AdminController(AdminUserService users, AdminActivityService activity, com.orvix.api.admin.AdminFunnelService funnel) {
         this.users = users;
         this.activity = activity;
+        this.funnel = funnel;
     }
 
     @GetMapping("/overview")
     public Overview overview(@AuthenticationPrincipal String adminId) {
         return activity.overview(id(adminId));
+    }
+
+    /** Where engineers who signed up in the last {@code days} days (0 = all time) drop off. */
+    @GetMapping("/funnel")
+    public com.orvix.api.admin.AdminFunnelService.Funnel funnel(@AuthenticationPrincipal String adminId,
+                                                                @RequestParam(defaultValue = "30") int days) {
+        return funnel.funnel(id(adminId), days);
     }
 
     @GetMapping("/users")

@@ -90,6 +90,7 @@ export const APP_NAV: AppNavSection[] = [
     adminOnly: true,
     items: [
       { href: "/admin", label: "Overview", description: "Users, AI mentor usage and sessions at a glance", exact: true },
+      { href: "/admin/funnel", label: "Funnel", description: "Where engineers drop off, and which tickets lose them" },
       { href: "/admin/users", label: "Users", description: "Find accounts, change roles, suspend or sign out" },
       { href: "/admin/sessions", label: "Mentor sessions", description: "Booked sessions; cancel one if needed" },
       { href: "/admin/billing", label: "Billing", description: "Subscriptions, payments and granted Pro" },
