@@ -130,3 +130,64 @@ export const scenarioApi = {
       body: JSON.stringify({ publication }),
     }),
 };
+
+export interface IncidentRow {
+  id: string;
+  title: string;
+  companyName: string | null;
+  incidentType: string | null;
+  severity: string | null;
+  publication: Publication;
+  started: number;
+  updatedAt: string | null;
+}
+
+export interface IncidentEvidence {
+  evidenceType: string;
+  title: string;
+  content: string;
+}
+
+export interface IncidentFields {
+  companyId: string | null;
+  productId: string | null;
+  title: string;
+  incidentType: string | null;
+  severity: string | null;
+  symptoms: string;
+  impact: string;
+  expectedRootCause: string;
+  validMitigation: string;
+  learningObjectives: string;
+  permanentFixTicketId: string | null;
+  evidence: IncidentEvidence[];
+}
+
+export interface IncidentDetail extends IncidentFields {
+  id: string;
+  publication: Publication;
+  started: number;
+}
+
+export interface IncidentOptions {
+  companies: { id: string; name: string; products: Option[]; tickets: Option[] }[];
+  incidentTypes: string[];
+  severities: string[];
+  evidenceTypes: string[];
+}
+
+export const incidentApi = {
+  options: () => fetchWithAuth<IncidentOptions>("/admin/content/incidents/options"),
+  list: (p: { q?: string; companyId?: string; publication?: string; page: number }) =>
+    fetchWithAuth<Page<IncidentRow>>(`/admin/content/incidents${query({ ...p, size: 25 })}`),
+  get: (id: string) => fetchWithAuth<IncidentDetail>(`/admin/content/incidents/${id}`),
+  create: (fields: IncidentFields) =>
+    fetchWithAuth<IncidentDetail>("/admin/content/incidents", { method: "POST", body: JSON.stringify(fields) }),
+  update: (id: string, fields: IncidentFields) =>
+    fetchWithAuth<IncidentDetail>(`/admin/content/incidents/${id}`, { method: "PUT", body: JSON.stringify(fields) }),
+  setPublication: (id: string, publication: Publication) =>
+    fetchWithAuth<IncidentDetail>(`/admin/content/incidents/${id}/publication`, {
+      method: "POST",
+      body: JSON.stringify({ publication }),
+    }),
+};

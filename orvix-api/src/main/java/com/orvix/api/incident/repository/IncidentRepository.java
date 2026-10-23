@@ -10,5 +10,7 @@ import java.util.UUID;
 public interface IncidentRepository extends JpaRepository<Incident, UUID> {
     List<Incident> findByUserIdOrderByCreatedAtDesc(UUID userId);
     Optional<Incident> findByUserIdAndScenarioId(UUID userId, UUID scenarioId);
+
+    long countByScenarioId(UUID scenarioId);
     Optional<Incident> findFirstByUserIdAndCompanyIdOrderByCreatedAtDesc(UUID userId, UUID companyId);
 }

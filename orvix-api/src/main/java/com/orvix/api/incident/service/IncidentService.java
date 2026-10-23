@@ -48,9 +48,9 @@ public class IncidentService {
     public List<IncidentScenarioResponse> getAvailableScenarios(UUID companyId) {
         List<IncidentScenario> scenarios;
         if (companyId != null) {
-            scenarios = scenarioRepository.findByCompanyId(companyId);
+            scenarios = scenarioRepository.findByCompanyIdAndPublication(companyId, "PUBLISHED");
         } else {
-            scenarios = scenarioRepository.findAll();
+            scenarios = scenarioRepository.findByPublication("PUBLISHED");
         }
         return scenarios.stream()
                 .map(IncidentScenarioResponse::fromEntity)
@@ -60,10 +60,16 @@ public class IncidentService {
     @Transactional
     public IncidentResponse createOrGetActiveIncident(UUID userId, UUID scenarioId) {
         IncidentScenario scenario = scenarioRepository.findById(scenarioId)
+                .filter(s -> !"DRAFT".equals(s.getPublication())) // drafts exist only in the admin editor
                 .orElseThrow(() -> new IllegalArgumentException("Incident scenario not found: " + scenarioId));
 
         Incident incident = incidentRepository.findByUserIdAndScenarioId(userId, scenarioId)
                 .orElseGet(() -> {
+                    // Archived incidents stay open to engineers already working them, but take no newcomers.
+                    if (!"PUBLISHED".equals(scenario.getPublication())) {
+                        throw new org.springframework.web.server.ResponseStatusException(
+                                org.springframework.http.HttpStatus.CONFLICT, "This incident is no longer available.");
+                    }
                     // Free accounts start new work only in their one company; existing incidents stay open to them.
                     entitlementService.requireCompanyAccess(userId, scenario.getCompanyId());
                     Incident newIncident = new Incident(

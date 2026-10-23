@@ -1,6 +1,10 @@
 package com.orvix.api.content;
 
 import com.orvix.api.common.PageResponse;
+import com.orvix.api.content.IncidentDtos.IncidentDetail;
+import com.orvix.api.content.IncidentDtos.IncidentOptions;
+import com.orvix.api.content.IncidentDtos.IncidentRequest;
+import com.orvix.api.content.IncidentDtos.IncidentRow;
 import com.orvix.api.content.ScenarioDtos.ScenarioDetail;
 import com.orvix.api.content.ScenarioDtos.ScenarioRequest;
 import com.orvix.api.content.ScenarioDtos.ScenarioRow;
@@ -27,10 +31,12 @@ public class AdminContentController {
 
     private final AdminTicketService tickets;
     private final AdminScenarioService scenarios;
+    private final AdminIncidentService incidents;
 
-    public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios) {
+    public AdminContentController(AdminTicketService tickets, AdminScenarioService scenarios, AdminIncidentService incidents) {
         this.tickets = tickets;
         this.scenarios = scenarios;
+        this.incidents = incidents;
     }
 
     @GetMapping("/tickets/options")
@@ -103,5 +109,45 @@ public class AdminContentController {
     public ScenarioDetail setScenarioPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID scenarioId,
                                                  @RequestBody PublicationRequest request) {
         return scenarios.setPublication(UUID.fromString(adminId), scenarioId, request == null ? null : request.publication());
+    }
+
+    // ── Incidents ────────────────────────────────────────────────────────────
+
+    @GetMapping("/incidents/options")
+    public IncidentOptions incidentOptions(@AuthenticationPrincipal String adminId) {
+        return incidents.options(UUID.fromString(adminId));
+    }
+
+    @GetMapping("/incidents")
+    public PageResponse<IncidentRow> listIncidents(@AuthenticationPrincipal String adminId,
+                                                   @RequestParam(required = false) String q,
+                                                   @RequestParam(required = false) UUID companyId,
+                                                   @RequestParam(required = false) String publication,
+                                                   @RequestParam(defaultValue = "0") int page,
+                                                   @RequestParam(defaultValue = "25") int size) {
+        return incidents.list(UUID.fromString(adminId), q, companyId, publication, page, size);
+    }
+
+    @GetMapping("/incidents/{incidentId}")
+    public IncidentDetail getIncident(@AuthenticationPrincipal String adminId, @PathVariable UUID incidentId) {
+        return incidents.get(UUID.fromString(adminId), incidentId);
+    }
+
+    @PostMapping("/incidents")
+    @ResponseStatus(HttpStatus.CREATED)
+    public IncidentDetail createIncident(@AuthenticationPrincipal String adminId, @RequestBody IncidentRequest request) {
+        return incidents.create(UUID.fromString(adminId), request);
+    }
+
+    @PutMapping("/incidents/{incidentId}")
+    public IncidentDetail updateIncident(@AuthenticationPrincipal String adminId, @PathVariable UUID incidentId,
+                                         @RequestBody IncidentRequest request) {
+        return incidents.update(UUID.fromString(adminId), incidentId, request);
+    }
+
+    @PostMapping("/incidents/{incidentId}/publication")
+    public IncidentDetail setIncidentPublication(@AuthenticationPrincipal String adminId, @PathVariable UUID incidentId,
+                                                 @RequestBody PublicationRequest request) {
+        return incidents.setPublication(UUID.fromString(adminId), incidentId, request == null ? null : request.publication());
     }
 }

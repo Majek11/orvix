@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const KINDS = [
   { href: "/admin/content", label: "Sprint tickets", match: (p: string) => p === "/admin/content" },
   { href: "/admin/content/scenarios", label: "Scenarios", match: (p: string) => p.startsWith("/admin/content/scenarios") },
+  { href: "/admin/content/incidents", label: "Incidents", match: (p: string) => p.startsWith("/admin/content/incidents") },
 ];
 
 /** Switches between the kinds of content the editor manages. */

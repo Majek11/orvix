@@ -10,5 +10,7 @@ import java.util.UUID;
 
 public interface IncidentScenarioEvidenceRepository extends JpaRepository<IncidentScenarioEvidence, UUID> {
     List<IncidentScenarioEvidence> findByScenarioIdOrderBySortOrderAsc(UUID scenarioId);
+
+    void deleteByScenarioId(UUID scenarioId);
     Optional<IncidentScenarioEvidence> findByScenarioIdAndEvidenceType(UUID scenarioId, EvidenceType evidenceType);
 }

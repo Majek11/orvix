@@ -8,4 +8,8 @@ import java.util.UUID;
 
 public interface IncidentScenarioRepository extends JpaRepository<IncidentScenario, UUID> {
     List<IncidentScenario> findByCompanyId(UUID companyId);
+
+    List<IncidentScenario> findByPublication(String publication);
+
+    List<IncidentScenario> findByCompanyIdAndPublication(UUID companyId, String publication);
 }

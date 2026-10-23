@@ -49,6 +49,17 @@ public class IncidentScenario {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    /** DRAFT, PUBLISHED or ARCHIVED (V44). Engineers can only start PUBLISHED incidents. */
+    private String publication = "PUBLISHED";
+
+    @Column(name = "updated_at")
+    private OffsetDateTime updatedAt;
+
+    public String getPublication() { return publication; }
+    public void setPublication(String publication) { this.publication = publication; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
+
     public IncidentScenario() {}
 
     public IncidentScenario(UUID id, UUID companyId, UUID productId, String title,

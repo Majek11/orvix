@@ -56,7 +56,7 @@ function EvidencePane({ children, className }: { children: React.ReactNode; clas
 
 interface IncidentEvidence {
   id: string;
-  evidenceType: "METRICS" | "LOGS" | "DEPLOYMENT_HISTORY" | "DATABASE_INFO" | "PROVIDER_STATUS" | "TRACE";
+  evidenceType: "METRICS" | "LOGS" | "DEPLOYMENT_HISTORY" | "DATABASE_INFO" | "QUEUE_INFO" | "PROVIDER_STATUS";
   title: string;
   content: string;
   sortOrder: number;
