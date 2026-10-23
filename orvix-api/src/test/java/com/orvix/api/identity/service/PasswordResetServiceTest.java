@@ -36,10 +36,10 @@ class PasswordResetServiceTest {
         RecordingEmailSender() { super(null, "no-reply@example.com", false); }
 
         @Override
-        public void send(UUID userId, String to, String subject, String body, String link) {
+        public void send(UUID userId, String to, OrvixEmail email) {
             this.userId = userId;
             this.to = to;
-            this.link = link;
+            this.link = email.actionUrl();
         }
     }
     private PasswordResetService service;

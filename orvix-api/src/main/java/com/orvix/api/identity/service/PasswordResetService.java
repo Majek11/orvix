@@ -67,10 +67,16 @@ public class PasswordResetService {
 
         String resetLink = frontendUrl + "/reset-password?token=" + token;
 
-        emailSender.send(user.getId(), user.getEmail(), "Reset your Orvix password",
-                "A password reset was requested for your Orvix account.\n\nOpen this link to choose a new password (valid for 1 hour):\n\n"
-                        + resetLink + "\n\nIf you did not request this, you can ignore this email.",
-                resetLink);
+        emailSender.send(user.getId(), user.getEmail(), OrvixEmail.builder("Reset your Orvix password")
+                .preheader("Choose a new password for your Orvix account. The link expires in 1 hour.")
+                .eyebrow("account security")
+                .heading("Reset your password")
+                .paragraph("We received a request to reset the password for your Orvix account. "
+                        + "Choose a new one with the button below.")
+                .action("Choose a new password", resetLink)
+                .note("This link expires in 1 hour and works once. Choosing a new password signs you out on your other devices.")
+                .footnote("If you didn't request this, you can ignore this email. Your password stays the same.")
+                .build());
     }
 
     @Transactional

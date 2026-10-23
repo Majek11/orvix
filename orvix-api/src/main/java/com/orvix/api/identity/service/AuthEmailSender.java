@@ -5,14 +5,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.mail.javamail.MimeMessagePreparator;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
 /**
- * Delivers auth emails (verification, password reset).
+ * Delivers Orvix emails (verification, password reset, review notifications) as branded HTML with a
+ * plain-text alternative; see {@link OrvixEmail}.
  *
  * <p>When SMTP is configured ({@code spring.mail.host}), mail is sent through it. Otherwise the link
  * is only written to the log when {@code app.mail.log-links=true} (local development). Production
@@ -39,31 +41,37 @@ public class AuthEmailSender {
         return mailSender.getIfAvailable() != null;
     }
 
-    public void send(UUID userId, String to, String subject, String body, String link) {
+    public void send(UUID userId, String to, OrvixEmail email) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender != null) {
             try {
-                SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom(from);
-                message.setTo(to);
-                message.setSubject(subject);
-                message.setText(body);
-                sender.send(message);
-                log.info("Auth email '{}' sent to user [{}]", subject, userId);
+                sender.send(message(from, to, email));
+                log.info("Auth email '{}' sent to user [{}]", email.subject(), userId);
             } catch (MailException e) {
                 // Never fail the user's request on delivery problems; never log the link.
-                log.warn("Auth email '{}' delivery failed for user [{}]: {}", subject, userId, e.getClass().getSimpleName());
+                log.warn("Auth email '{}' delivery failed for user [{}]: {}", email.subject(), userId, e.getClass().getSimpleName());
             }
             return;
         }
 
         if (logLinks) {
             log.info("=================================================");
-            log.info("{} FOR USER [{}] ({})", subject.toUpperCase(), userId, to);
-            log.info("LINK: {}", link);
+            log.info("{} FOR USER [{}] ({})", email.subject().toUpperCase(), userId, to);
+            log.info("LINK: {}", email.actionUrl());
             log.info("=================================================");
         } else {
-            log.warn("Auth email '{}' for user [{}] NOT delivered: no mail provider configured (spring.mail.host).", subject, userId);
+            log.warn("Auth email '{}' for user [{}] NOT delivered: no mail provider configured (spring.mail.host).", email.subject(), userId);
         }
+    }
+
+    /** A multipart/alternative message: plain text first, HTML preferred by clients that render it. */
+    public static MimeMessagePreparator message(String from, String to, OrvixEmail email) {
+        return mime -> {
+            MimeMessageHelper helper = new MimeMessageHelper(mime, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject(email.subject());
+            helper.setText(email.text(), email.html());
+        };
     }
 }

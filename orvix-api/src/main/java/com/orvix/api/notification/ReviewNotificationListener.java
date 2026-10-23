@@ -3,6 +3,7 @@ package com.orvix.api.notification;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
 import com.orvix.api.identity.service.AuthEmailSender;
+import com.orvix.api.identity.service.OrvixEmail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,25 +44,25 @@ public class ReviewNotificationListener {
                 return;
             }
             String link = frontendUrl + event.path();
-            emailSender.send(user.getId(), user.getEmail(), event.subject(), body(user, event, link), link);
+            emailSender.send(user.getId(), user.getEmail(), email(user, event, link));
         } catch (Exception e) {
             // Notifications are best effort; never let them surface as errors.
             log.warn("Review notification for user [{}] failed: {}", event.recipientUserId(), e.getClass().getSimpleName());
         }
     }
 
-    static String body(User user, ReviewNotificationEvent event, String link) {
+    static OrvixEmail email(User user, ReviewNotificationEvent event, String link) {
         String greeting = user.getFirstName() != null && !user.getFirstName().isBlank()
                 ? "Hi " + user.getFirstName().trim() + ","
                 : "Hi,";
-        StringBuilder body = new StringBuilder()
-                .append(greeting).append("\n\n")
-                .append(event.headline()).append("\n\n");
-        if (event.snippet() != null && !event.snippet().isBlank()) {
-            body.append("From the review:\n\"").append(event.snippet().trim()).append("\"\n\n");
-        }
-        return body.append("Open it in Orvix:\n").append(link).append("\n\n")
-                .append("You're receiving this because someone reviewed your work on Orvix.\n")
-                .toString();
+        return OrvixEmail.builder(event.subject())
+                .preheader(event.headline())
+                .eyebrow("review")
+                .paragraph(greeting)
+                .paragraph(event.headline())
+                .quote("From the review", event.snippet())
+                .action("Open in Orvix", link)
+                .footnote("You're receiving this because someone reviewed your work on Orvix.")
+                .build();
     }
 }

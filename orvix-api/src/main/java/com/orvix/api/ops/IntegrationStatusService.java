@@ -6,6 +6,8 @@ import com.orvix.api.config.ProductionConfigValidator;
 import com.orvix.api.identity.entity.Role;
 import com.orvix.api.identity.entity.User;
 import com.orvix.api.identity.repository.UserRepository;
+import com.orvix.api.identity.service.AuthEmailSender;
+import com.orvix.api.identity.service.OrvixEmail;
 import com.orvix.api.billing.paystack.PaystackClient;
 import com.orvix.api.billing.paystack.PaystackException;
 import com.orvix.api.billing.service.BillingSettings;
@@ -27,7 +29,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.security.access.AccessDeniedException;
@@ -145,14 +146,16 @@ public class IntegrationStatusService {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null) return base.with(State.OFF, "No mail sender is configured.");
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(get("app.mail.from"));
-            message.setTo(admin.getEmail());
-            message.setSubject("Orvix test email");
-            message.setText("This is a test email from Orvix, sent from the admin integration status page.\n\n"
-                    + "If you are reading it in your inbox (not spam), verification and password-reset emails "
-                    + "will be delivered too.\n");
-            sender.send(message);
+            // Same template as the real emails, so the admin sees what engineers will receive.
+            sender.send(AuthEmailSender.message(get("app.mail.from"), admin.getEmail(), OrvixEmail.builder("Orvix test email")
+                    .preheader("Email delivery from Orvix is working.")
+                    .eyebrow("integrations")
+                    .heading("Email delivery works")
+                    .paragraph("This is a test email from Orvix, sent from the admin integration status page.")
+                    .paragraph("If it arrived in your inbox (not spam), verification, password-reset and review emails "
+                            + "will be delivered too.")
+                    .footnote("You're receiving this because you clicked \"Send test email\" as an Orvix admin.")
+                    .build()));
             log.info("[Integrations] Test email sent to admin [{}]", adminId);
             return base.with(State.OK, "The SMTP server accepted a test email to " + admin.getEmail()
                     + ". Check it arrived in the inbox, not in spam.");

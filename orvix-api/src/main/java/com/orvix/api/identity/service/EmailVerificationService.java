@@ -53,10 +53,17 @@ public class EmailVerificationService {
                 LocalDateTime.now().plus(TOKEN_LIFETIME)));
 
         String verificationLink = frontendUrl + "/verify-email/" + token;
-        emailSender.send(userId, email, "Verify your Orvix email",
-                "Welcome to Orvix.\n\nConfirm your email address by opening this link (valid for 24 hours):\n\n"
-                        + verificationLink + "\n\nIf you did not create an Orvix account, you can ignore this email.",
-                verificationLink);
+        emailSender.send(userId, email, OrvixEmail.builder("Verify your Orvix email")
+                .preheader("Confirm your email address to start your first engineering challenge.")
+                .eyebrow("confirm your email")
+                .heading("Welcome to Orvix")
+                .paragraph("You're one step away. Confirm that this is your email address, and you can start working "
+                        + "through real engineering challenges.")
+                .action("Verify email address", verificationLink)
+                .note("This link expires in 24 hours and works once.")
+                .footnote("You're receiving this because someone signed up for Orvix with this address. "
+                        + "If it wasn't you, you can ignore this email.")
+                .build());
         return token;
     }
 
@@ -84,11 +91,16 @@ public class EmailVerificationService {
             return;
         }
         String loginLink = frontendUrl + "/login";
-        emailSender.send(user.getId(), user.getEmail(), "You already have an Orvix account",
-                "Someone (hopefully you) tried to create a new Orvix account with this email address.\n\n"
-                        + "You already have an account. Log in here, or use \"Forgot password\" if you need to:\n\n"
-                        + loginLink + "\n\nIf this wasn't you, you can ignore this email.",
-                loginLink);
+        emailSender.send(user.getId(), user.getEmail(), OrvixEmail.builder("You already have an Orvix account")
+                .preheader("Someone tried to sign up again with this address. No new account was created.")
+                .eyebrow("account")
+                .heading("You already have an account")
+                .paragraph("Someone, hopefully you, tried to create a new Orvix account with this email address. "
+                        + "You already have one, so no new account was created.")
+                .action("Log in to Orvix", loginLink)
+                .note("Forgot your password? Use \"Forgot password\" on the login page.")
+                .footnote("If this wasn't you, you can ignore this email. Your account hasn't changed.")
+                .build());
     }
 
     /**
