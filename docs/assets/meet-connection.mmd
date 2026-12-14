@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant B as Participant browser
+    participant W as Next.js BFF
+    participant A as Spring API
+    participant L as LiveKit
+    B->>W: Load meeting details
+    W->>A: Read booked session and admission state
+    B->>W: Request token at join
+    W->>A: Check participant and join policy
+    alt Waiting for mentor approval
+        A-->>B: Waiting state via BFF
+        Note over B,A: Browser polls through BFF until admitted
+    else Admission granted
+        A->>L: Ensure room exists
+        A-->>B: Scoped room token via BFF
+        B->>L: Connect and negotiate media
+        L-->>A: Signed participant events
+    end

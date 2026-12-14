@@ -1,0 +1,12 @@
+flowchart TD
+    A["Verify an email account or sign in with GitHub"] --> B["Complete onboarding"]
+    B --> C["Join a simulated company and receive a ticket"]
+    C --> D["Read the brief and implement in GitHub"]
+    D --> E["Link a pull request in the workspace"]
+    E --> F["Check acceptance criteria and request review"]
+    F --> G{"Reviewer decision"}
+    G -->|Changes requested| D
+    G -->|Approved| H["Ticket eligible for completion"]
+    E -->|Merge recorded| H
+    H --> I["Start the next available ticket"]
+    G -->|Competency evaluation| J["Add evidence and assess progression"]

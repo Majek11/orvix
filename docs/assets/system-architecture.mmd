@@ -1,0 +1,25 @@
+flowchart LR
+    Browser["Browser"]
+    subgraph Orvix["Orvix application boundary"]
+        Web["Next.js web app and BFF"]
+        API["Spring Boot REST API and scheduled jobs"]
+        DB[("PostgreSQL")]
+        Web -->|"HTTPS REST"| API
+        API -->|"JDBC and Flyway"| DB
+    end
+    subgraph Providers["External services"]
+        GitHub["GitHub"]
+        Media["LiveKit"]
+        Billing["Paystack"]
+        Scheduling["Calendly"]
+        AI["Anthropic"]
+        Mail["SMTP provider"]
+    end
+    Browser -->|"HTTPS and cookies"| Web
+    Browser <-->|"WebRTC and signaling"| Media
+    API <-->|"OAuth, REST and hooks"| GitHub
+    API <-->|"Room API and hooks"| Media
+    API <-->|"Payment API and hooks"| Billing
+    Scheduling -->|"Signed events"| API
+    API -->|"HTTPS"| AI
+    API -->|"SMTP"| Mail

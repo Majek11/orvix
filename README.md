@@ -8,7 +8,7 @@ Join a fictional engineering team, work through sprint tickets, submit pull requ
 
 [Live application](https://useorvix.site/) · [Local development guide](docs/engineering/LOCAL_DEVELOPMENT.md) · [Meet engineering notes](docs/engineering/ORVIX_MEET.md) · [Deployment runbook](docs/engineering/DEPLOYMENT_RUNBOOK.md)
 
-![Next.js 16.4.2](https://img.shields.io/badge/Next.js-16.4.2-171717) ![Java 21](https://img.shields.io/badge/Java-21-3b4759) ![PostgreSQL 16 local](https://img.shields.io/badge/PostgreSQL-16%20local-35648a)
+Next.js 16.4.2 · Java 21 · PostgreSQL 16 (local)
 
 ## Contents
 
@@ -47,20 +47,9 @@ GitHub, LiveKit, Anthropic, and Paystack depend on provider configuration. See [
 
 ## How Orvix works
 
-```mermaid
-flowchart TD
-    A["Verify an email account or sign in with GitHub"] --> B["Complete onboarding"]
-    B --> C["Join a simulated company and receive a ticket"]
-    C --> D["Read the brief and implement in GitHub"]
-    D --> E["Link a pull request in the workspace"]
-    E --> F["Check acceptance criteria and request review"]
-    F --> G{"Reviewer decision"}
-    G -->|Changes requested| D
-    G -->|Approved| H["Ticket eligible for completion"]
-    E -->|Merge recorded| H
-    H --> I["Start the next available ticket"]
-    G -->|Competency evaluation| J["Add evidence and assess progression"]
-```
+![Engineering workflow from onboarding through review and progression](docs/assets/engineering-workflow.svg)
+
+[Diagram source](docs/assets/engineering-workflow.mmd)
 
 Onboarding gives each engineer an assignment tied to shared catalogue content. A failed starter check gives the engineer a criterion to investigate before review. Reviewers can return work for revision, and peers can leave advisory comments when the author requests them. The next-ticket service accepts an approved review or a recorded merge, retains the completed assignment and its history, and gives the engineer the next available published ticket in the company. Competency evidence and progression have their own rules. [Onboarding](orvix-api/src/main/java/com/orvix/api/simulation/onboarding/service/OnboardingService.java) · [Next ticket](orvix-api/src/main/java/com/orvix/api/simulation/assignment/service/NextTicketService.java) · [Progression](orvix-api/src/main/java/com/orvix/api/competency/service/ProgressionService.java)
 
@@ -68,33 +57,9 @@ Onboarding gives each engineer an assignment tied to shared catalogue content. A
 
 Orvix has two application runtimes. Next.js renders the web application and provides a backend-for-frontend (BFF). A single Spring Boot API is organized by domain, with controllers, services, and Spring Data repositories. PostgreSQL stores accounts, catalogue content, assignments, reviews, competency evidence, bookings, and billing state. Flyway manages schema and catalogue migrations.
 
-```mermaid
-flowchart LR
-    Browser["Browser"]
-    subgraph Orvix["Orvix application boundary"]
-        Web["Next.js web app and BFF"]
-        API["Spring Boot REST API and scheduled jobs"]
-        DB[("PostgreSQL")]
-        Web -->|"HTTPS REST"| API
-        API -->|"JDBC and Flyway"| DB
-    end
-    subgraph Providers["External services"]
-        GitHub["GitHub"]
-        Media["LiveKit"]
-        Billing["Paystack"]
-        Scheduling["Calendly"]
-        AI["Anthropic"]
-        Mail["SMTP provider"]
-    end
-    Browser -->|"HTTPS and cookies"| Web
-    Browser <-->|"WebRTC and signaling"| Media
-    API <-->|"OAuth, REST and hooks"| GitHub
-    API <-->|"Room API and hooks"| Media
-    API <-->|"Payment API and hooks"| Billing
-    Scheduling -->|"Signed events"| API
-    API -->|"HTTPS"| AI
-    API -->|"SMTP"| Mail
-```
+![Orvix application architecture and external service connections](docs/assets/system-architecture.svg)
+
+[Diagram source](docs/assets/system-architecture.mmd)
 
 The BFF keeps browser sessions in HTTP-only cookies and exchanges them for API credentials server-side. The API decides access to domain resources and handles provider callbacks. The browser connects directly to LiveKit once the API grants room access. Spring scheduling runs meeting reconciliation and unpaid-booking expiry inside the API process. The domain-oriented monolith keeps related changes within one database transaction and keeps service deployment simple. Provider calls still need their own retry, timeout, and recovery logic.
 
@@ -140,26 +105,9 @@ A checkout return and a webhook can report the same charge, and payment can arri
 
 Meet is a two-person room for a booked mentor and engineer. The route coordinates the prejoin lobby, device preview, waiting room, active meeting, and exit screens. `useLiveKitRoom` manages a LiveKit room instance, participant and track snapshots, media controls, connection state, and teardown. `useMeetDataChannel` handles chat, reactions, hand state, and UI updates. React state and refs keep SDK callbacks coordinated with the page lifecycle. [Meeting page](orvix-web/src/app/meet/%5BsessionId%5D/page.tsx) · [Room hook](orvix-web/src/app/meet/%5BsessionId%5D/hooks/useLiveKitRoom.ts) · [Data channel hook](orvix-web/src/app/meet/%5BsessionId%5D/hooks/useMeetDataChannel.ts) · [Track view](orvix-web/src/app/meet/%5BsessionId%5D/components/TrackView.tsx)
 
-```mermaid
-sequenceDiagram
-    participant B as Participant browser
-    participant W as Next.js BFF
-    participant A as Spring API
-    participant L as LiveKit
-    B->>W: Load meeting details
-    W->>A: Read booked session and admission state
-    B->>W: Request token at join
-    W->>A: Check participant and join policy
-    alt Waiting for mentor approval
-        A-->>B: Waiting state via BFF
-        Note over B,A: Browser polls through BFF until admitted
-    else Admission granted
-        A->>L: Ensure room exists
-        A-->>B: Scoped room token via BFF
-        B->>L: Connect and negotiate media
-        L-->>A: Signed participant events
-    end
-```
+![Orvix Meet connection sequence with waiting-room admission](docs/assets/meet-connection.svg)
+
+[Diagram source](docs/assets/meet-connection.mmd)
 
 The API checks booking membership, join timing, and saved restrictions when issuing a room token. Only the assigned mentor can admit, reject, lock, moderate media, remove the engineer, or end the meeting. The mentor’s UI polls server state, and the waiting engineer polls for admission before connecting. LiveKit transports media, screen sharing, and data events. UI state and data messages are interaction signals. Permission changes are enforced through API decisions and LiveKit room permissions.
 
